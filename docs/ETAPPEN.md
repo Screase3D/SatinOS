@@ -22,9 +22,8 @@ per OTA.
 - [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus (Uhrzeit über das Netz läuft am Gerät, Ruhemodus fehlt)
 - [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System (läuft am Gerät, auch das
   Verbinden und die automatische Anmeldung nach einem Neustart)
-- [ ] GitHub Actions baut und signiert bei jedem Tag (erster Bau auf GitHub an zu
-  alter Komponentenverwaltung im Container gescheitert, Version jetzt festgelegt. Signieren und Veröffentlichen noch
-  nicht gelaufen)
+- [ ] GitHub Actions baut und signiert bei jedem Tag (das Bauen läuft auf GitHub, Signieren
+  und Veröffentlichen sind noch nicht gelaufen)
 - [ ] Update suchen, laden, installieren, zurückkehren (Selbsttest und Rückkehr nach
   Absturz und nach Neustart in der Probezeit am Gerät geprüft, dafür per USB eingespielt. Die Suche
   erreicht GitHub, das Laden über das Netz ist offen)

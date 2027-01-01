@@ -189,7 +189,7 @@ static const char *reden(verbindung_t *v, LIBSSH2_CHANNEL *k)
     char *puffer = malloc(4096), raus[512];
     size_t raus_n = 0;
     const char *grund = "Zu wenig Speicher";
-    uint32_t zuletzt = 0;
+    uint32_t zuletzt = 0, pause = jetzt();
     while (puffer) {
         if (s_ende) { grund = "Getrennt"; break; }
         bool was = false;
@@ -217,7 +217,16 @@ static const char *reden(verbindung_t *v, LIBSSH2_CHANNEL *k)
         else if (libssh2_channel_eof(k)) { grund = NULL; break; }
         int naechste;
         if (libssh2_keepalive_send(v->s, &naechste) == LIBSSH2_ERROR_SOCKET_SEND) { grund = "Verbindung verloren"; break; }
-        if (was) { zuletzt = jetzt(); continue; }
+        if (was) {
+            zuletzt = jetzt();
+            /* Bei Dauerausgabe trotzdem Luft lassen: für die Oberfläche am Puffer und für den Watchdog */
+            if (zuletzt - pause > 30) {
+                vTaskDelay(1);
+                pause = jetzt();
+            }
+            continue;
+        }
+        pause = jetzt();
         /* Kurz nach einer Eingabe öfter nachsehen, dann kommt das Echo ohne spürbare Pause */
         fd_set l;
         FD_ZERO(&l);

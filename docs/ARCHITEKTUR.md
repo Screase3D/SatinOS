@@ -51,11 +51,20 @@ Stolpersteine:
 
 ## Grafik
 
-- Echtes Weichzeichnen in Echtzeit ist zu teuer. Jeder Hintergrund liegt deshalb zweimal im PSRAM, scharf und
-  weichgezeichnet (je rund 1,2 MB). Karten zeigen den passenden Ausschnitt der weichen Fassung, dann Füllung und Rand.
+- Echtes Weichzeichnen in Echtzeit ist zu teuer. Jeder Hintergrund liegt deshalb zweimal als JPEG in der Firmware, scharf
+  und weichgezeichnet, und wird beim Start ins PSRAM entpackt (je 1,8 MB).
+- Jede Seite bekommt daraus beim Aufbau ein fertiges Hintergrundbild, in dem Glasflächen, Ränder, Schatten und Leuchten
+  schon stecken. Gerechnet wird in 24 Bit, danach mit Dithering auf 16 Bit. Gemessen am Startbildschirm: ein volles Bild
+  dauert rund 80 ms statt 200 ms mit LVGL-Schatten, und die Schatten zeigen keine Stufen mehr.
+- Grenze davon: Diese Glasflächen stehen fest. Für bewegtes Glas (Einblendungen, Listen) braucht es noch einen Weg.
+- Der JPEG-Decoder des P4 erwartet den eingeschränkten Helligkeitsumfang (Y 16 bis 235). Normale JPEGs kommen zu dunkel
+  heraus. `tools/assets/erzeugen.py` gleicht das aus. Für Fotos und die Bildübertragung vom PC ist das noch zu lösen.
 - Dreh- und Kopierarbeit an die Grafikeinheit (PPA) und DMA2D geben, JPEG mit dem Hardware-Decoder öffnen.
 - Ziel: 30 Bilder pro Sekunde bei Übergängen, Reaktion auf Tippen unter 100 ms. Messen, nicht schätzen.
-- Schriften vorgerendert, große Ziffern nur mit den nötigen Zeichen.
+- Schriften vorgerendert, große Ziffern nur mit den nötigen Zeichen. Schriften, Icons und Hintergründe erzeugt
+  `tools/assets/erzeugen.py`, die Ergebnisse liegen eingecheckt in `components/ui/assets`.
+- Bild vom Gerät holen: Mit `CONFIG_SATINOS_ENTWICKLUNG` schickt das Display auf das Zeichen `F` über J1 ein JPEG des
+  sichtbaren Bilds. So lässt es sich direkt neben `design/screens` halten. In Releases ausschalten.
 
 ## Verbindung zum PC
 

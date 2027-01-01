@@ -1,0 +1,7 @@
+menu "SatinOS"
+    config SATINOS_ENTWICKLUNG
+        bool "Entwicklungshilfen über UART0"
+        default y
+        help
+            Bildschirmfoto und Messwerte über J1 abrufen. In Releases ausschalten.
+endmenu

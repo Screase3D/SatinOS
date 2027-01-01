@@ -18,3 +18,6 @@ esp_err_t board_backlight_set(int percent);
 /* LVGL darf nur mit dieser Sperre aus anderen Tasks benutzt werden. */
 bool board_lvgl_lock(int timeout_ms);
 void board_lvgl_unlock(void);
+
+/* Zuletzt fertig gezeichnetes Bild, RGB565. Nur unter der LVGL-Sperre lesen. */
+const void *board_framebuffer(void);

@@ -6,8 +6,8 @@ apps and settings, and a companion for the PC over USB and Wi-Fi (second screen,
 *Deutsche Kurzfassung weiter unten.*
 
 > [!NOTE]
-> **Status: design phase.** There is no firmware yet. This repository holds the interface design, the hardware
-> facts and the plan. All values, names and version numbers in the pictures are examples.
+> **Status: early development.** The firmware starts and shows the home screen, but there is no release and nothing
+> useful to run yet. All values, names and version numbers in the pictures are examples.
 
 ![Home screen](design/screens/Main.jpg)
 
@@ -38,5 +38,5 @@ Clone the repository and open `design/prototype/Main.html` in a browser. No buil
 
 SatinOS ist ein eigenes Betriebssystem für das **Elecrow CrowPanel Advanced 9" (ESP32-P4)**: allein nutzbar mit
 eigenen Apps und vielen Einstellungen, dazu Zusatzmonitor, Gaming-Pult und Cyberdeck-Werkzeug am PC.
-Im Moment gibt es den Entwurf, die Hardware-Fakten und den Plan, aber noch keine Firmware.
+Die Firmware startet und zeigt den Startbildschirm, ist aber noch nicht benutzbar und hat kein Release.
 Zum Ausprobieren das Repo klonen und `design/prototype/Main.html` im Browser öffnen.

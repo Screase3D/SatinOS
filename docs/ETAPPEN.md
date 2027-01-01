@@ -17,7 +17,8 @@ per OTA.
 ## 1. Start, WLAN, Update (v0.1)
 
 - [x] Display, Touch, Hintergrundlicht, LVGL (am Gerät geprüft, Messwerte in `docs/HARDWARE.md`)
-- [ ] Hintergründe, Schriften, Leiste, Karten nach `design/`
+- [ ] Hintergründe, Schriften, Leiste, Karten nach `design/` (Startbildschirm fertig, Sichtprüfung am Gerät offen. Drei
+  weitere Hintergründe folgen mit ihren Bereichen)
 - [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus
 - [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System
 - [ ] GitHub Actions baut und signiert bei jedem Tag

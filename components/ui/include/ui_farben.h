@@ -9,3 +9,10 @@
 #define UI_AKZENT_GAMING     0xFF7A66
 #define UI_AKZENT_TOOLS      0x54DDB0
 #define UI_SCHRIFT_AUF_AKZENT 0x0A1118
+
+/* Glas: Füllung mit 56 % Deckkraft, Rand 13 %, Lichtkante oben 10 % (je auf 255 gerechnet) */
+#define UI_GLAS_FUELLUNG     0x090F16
+#define UI_GLAS_DECKKRAFT    143
+#define UI_GLAS_RAND         33
+#define UI_GLAS_LICHTKANTE   26
+#define UI_GLAS_SCHATTEN     71

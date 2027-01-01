@@ -184,3 +184,11 @@ esp_err_t board_init(void)
 bool board_touch_ok(void) { return s_touch != NULL; }
 bool board_lvgl_lock(int timeout_ms) { return lvgl_port_lock(timeout_ms < 0 ? 0 : timeout_ms); }
 void board_lvgl_unlock(void) { lvgl_port_unlock(); }
+
+const void *board_framebuffer(void)
+{
+    void *a = NULL, *b = NULL;
+    esp_lcd_dpi_panel_get_frame_buffer(s_panel, 2, &a, &b);
+    /* LVGL zeichnet als Nächstes in den aktiven Puffer, der andere ist zu sehen */
+    return lv_display_get_buf_active(s_display)->data == a ? b : a;
+}

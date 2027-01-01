@@ -11,12 +11,23 @@
 #include "sys_pin.h"
 #include "sys_speicher.h"
 #include "sys_meldung.h"
+#include "sys_protokoll.h"
+#include "sys_test.h"
+#include "sys_web.h"
 time_t s_jetzt; uint32_t s_tick; long s_ms; int s_licht = -1, s_ton_zuletzt = -1, s_ton_stopps; bool s_sd_da = true, s_neustart;
 time_t time(time_t *t) { if (t) *t = s_jetzt; return s_jetzt; }
 int64_t esp_timer_get_time(void) { return s_tick * 1000LL + 1; }
 bool board_lvgl_lock(int t) { return true; } void board_lvgl_unlock(void) {} bool board_touch_ok(void) { return true; }
 esp_err_t board_backlight_set(int p) { s_licht = p; return 0; }
 esp_err_t board_drehen(bool k) { return 0; }
+/* Wie am Gerät: der Baustein meldet 5 px zu weit rechts und 3 px zu tief, die Eichung zieht es wieder ab */
+int s_daneben_x = 5, s_daneben_y = 3; static board_eichung_t s_eich = BOARD_EICHUNG_WERK; static board_finger_t s_fq[400]; static int s_fv, s_fb;
+void board_touch_eichen(const board_eichung_t *e) { s_eich = *e; }
+bool board_touch_holen(board_finger_t *z) { if (s_fv == s_fb) return false; *z = s_fq[s_fv++ % 400]; return true; }
+void board_touch_wecken(void) {}
+bool finger_wartet(void) { return s_fv != s_fb; }
+void board_touch_melden(int x, int y, bool l) { s_fq[s_fb++ % 400] = (board_finger_t){ x, y, l, s_tick }; }
+void finger_roh(int x, int y, bool l) { x += s_daneben_x; y += s_daneben_y; board_touch_melden((x * s_eich.mx + s_eich.vx * 100 + 500) / 1000, (y * s_eich.my + s_eich.vy * 100 + 500) / 1000, l); }
 int board_i2c_suchen(uint8_t *a, int n) { a[0] = 0x2F; a[1] = 0x5D; return 2; }
 void esp_restart(void) { s_neustart = true; }
 static struct { char k[16]; int w; char t[100]; } s_w[64]; static int s_wn;
@@ -29,6 +40,7 @@ sys_wlan_stand_t s_wl = { .zustand = SYS_WLAN_VERBUNDEN, .name = "Testnetz", .ip
 void sys_wlan_stand(sys_wlan_stand_t *z) { *z = s_wl; }
 int sys_wlan_netze(sys_wlan_netz_t *z, int p) { for (int i = 0; i < 7; i++) { z[i] = (sys_wlan_netz_t){ .rssi = -40 - 7 * i, .offen = i == 3, .bekannt = !i }; sprintf(z[i].name, i ? i == 2 ? "Ein sehr langer Netzname mit 32 Z" : "Netz %d" : "Testnetz", i); } return 7; }
 int sys_wlan_punkte(sys_wlan_punkt_t *z, int p) { static const int k[] = { 1, 6, 6, 11, 3, 13, 6, 1 }; for (int i = 0; i < 8; i++) { z[i] = (sys_wlan_punkt_t){ .rssi = -38 - 6 * i, .kanal = k[i], .breit = i == 2, .schutz = "WPA2" }; if (i != 4) sprintf(z[i].name, "Netz %d", i); } return 8; }
+int sys_wlan_bekannte(char z[SYS_WLAN_BEKANNTE][33]) { strcpy(z[0], "Testnetz"); strcpy(z[1], "Altes Netz"); return 2; }
 void sys_wlan_suchen(void) { s_wl.suche_nr++; }
 void sys_wlan_verbinden(const char *n, const char *p) { printf("        verbinden %s / %s\n", n, p ? p : "(gespeichert)"); strlcpy(s_wl.name, n, 33); }
 void sys_wlan_vergessen(const char *n) {} void sys_wlan_schalten(bool an) { s_wl.zustand = an ? SYS_WLAN_VERBUNDEN : SYS_WLAN_AUS; }
@@ -56,7 +68,8 @@ void sys_musik_datei(const char *p) { s_mu.stelle = -1; s_mu.interpret[0] = 0; s
 void sys_musik_pause(bool an) { s_mu.zustand = an ? SYS_MUSIK_PAUSE : SYS_MUSIK_LAEUFT; } void sys_musik_weiter(int r) { sys_musik_spielen((s_mu.stelle + r + 57) % 57); }
 void sys_musik_springen(int p) { s_mu.sekunde = s_mu.dauer * p / 100; } void sys_musik_aus(void) { s_mu.zustand = SYS_MUSIK_AUS; s_mu.stelle = -1; } void sys_musik_modus(bool z, bool w) { s_mu.zufall = z; s_mu.wiederholen = w; }
 static uint32_t s_auf; static char s_aufp[200];
-bool sys_aufnahme_start(const char *p) { s_auf = s_tick; strcpy(s_aufp, p); FILE *f = fopen(p, "wb"); if (!f) return false; fseek(f, 64000, SEEK_SET); fputc(0, f); fclose(f); return true; }
+void sys_ton_wecker(int t, int l, bool s) { s_ton_zuletzt = SYS_TON_WECKER_1 + t; s_weck_laut = l; } int s_weck_laut;
+bool sys_aufnahme_start(const char *p) { s_auf = s_tick; if (!p) return true; strcpy(s_aufp, p); FILE *f = fopen(p, "wb"); if (!f) return false; fseek(f, 64000, SEEK_SET); fputc(0, f); fclose(f); return true; }
 void sys_aufnahme_stopp(void) { s_auf = 0; } bool sys_aufnahme_laeuft(int *s, int *p) { *s = s_auf ? (s_tick - s_auf) / 1000 : 0; *p = 60; return s_auf; }
 void sys_info(sys_info_t *z) { static int n; n++; *z = (sys_info_t){ .last = { 20 + n * 7 % 30, 40 + n * 13 % 45 }, .intern_frei = 180000, .intern_gesamt = 480000, .psram_frei = 9000000, .psram_gesamt = 31000000, .grad = 47.3, .laufzeit_s = 93784, .takt_mhz = 360, .neustart = "eingeschaltet" }; }
 const sys_port_t SYS_PORT_LISTE[SYS_PORTE] = { { 21, "FTP" }, { 22, "SSH" }, { 23, "Telnet" }, { 53, "DNS" }, { 80, "HTTP" }, { 139, "NetBIOS" }, { 443, "HTTPS" }, { 445, "SMB" }, { 1883, "MQTT" }, { 3000, "Web 3000" }, { 3389, "RDP" }, { 5000, "Web 5000" }, { 5900, "VNC" }, { 8006, "Proxmox" }, { 8080, "Web 8080" }, { 9100, "Drucker" } };
@@ -64,3 +77,13 @@ static sys_ping_t s_p; void sys_ping_start(const char *z, int v) { strlcpy(s_p.z
 void sys_ping_stopp(void) { s_p.laeuft = false; } void sys_ping_stand(sys_ping_t *z) { *z = s_p; }
 static sys_scan_t s_s; void sys_scan_start(void) { s_s.anzahl = 23; for (int i = 0; i < 23; i++) s_s.geraete[i] = (sys_geraet_t){ { 192, 0, 2, i + 1 }, { 2, 0, 0, 0, 1, i } }; }
 void sys_scan_stand(sys_scan_t *z) { *z = s_s; } void sys_porte_start(const uint8_t i[4]) {} bool sys_porte_stand(uint32_t *o) { *o = 0x52; return false; } bool sys_wecken(const uint8_t m[6]) { return true; }
+size_t sys_protokoll_lesen(char *z, size_t n) { return snprintf(z, n, "\033[0;32mI (512) satinos: bereit\033[0m\nW (3120) wlan: Empfänger schwach, ein ziemlich langer Eintrag, der über die Breite der Karte hinausgeht und umbrochen wird\nI (4001) web: läuft\n"); }
+static bool s_abst = true; char *sys_absturz_bericht(void) { return s_abst ? strdup("Grund: Guru Meditation Error\nTask: taskLVGL\nPC 0x4ff01234\n") : NULL; } void sys_absturz_loeschen(void) { s_abst = false; } const char *sys_absturz_kurz(void) { return ""; }
+bool sys_bericht_schreiben(char *p, size_t n) { strlcpy(p, "fs/sd/SatinOS/Bericht 1.txt", n); return true; }
+const char *const SYS_TEST_NAMEN[SYS_TESTS] = { "Arbeitsspeicher", "Interner Speicher", "SD-Karte", "Touch-Controller", "Temperaturfühler", "WLAN", "Internet", "Bild", "Berührung", "Lautsprecher", "Mikrofon" };
+static sys_test_stand_t s_te[SYS_TESTS]; void sys_test_start(void) { for (int i = 0; i < SYS_TESTS_VON_SELBST; i++) sys_test_eintragen(i, i == 2 ? SYS_TEST_FEHLT : SYS_TEST_GUT, i == 2 ? "keine Karte" : "112 MB/s lesen, 96 MB/s schreiben"); } bool sys_test_laeuft(void) { return false; }
+void sys_test_stand(sys_test_stand_t z[SYS_TESTS]) { memcpy(z, s_te, sizeof s_te); } void sys_test_eintragen(sys_test_t i, sys_test_zustand_t z, const char *t) { s_te[i].zustand = z; strlcpy(s_te[i].text, t ? t : "", 72); }
+const uint8_t BOARD_PINS[BOARD_PIN_ANZAHL] = { 2, 3, 4, 5, 25, 49, 50, 51, 52, 53, 54 }; static struct { board_pin_t a; int w; } s_pi[BOARD_PIN_ANZAHL];
+esp_err_t board_pin_setzen(int i, board_pin_t a, int w) { s_pi[i].a = a; s_pi[i].w = w; return 0; } board_pin_t board_pin_art(int i) { return s_pi[i].a; } int board_pin_lesen(int i) { return s_pi[i].a == BOARD_PIN_FREI ? -1 : s_pi[i].a == BOARD_PIN_MESSEN ? 1653 : s_pi[i].w; } bool board_pin_misst(int i) { return BOARD_PINS[i] >= 49; } bool board_pin_geeicht(void) { return true; }
+static bool s_wan; static sys_web_bedienung_t s_wb; void sys_web_schalten(bool an) { s_wan = an; } void sys_web_abmelden(void) {} void sys_web_bedienung(const sys_web_bedienung_t *b) { s_wb = *b; } void web_text(const char *t) { s_wb.text(t); }
+void sys_web_stand(sys_web_stand_t *z) { *z = (sys_web_stand_t){ .an = s_wan, .laeuft = s_wan, .adresse = "http://192.0.2.10", .code = "123456", .angemeldet = 1, .rest_min = 30 }; }

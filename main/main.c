@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "board.h"
@@ -7,9 +8,11 @@
 #include "sdkconfig.h"
 #include "sys_entwicklung.h"
 #include "sys_meldung.h"
+#include "sys_protokoll.h"
 #include "sys_speicher.h"
 #include "sys_ton.h"
 #include "sys_update.h"
+#include "sys_web.h"
 #include "sys_werte.h"
 #include "sys_wlan.h"
 #include "sys_zeit.h"
@@ -30,16 +33,14 @@ static void einstellungen_oeffnen(void)
 
 void app_main(void)
 {
+    sys_protokoll_start();
 #if CONFIG_SATINOS_TEST_ABSTURZ
     ESP_LOGE(TAG, "Absichtlich kaputte Testversion");
     abort();
 #endif
     einstellungen_oeffnen();
     sys_meldung_start();
-    const esp_reset_reason_t grund = esp_reset_reason();
-    if (grund == ESP_RST_PANIC || grund == ESP_RST_INT_WDT || grund == ESP_RST_TASK_WDT || grund == ESP_RST_WDT) {
-        sys_melden(SYS_MELDUNG_SYSTEM, "Nach einem Fehler neu gestartet", "SatinOS ist abgestürzt und hat sich selbst neu gestartet.");
-    } else if (grund == ESP_RST_BROWNOUT) {
+    if (esp_reset_reason() == ESP_RST_BROWNOUT) {
         sys_melden(SYS_MELDUNG_SYSTEM, "Spannung zu niedrig", "Die Versorgung ist eingebrochen. Netzteil, Kabel oder Akku prüfen.");
     }
     sys_zeit_start();
@@ -51,8 +52,15 @@ void app_main(void)
     }
     sys_entwicklung_start();
     sys_speicher_start();
+    sys_absturz_sichern();
+    if (sys_absturz_kurz()[0]) {
+        char z[200];
+        snprintf(z, sizeof z, "%s. Der Bericht liegt unter Tools, Protokoll.", sys_absturz_kurz());
+        sys_melden(SYS_MELDUNG_SYSTEM, "Nach einem Fehler neu gestartet", z);
+    }
     sys_ton_start();
     sys_wlan_start();
+    sys_web_start();
     sys_update_start(board_touch_ok());
     err = ui_starten();
     if (err != ESP_OK) {

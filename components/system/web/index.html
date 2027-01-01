@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SatinOS</title>
+<style>
+:root{color-scheme:dark;--g:#0a1118;--k:#16212b;--l:#22303c;--t:#f2f6f8;--s:#a9bac5;--a:#ff9a4d}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#1b2a38,#0a1118 60%) fixed;color:var(--t);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{background:var(--l);border:0;border-radius:12px;padding:.55em 1em;cursor:pointer}
+button:hover{background:#2e4050}button:disabled{opacity:.45;cursor:default}
+button.h{background:var(--a);color:#0a1118;font-weight:600}button.h:hover{background:#ffb37a}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+input,textarea{background:#0d161e;border:1px solid var(--l);border-radius:12px;padding:.55em .8em;width:100%}
+main{max-width:1100px;margin:0 auto;padding:20px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:16px}
+h1{font-size:1.35rem;margin:0;font-weight:600}
+nav{display:flex;gap:4px;background:var(--k);padding:4px;border-radius:16px;margin-left:auto;flex-wrap:wrap}
+nav button{background:none}nav button[aria-selected=true]{background:var(--t);color:#0a1118;font-weight:600}
+.karte{background:var(--k);border-radius:20px;padding:18px}
+.zeile{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.fuell{flex:1;min-width:0}.leise{color:var(--s)}
+ul{list-style:none;margin:12px 0 0;padding:0}
+li{display:flex;gap:10px;align-items:center;padding:8px 6px;border-top:1px solid var(--l)}
+li a{color:var(--t);text-decoration:none;overflow-wrap:anywhere;cursor:pointer}li a:hover{text-decoration:underline}
+li .r{margin-left:auto;display:flex;gap:6px;align-items:center;white-space:nowrap}
+li .r button{padding:.3em .7em}
+.ziel{outline:2px dashed var(--a);outline-offset:-8px}
+progress{width:100%;accent-color:var(--a)}
+#bild{width:100%;display:block;border-radius:14px;touch-action:none;background:#000;aspect-ratio:1024/600;user-select:none;-webkit-user-drag:none}
+#notiztext{min-height:50vh;resize:vertical}
+.notizen{display:grid;grid-template-columns:minmax(180px,280px) 1fr;gap:16px}
+@media(max-width:720px){.notizen{grid-template-columns:1fr}nav{margin-left:0}li{flex-wrap:wrap}}
+#anmeldung{max-width:380px;margin:14vh auto 0}
+#code{font-size:1.8rem;letter-spacing:.35em;text-align:center}
+#meldung{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--t);color:#0a1118;padding:.6em 1.2em;border-radius:14px;max-width:90vw}
+[hidden]{display:none!important}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:0 0 16px}dt{color:var(--s)}dd{margin:0}
+</style>
+</head>
+<body>
+<main>
+<form id="anmeldung" class="karte" hidden>
+  <h1>SatinOS</h1>
+  <p class="leise"><label for="code">Der Code steht am Display unter Tools, Im Browser.</label></p>
+  <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+  <p class="zeile"><button class="h fuell">Anmelden</button></p>
+  <p id="falsch" role="alert"></p>
+</form>
+<div id="alles" hidden>
+  <header><h1 id="name">SatinOS</h1><span id="version" class="leise"></span>
+    <nav role="tablist"><button role="tab" data-t="dateien">Dateien</button><button role="tab" data-t="notizen">Notizen</button><button role="tab" data-t="schirm">Bildschirm</button><button role="tab" data-t="geraet">Gerät</button></nav>
+  </header>
+  <section id="dateien" class="karte">
+    <div class="zeile"><span id="orte" class="zeile"></span><strong id="wo" class="fuell"></strong><button id="neuordner">Neuer Ordner</button><button id="waehlen" class="h">Hochladen</button><input id="wahl" type="file" multiple hidden></div>
+    <p class="leise">Dateien lassen sich auch hierher ziehen.</p>
+    <div id="laeuft" hidden><span id="laeufttext"></span><progress id="fortschritt" max="100"></progress></div>
+    <ul id="liste"></ul>
+  </section>
+  <section id="notizen" class="karte notizen">
+    <div><button id="notizneu" class="h">Neue Notiz</button><ul id="notizliste"></ul></div>
+    <div><textarea id="notiztext" aria-label="Notiz" placeholder="Die erste Zeile ist der Titel"></textarea><p class="zeile"><button id="notizspeichern" class="h">Speichern</button><button id="notizweg">Löschen</button></p></div>
+  </section>
+  <section id="schirm" class="karte">
+    <img id="bild" alt="Bildschirm des Displays, lässt sich mit der Maus bedienen" draggable="false">
+    <form id="tippen" class="zeile" style="margin-top:12px"><input id="text" class="fuell" autocomplete="off" aria-label="Text für das Eingabefeld am Display" placeholder="Text an das offene Eingabefeld schicken"><button class="h">Senden</button><button type="button" id="zurueck">Letztes Zeichen löschen</button><button type="button" id="foto">Bild speichern</button></form>
+  </section>
+  <section id="geraet" class="karte">
+    <dl id="werte"></dl>
+    <p class="leise">Der Bericht enthält Version, Gerätetest, letzten Absturz und die Mitschrift. Er hilft bei der Fehlersuche.</p>
+    <button id="bericht" class="h">Bericht laden</button>
+  </section>
+</div>
+<div id="meldung" role="status" hidden></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),q=encodeURIComponent;
+let stand,pfad,tab,uhr,notiz=null;
+function melde(t){$('meldung').textContent=t;$('meldung').hidden=false;clearTimeout(uhr);uhr=setTimeout(()=>$('meldung').hidden=true,3500)}
+async function hol(u,o){let r;try{r=await fetch(u,o)}catch{melde('Das Display antwortet nicht');throw 0}
+ if(r.status==401){zeigeAnmeldung();throw 0}
+ if(!r.ok){melde(await r.text());throw 0}return r}
+const sende=(u,b)=>hol(u,{method:'POST',body:b||''});
+function zeigeAnmeldung(){$('alles').hidden=true;$('anmeldung').hidden=false;$('code').focus();tab=''}
+function gross(b){const e=['B','KB','MB','GB'];let i=0;while(b>=1000&&i<3){b/=1000;i++}return b.toLocaleString('de',{maximumFractionDigits:i&&b<100?1:0})+' '+e[i]}
+function el(t,x,f){const e=document.createElement(t);if(x!=null)e.textContent=x;if(f)e.onclick=f;return e}
+async function los(){stand=await(await hol('/stand')).json();$('anmeldung').hidden=true;$('alles').hidden=false;
+ $('name').textContent=stand.name;$('version').textContent='SatinOS '+stand.version;document.title=stand.name;
+ pfad=pfad||(stand.speicher[1].da?stand.sd:stand.daten);zeig('dateien')}
+$('anmeldung').onsubmit=async e=>{e.preventDefault();const r=await fetch('/anmelden',{method:'POST',body:$('code').value}).catch(()=>null);
+ $('falsch').textContent=!r?'Das Display antwortet nicht':r.ok?'':await r.text();$('code').value='';if(r&&r.ok)los()};
+function zeig(t){tab=t;for(const b of document.querySelectorAll('nav button')){const an=b.dataset.t==t;b.setAttribute('aria-selected',an);$(b.dataset.t).hidden=!an}
+ ({dateien:liste,notizen:notizen,schirm:bild,geraet:geraet})[t]()}
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>zeig(b.dataset.t);
+
+async function liste(){const w=[['SD-Karte',stand.sd,1],['Intern',stand.daten,0]];$('orte').replaceChildren(...w.map(([n,p,i])=>{const b=el('button',n,()=>{pfad=p;liste()});b.disabled=!stand.speicher[i].da;if(pfad.startsWith(p))b.style.background='#3a4f61';return b}));
+ const d=await(await hol('/liste?p='+q(pfad))).json();d.sort((a,b)=>b.o-a.o||a.n.localeCompare(b.n,'de',{numeric:true}));
+ $('wo').textContent=pfad.split('/').slice(2).join(' / ');
+ const z=d.map(f=>{const p=pfad+'/'+f.n,li=el('li'),r=el('span');r.className='r';
+  if(f.o)li.append(el('a','📁 '+f.n,()=>{pfad=p;liste()}));
+  else{const a=el('a',f.n);a.href='/datei?p='+q(p);a.download=f.n;li.append(a);r.append(el('span',gross(f.g)))}
+  r.append(el('button','Umbenennen',async()=>{const n=prompt('Neuer Name',f.n);if(n&&n!=f.n){await sende('/umbenennen?p='+q(p)+'&n='+q(n));liste()}}),
+   el('button','Löschen',async()=>{if(confirm(f.n+(f.o?' mit allem Inhalt':'')+' löschen?')){await sende('/loeschen?p='+q(p));liste()}}));
+  li.append(r);return li});
+ if(pfad.split('/').length>2){const li=el('li');li.append(el('a','⬅ Zurück',()=>{pfad=pfad.slice(0,pfad.lastIndexOf('/'));liste()}));z.unshift(li)}
+ if(!d.length)z.push(el('li','Hier liegt noch nichts'));$('liste').replaceChildren(...z)}
+$('neuordner').onclick=async()=>{const n=prompt('Name des Ordners');if(n){await sende('/ordner?p='+q(pfad+'/'+n));liste()}};
+$('waehlen').onclick=()=>$('wahl').click();$('wahl').onchange=()=>{hoch([...$('wahl').files]);$('wahl').value=''};
+const D=$('dateien');D.ondragover=e=>{e.preventDefault();D.classList.add('ziel')};D.ondragleave=()=>D.classList.remove('ziel');
+D.ondrop=e=>{e.preventDefault();D.classList.remove('ziel');hoch([...e.dataTransfer.files])};
+async function hoch(ff){if(!ff.length)return;$('laeuft').hidden=false;$('waehlen').disabled=true;const ziel=pfad;let gut=0;
+ for(const f of ff){$('laeufttext').textContent=f.name+' ('+gross(f.size)+')';const t=Date.now();
+  const fehler=await new Promise(fertig=>{const x=new XMLHttpRequest;x.open('POST','/datei?p='+q(ziel+'/'+f.name));
+   x.upload.onprogress=e=>{$('fortschritt').value=e.loaded*100/(e.total||1);const s=(Date.now()-t)/1000;if(s>1)$('laeufttext').textContent=f.name+' ('+gross(f.size)+'), '+gross(e.loaded/s)+'/s'};
+   x.onload=()=>fertig(x.status==200?'':x.responseText||'Fehler');x.onerror=()=>fertig('Verbindung abgebrochen');x.send(f)});
+  if(fehler){melde(f.name+': '+fehler);break}gut++}
+ $('laeuft').hidden=true;$('waehlen').disabled=false;if(gut==ff.length)melde(gut==1?'Hochgeladen':gut+' Dateien hochgeladen');stand=await(await hol('/stand')).json();liste()}
+
+const nord=()=>stand.daten+'/notizen';
+async function notizen(){let d=[];const r=await fetch('/liste?p='+q(nord()));if(r.status==401)return zeigeAnmeldung();if(r.ok)d=await r.json();
+ d=d.filter(f=>/^\d+\.txt$/.test(f.n)).sort((a,b)=>b.n.localeCompare(a.n));notizen.alle=d;const z=[];
+ for(const f of d){const t=await(await hol('/datei?ansehen=1&p='+q(nord()+'/'+f.n))).text();const li=el('li'),a=el('a',t.split('\n')[0]||'Ohne Titel',()=>{notiz=f.n;$('notiztext').value=t;$('notiztext').focus();mark()});a.dataset.n=f.n;li.append(a);z.push(li)}
+ $('notizliste').replaceChildren(...z);mark()}
+function mark(){for(const a of $('notizliste').querySelectorAll('a'))a.style.color=a.dataset.n==notiz?'var(--a)':'';$('notizweg').disabled=!notiz}
+$('notizneu').onclick=()=>{notiz=null;$('notiztext').value='';$('notiztext').focus();mark()};
+$('notizspeichern').onclick=async()=>{const t=$('notiztext').value;if(!t.trim())return melde('Die Notiz ist leer');
+ if(!notiz){await fetch('/ordner?p='+q(nord()),{method:'POST'});const m=Math.max(0,...(notizen.alle||[]).map(f=>parseInt(f.n)));notiz=String(m+1).padStart(5,'0')+'.txt'}
+ await sende('/datei?p='+q(nord()+'/'+notiz),t);melde('Gespeichert');notizen()};
+$('notizweg').onclick=async()=>{if(notiz&&confirm('Notiz löschen?')){await sende('/loeschen?p='+q(nord()+'/'+notiz));notiz=null;$('notiztext').value='';notizen()}};
+
+const B=$('bild');let letzte,druck=false,schlange=Promise.resolve(),faellig=0;
+async function bild(){if(tab!='schirm'||bild.an)return;bild.an=true;
+ try{while(tab=='schirm'&&!document.hidden){const b=await(await hol('/bild')).blob(),u=URL.createObjectURL(b);await new Promise(f=>{B.onload=B.onerror=f;B.src=u});if(letzte)URL.revokeObjectURL(letzte);letzte=u;await new Promise(f=>setTimeout(f,druck?60:250))}}catch{}bild.an=false}
+document.onvisibilitychange=bild;
+function finger(e,d){const r=B.getBoundingClientRect(),x=Math.min(1023,Math.max(0,Math.round((e.clientX-r.left)*1024/r.width))),y=Math.min(599,Math.max(0,Math.round((e.clientY-r.top)*600/r.height)));
+ schlange=schlange.then(()=>sende(`/finger?x=${x}&y=${y}&d=${d}`)).catch(()=>{})}
+B.onpointerdown=e=>{e.preventDefault();druck=true;B.setPointerCapture(e.pointerId);finger(e,1)};
+B.onpointermove=e=>{if(druck&&Date.now()>faellig){faellig=Date.now()+50;finger(e,1)}};
+B.onpointerup=B.onpointercancel=e=>{if(druck)finger(e,0);druck=false};
+$('tippen').onsubmit=async e=>{e.preventDefault();await sende('/text',$('text').value);$('text').value=''};
+$('zurueck').onclick=()=>sende('/text','\b');
+$('foto').onclick=()=>{if(!letzte)return;const a=el('a');a.href=letzte;a.download='SatinOS '+new Date().toLocaleString('sv').replace(/:/g,'-')+'.jpg';a.click()};
+
+async function geraet(){stand=await(await hol('/stand')).json();const s=stand.laufzeit,w=[['Name',stand.name],['Version',stand.version],['Läuft seit',Math.floor(s/3600)+' Std '+Math.floor(s/60)%60+' Min']];
+ ['Intern','SD-Karte'].forEach((n,i)=>{const p=stand.speicher[i];w.push([n,p.da?gross(p.gesamt-p.belegt)+' von '+gross(p.gesamt)+' frei':'nicht da'])});
+ $('werte').replaceChildren(...w.flatMap(([a,b])=>[el('dt',a),el('dd',b)]))}
+$('bericht').onclick=()=>location.href='/bericht';
+los().catch(()=>{});
+</script>
+</body>
+</html>

@@ -59,3 +59,14 @@ CONFIG_FATFS_API_ENCODING_UTF_8=y
 
 # Auslastung je Kern für den Systemmonitor
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+
+# Nach einem Absturz liegt der Zustand in der Partition coredump, daraus entsteht der Bericht unter Tools > Protokoll
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+
+# Browserzugriff: lange Dateinamen stehen prozentkodiert in der Adresse
+CONFIG_HTTPD_MAX_URI_LEN=1400
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# Adresse des Browserzugriffs als QR-Code
+CONFIG_LV_USE_QRCODE=y

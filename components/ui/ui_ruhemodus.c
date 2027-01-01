@@ -8,6 +8,9 @@ static int s_zuletzt;
 static ui_bereich_t s_vorher = UI_START;
 static uint32_t s_seit;
 static int s_hell, s_ruhe_nach, s_ruhe_hell, s_licht_aus, s_gestellt = -1;
+static bool s_abend_an, s_abend; /* eingeschaltet, gerade wirksam */
+static int s_abend_von, s_abend_bis, s_sperr_nach;
+static bool s_zeigen;
 
 /* Hinweise, die man im Vorbeigehen sehen will. Steht nichts an, bleibt die Zeile leer. */
 static void zeile_stellen(void)
@@ -15,6 +18,10 @@ static void zeile_stellen(void)
     char z[200] = "", w[40];
     ui_eintrag_t t;
     const int rest = ui_timer_rest();
+    if (!s_zeigen && !rest) {
+        ui_text_setzen(s_zeile, "");
+        return;
+    }
     if (rest) lv_snprintf(z, sizeof z, "Timer %d:%02d", rest / 60, rest % 60);
     else if (ui_termine_naechste(&t, 1)) lv_snprintf(z, sizeof z, "%s  %s", t.unter, t.titel);
     if (ui_wecker_naechster(w, sizeof w)) {
@@ -55,7 +62,13 @@ lv_obj_t *ui_ruhemodus(void)
 
 void ui_licht_werte(void)
 {
-    s_hell = sys_wert("helligkeit", 60);
+    s_abend_an = sys_wert("abend", 0);
+    s_abend_von = sys_wert("abend_von", 20);
+    s_abend_bis = sys_wert("abend_bis", 7);
+    s_abend = s_abend_an && ui_zwischen(s_abend_von, s_abend_bis);
+    s_hell = s_abend ? sys_wert("abend_hell", 25) : sys_wert("helligkeit", 60);
+    s_sperr_nach = sys_wert("sperr_nach", 0);
+    s_zeigen = sys_wert("ruhe_zeile", 1);
     s_ruhe_nach = sys_wert("ruhe_nach", 5);
     s_ruhe_hell = sys_wert("ruhe_hell", 30);
     s_licht_aus = sys_wert("licht_aus", 0);
@@ -67,7 +80,7 @@ void ui_helligkeit_setzen(int prozent, bool speichern)
 {
     s_hell = prozent;
     if (s_gestellt != prozent) board_backlight_set(s_gestellt = prozent);
-    if (speichern) sys_wert_setzen("helligkeit", prozent);
+    if (speichern) sys_wert_setzen(s_abend ? "abend_hell" : "helligkeit", prozent);
 }
 
 void ui_schlafen(void)
@@ -75,7 +88,7 @@ void ui_schlafen(void)
     if (ui_offen() == UI_RUHEMODUS) return;
     if (ui_offen() != UI_SPERRE) s_vorher = ui_offen();
     s_seit = lv_tick_get();
-    ui_sperren();
+    if (!s_sperr_nach) ui_sperren();
     ui_oeffnen(UI_RUHEMODUS);
     ui_licht_takt();
 }
@@ -91,12 +104,14 @@ void ui_entsperrt(void) { ui_oeffnen(s_vorher); }
 
 void ui_licht_takt(void)
 {
+    if (s_abend_an && ui_zwischen(s_abend_von, s_abend_bis) != s_abend) ui_licht_werte();
     if (ui_offen() != UI_RUHEMODUS && s_ruhe_nach && lv_display_get_inactive_time(NULL) >= s_ruhe_nach * 60000u) {
         ui_schlafen();
         return;
     }
     int soll = s_hell;
     if (ui_offen() == UI_RUHEMODUS) {
+        if (s_sperr_nach && !ui_gesperrt() && lv_tick_elaps(s_seit) >= s_sperr_nach * 60000u) ui_sperren();
         soll = LV_MIN(s_hell, ui_nachtruhe() ? 3 : s_ruhe_hell);
         if (s_licht_aus && lv_tick_elaps(s_seit) >= s_licht_aus * 60000u) soll = 0;
     }

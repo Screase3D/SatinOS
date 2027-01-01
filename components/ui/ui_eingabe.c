@@ -2,6 +2,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "sys_werte.h"
 #include "ui_intern.h"
 
 #define TASTEN 41
@@ -18,7 +19,8 @@ static const char *const ZEICHEN[3][4] = {
 
 static struct {
     int ebene, anzahl;
-    bool gross;
+    bool gross, qwerty, von_selbst;
+    lv_obj_t *tafel;
     ui_taste_cb_t taste;
     struct { lv_obj_t *o; uint8_t art, reihe, stelle; } tasten[TASTEN];
 } s_t;
@@ -45,6 +47,7 @@ static void zeichen(const char *kette, int n, char ziel[5])
 static void taste_text(int reihe, int stelle, char ziel[5])
 {
     zeichen(ZEICHEN[s_t.ebene][reihe], stelle, ziel);
+    if (s_t.qwerty && !s_t.ebene && (ziel[0] == 'y' || ziel[0] == 'z')) ziel[0] ^= 'y' ^ 'z';
     if (!s_t.gross || s_t.ebene) return;
     if (ziel[0] >= 'a' && ziel[0] <= 'z') ziel[0] -= 32;
     if ((uint8_t)ziel[0] == 0xC3 && (uint8_t)ziel[1] >= 0xA0) ziel[1] -= 32; /* ä ö ü */
@@ -77,7 +80,7 @@ static void tasten_beschriften(void)
 
 void ui_tastatur_gross(bool an)
 {
-    if (s_t.ebene || s_t.gross == an) return;
+    if (s_t.ebene || s_t.gross == an || (an && !s_t.von_selbst)) return;
     s_t.gross = an;
     tasten_beschriften();
 }
@@ -137,11 +140,28 @@ static void taste_anlegen(lv_obj_t *p, float *x, int y, float w, int art, int re
     *x += w + 8;
 }
 
+static void tastatur_weg(lv_event_t *e)
+{
+    if (s_t.tafel == lv_event_get_target(e)) s_t.tafel = NULL;
+}
+
+void ui_tastatur_text(const char *t)
+{
+    while (*t && s_t.tafel) {
+        char z[5] = { *t++ };
+        for (int n = 1; n < 4 && ((uint8_t)*t & 0xC0) == 0x80; n++) z[n] = *t++;
+        s_t.taste(z);
+    }
+}
+
 void ui_tastatur(lv_obj_t *s, const char *letzte, ui_taste_cb_t cb)
 {
     memset(&s_t, 0, sizeof s_t);
     s_t.taste = cb;
-    lv_obj_t *p = ui_glas(s, 112, 292, 896, 292, 30);
+    s_t.qwerty = sys_wert("qwerty", 0);
+    s_t.von_selbst = sys_wert("auto_gross", 1);
+    lv_obj_t *p = s_t.tafel = ui_glas(s, 112, 292, 896, 292, 30);
+    lv_obj_add_event_cb(p, tastatur_weg, LV_EVENT_DELETE, NULL);
     const float eins = (870 - 80) / 11.0f, drei = (870 - 72) / 11.1f, vier = (870 - 32) / 10.1f;
     for (int r = 0; r < 2; r++) {
         float x = 125;

@@ -26,3 +26,9 @@
 #define LDO_MIPI_MV       2500
 #define LDO_IO_CHANNEL    4 /* VDDPST_5: GPIO 45/46 und microSD */
 #define LDO_IO_MV         3300
+
+#define PINS_J7           { 2, 3, 4, 5, 25, 49, 50, 51, 52, 53, 54 }
+#define PIN_J2_TX         47
+#define PIN_J2_RX         48
+#define PIN_J10_TX        34
+#define PIN_J10_RX        33

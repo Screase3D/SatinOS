@@ -14,9 +14,11 @@ static uint16_t s_px[1024 * 600];
 static long s_gezeichnet;
 static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *p) { s_gezeichnet += lv_area_get_size(a); lv_display_flush_ready(d); }
 static lv_point_t s_p; static bool s_druck;
-static void lesen(lv_indev_t *i, lv_indev_data_t *d) { d->point = s_p; d->state = s_druck ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED; }
-static void laufen(long ms, int schritt) { for (long t = 0; t < ms; t += schritt) { s_tick += schritt; s_ms += schritt; while (s_ms >= 1000) { s_ms -= 1000; s_jetzt++; } lv_timer_handler(); } }
-static void tippen(int x, int y) { s_p = (lv_point_t){ x, y }; s_druck = true; laufen(100, 10); s_druck = false; laufen(100, 10); }
+static void lies(void) { while (finger_wartet()) lv_indev_read(lv_indev_get_next(NULL)); }
+static void laufen(long ms, int schritt) { for (long t = 0; t < ms; t += schritt) { s_tick += schritt; s_ms += schritt; while (s_ms >= 1000) { s_ms -= 1000; s_jetzt++; } if (s_druck) finger_roh(s_p.x, s_p.y, true); lies(); lv_timer_handler(); } }
+static void hoch(void) { s_druck = false; finger_roh(s_p.x, s_p.y, false); }
+static void tippen(int x, int y) { s_p = (lv_point_t){ x, y }; s_druck = true; laufen(100, 10); hoch(); laufen(100, 10); }
+static void ziehen(int x, int y, int x2, int y2) { s_druck = true; for (int i = 0; i <= 10; i++) { s_p = (lv_point_t){ x + (x2 - x) * i / 10, y + (y2 - y) * i / 10 }; laufen(10, 10); } hoch(); laufen(400, 10); }
 static void bild(const char *n) { lv_refr_now(NULL); char f[64]; snprintf(f, sizeof f, "aus/%s.raw", n); FILE *o = fopen(f, "wb"); fwrite(s_px, 2, 1024 * 600, o); fclose(o); }
 static bool enth(lv_obj_t *o, const char *t) {
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return false;
@@ -46,7 +48,6 @@ int main(int argc, char **argv)
     lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(d, s_px, NULL, sizeof s_px, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(d, flush);
-    lv_indev_t *in = lv_indev_create(); lv_indev_set_type(in, LV_INDEV_TYPE_POINTER); lv_indev_set_read_cb(in, lesen);
     sys_meldung_start(); sys_melden(SYS_MELDUNG_SYSTEM, "Nach einem Fehler neu gestartet", "x");
     PRUEFE("Start", ui_starten() == ESP_OK);
     laufen(1500, 50); bild("start_ohne_uhr"); PRUEFE("Absturz gemeldet", enth(lv_layer_top(), "Nach einem Fehler")); laufen(6500, 50); sys_meldungen_gelesen();
@@ -103,15 +104,39 @@ int main(int argc, char **argv)
     tipp("Umbenennen"); tasten("x"); tipp("Fertig"); PRUEFE("umbenannt", da("lies.txtx")); tipp("Musik"); PRUEFE("Ordner", da("Album") && da("lied.mp3") && da("3,0 MB")); tipp("Zurück"); PRUEFE("zurück", da("lies.txtx"));
 
     /* Tools */
-    ui_oeffnen(UI_TOOLS); laufen(40000, 100); bild("tools"); tipp("Funk"); laufen(900, 50); bild("funk"); tipp("Netzwerk"); tipp("Starten"); tipp("Suchen"); laufen(900, 50); bild("netz"); tipp("192.0.2.3"); laufen(400, 50); bild("geraet"); PRUEFE("Dienste", da("22 SSH, 80 HTTP, 443 HTTPS")); tipp("I2C"); bild("i2c");
+ui_oeffnen(UI_TOOLS); laufen(200, 50); bild("tools"); tipp("System"); laufen(40000, 100); bild("system"); tippen(134, 42); PRUEFE("zurück zur Übersicht", da("Gerätetest"));
+    tipp("WLAN-Analyse"); laufen(900, 50); bild("funk"); tippen(54, 302); tipp("Netzwerk"); tipp("Starten"); tipp("Suchen"); laufen(900, 50); bild("netz"); tipp("192.0.2.3"); laufen(400, 50); bild("geraet"); PRUEFE("Dienste", da("22 SSH, 80 HTTP, 443 HTTPS")); tippen(134, 42); tipp("I2C"); bild("i2c"); tippen(134, 42);
+    /* Diagnose */
+    tipp("Gerätetest"); laufen(200, 50); tipp("Alles prüfen"); laufen(300, 50); tipp("Mikrofon prüfen"); laufen(300, 50); bild("test_mikro"); tipp("In Ordnung"); laufen(200, 50);
+    tipp("Bild prüfen"); laufen(100, 20); for (int i = 0; i < 6; i++) { if (i == 5) bild("test_grau"); tippen(500, 300); } PRUEFE("Farben beurteilen", da("Waren alle Farben sauber?")); tipp("Problem"); laufen(200, 50);
+    tipp("Lautsprecher prüfen"); PRUEFE("links", s_ton_zuletzt == SYS_TON_LINKS); laufen(1500, 50); PRUEFE("rechts", s_ton_zuletzt == SYS_TON_RECHTS); tipp("In Ordnung"); laufen(200, 50);
+    tipp("Berührung prüfen"); laufen(100, 50); for (int r = 0; r < 5; r++) { ziehen(10, 30 + r * 60, 1014, 30 + r * 60); } bild("raster"); PRUEFE("halb ausgemalt", da("80")); for (int r = 5; r < 10; r++) ziehen(10, 30 + r * 60, 1014, 30 + r * 60); laufen(200, 50); bild("test"); PRUEFE("Raster voll", da("alle 160 Felder") && da("als Problem gemeldet")); tippen(134, 42);
+    tipp("Protokoll"); laufen(200, 50); bild("protokoll"); PRUEFE("ohne Farbcodes", da("I (512) satinos: bereit")); tipp("Letzter Absturz"); laufen(200, 50); PRUEFE("Absturz", da("taskLVGL")); tipp("Absturz löschen"); PRUEFE("gelöscht", da("Bisher kein Absturz.")); tipp("Bericht speichern"); PRUEFE("Bericht", da("Gespeichert: Bericht 1.txt")); laufen(3000, 100); tippen(134, 42);
+    tipp("Anschlüsse"); laufen(200, 50); tipp("PWM"); bild("pins"); tipp("GPIO 49"); tipp("Spannung"); laufen(300, 50); bild("pins_messen"); PRUEFE("Spannung", da("1,65 V")); tipp("Ausgang"); tippen(940, 350); PRUEFE("High", da("High")); tipp("Alle freigeben"); PRUEFE("frei", !da("High")); tippen(134, 42);
+    tipp("Im Browser"); laufen(200, 50); bild("web_aus"); tippen(341, 126); laufen(600, 50); bild("web"); PRUEFE("Code", da("123 456")); tippen(54, 302); PRUEFE("Leiste führt zur Übersicht", da("Anschlüsse"));
+    /* Touch: daneben, verrutscht, geschoben, kurz, kalibriert */
+    ui_oeffnen(UI_RUHEMODUS); ui_oeffnen(UI_KALENDER); laufen(200, 50); tippen(600, 97 - 20); laufen(50, 10); tipp("Neuer Termin"); laufen(100, 20);
+    ui_oeffnen(UI_APPS); laufen(200, 50); tippen(54, 500); PRUEFE("Fangbereich", ui_offen() == UI_EINSTELLUNGEN || ui_offen() == UI_SCHNELLZUGRIFF);
+    ui_einstellungen_bereich("Ruhemodus"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(200, 50); { const int v = sys_wert("ruhe_hell", 30); ziehen(957, 211, 957, 120); PRUEFE("Schieben verstellt nichts", sys_wert("ruhe_hell", 30) == v); sys_wert_setzen("ruhe_hell", v); } ui_neu_zeichnen(); laufen(100, 20); { const int v = sys_wert("ruhe_hell", 30); tippen(957, 211); PRUEFE("Tippen schon", sys_wert("ruhe_hell", 30) == v + 5); sys_wert_setzen("ruhe_hell", v); }
+    ui_einstellungen_bereich("Anzeige"); ui_neu_zeichnen(); laufen(100, 20); { const int g = sys_wert("gedreht", 0); ziehen(500, 211, 506, 215); PRUEFE("ganze Zeile, leicht verrutscht", sys_wert("gedreht", 0) != g); tippen(500, 211); PRUEFE("und zurück", sys_wert("gedreht", 0) == g); }
+    ui_oeffnen(UI_APPS); laufen(100, 20); finger_roh(54, 54, true); finger_roh(54, 54, false); laufen(20, 10); PRUEFE("kurzer Tipp kommt an", ui_offen() == UI_START);
+    ui_oeffnen(UI_APPS); finger_roh(54, 54, true); finger_roh(54, 54, false); laufen(100, 10); PRUEFE("Tipp von vor dem Seitenwechsel zählt nicht", ui_offen() == UI_APPS);
+    s_daneben_x = 17; s_daneben_y = -9; ui_eichen(); laufen(100, 20); bild("eichen"); tippen(300, 300); PRUEFE("zu weit weg", da("zu weit weg")); for (int i = 0; i < 9; i++) tippen(90 + i % 3 * 422, 80 + i / 3 * 220); laufen(50, 10); tippen(700, 300); bild("eichen_fertig"); PRUEFE("Kalibrierung", da("im Mittel 19 px daneben, jetzt 0 px")); tipp("Übernehmen"); { char z[40]; sys_wert_text("eichung", z, 40); PRUEFE("gemerkt", !strcmp(z, "1000 -170 1000 90")); } s_daneben_x = 5; s_daneben_y = 3; sys_wert_text_setzen("eichung", ""); ui_eichung_laden(); laufen(2700, 50);
+    /* Text aus dem Browser */
+    ui_oeffnen(UI_AUFGABEN); laufen(100, 20); tipp("Neue Aufgabe"); laufen(50, 10); web_text("Süß"); web_text("\b"); web_text("ß!\n"); laufen(50, 10); PRUEFE("Text aus dem Browser", ui_offen() == UI_AUFGABEN && da("Süß!")); web_text("x");
 
     /* Einstellungen */
-    static const char *const b[] = { "WLAN", "Anzeige", "Design", "Ton", "Mitteilungen", "Datum und Zeit", "Sicherheit", "Speicher", "System" };
-    ui_oeffnen(UI_EINSTELLUNGEN); laufen(100, 50);
-    for (int i = 0; i < 9; i++) { tippen(200, 117 + (i < 8 ? i : 9) * 48); laufen(100, 20); char f[20]; snprintf(f, sizeof f, "e%d", i); bild(f); (void)b; }
-    tippen(200, 117); tipp("Öffnen"); laufen(400, 50); bild("netze"); tipp("Netz 1"); laufen(50, 10); tasten("geheimnis"); bild("passwort"); tipp("Verbinden"); PRUEFE("zurück zu WLAN", da("IP-Adresse"));
-    tippen(200, 117 + 5 * 48); tippen(946, 129); laufen(100, 20); bild("zeit_von_hand"); PRUEFE("von Hand", da("Uhrzeit")); tippen(957, 375); laufen(50, 10); printf("        "); { struct tm t; localtime_r(&s_jetzt, &t); printf("%02d.%02d.\n", t.tm_mday, t.tm_mon + 1); PRUEFE("Tag weiter", t.tm_mday == 5); }
-    tippen(200, 117 + 2 * 48); tippen(711, 200); laufen(200, 20); tippen(549, 512); laufen(200, 20); bild("design"); PRUEFE("Akzent", ui_akzent() == UI_AKZENTE[1]);
+    static const char *const b[] = { "WLAN", "Anzeige", "Ruhemodus", "Design", "Ton", "Wecker", "Mitteilungen", "Bedienung", "Datum und Zeit", "Sicherheit", "Speicher", "System" };
+    sys_wert_setzen("abend", 1); ui_licht_werte();
+    for (int i = 0; i < 12; i++) { ui_einstellungen_bereich(b[i]); ui_oeffnen(UI_EINSTELLUNGEN); laufen(100, 20); char f[20]; snprintf(f, sizeof f, "e%d", i); bild(f); }
+    ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); ziehen(200, 500, 200, 150); tipp("System"); laufen(50, 10); PRUEFE("System unten in der Liste", da("Werkseinstellungen")); ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10);
+    ziehen(200, 500, 200, 200); bild("e_gerollt"); ziehen(200, 200, 200, 500);
+    ui_einstellungen_bereich("Anzeige"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); { const time_t alt = s_jetzt; s_jetzt = um(2027, 1, 4, 21, 0, 0); laufen(1100, 50); PRUEFE("abends 25 %", s_licht == 25 && ui_helligkeit() == 25); ui_helligkeit_setzen(35, true); PRUEFE("Tageswert bleibt", sys_wert("helligkeit", 60) == 60 && sys_wert("abend_hell", 0) == 35); s_jetzt = um(2027, 1, 5, 8, 0, 0); laufen(1100, 50); PRUEFE("tags wieder hell", s_licht == 60); s_jetzt = alt; laufen(1100, 50); sys_wert_setzen("abend", 0); ui_licht_werte(); }
+    ui_einstellungen_bereich("Bedienung"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("QWERTY"); tipp("Automatisch groß"); PRUEFE("Zeile schaltet", !sys_wert("auto_gross", 1)); ui_oeffnen(UI_AUFGABEN); laufen(50, 10); tipp("Neue Aufgabe"); laufen(50, 10); bild("qwerty"); PRUEFE("klein", da("q")); sys_wert_setzen("qwerty", 0); sys_wert_setzen("auto_gross", 1);
+    ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("Öffnen"); laufen(400, 50); bild("netze"); tipp("Netz 1"); laufen(50, 10); tasten("geheimnis"); bild("passwort"); tipp("Verbinden"); PRUEFE("zurück zu WLAN", da("IP-Adresse"));
+    tipp("Öffnen"); laufen(100, 20); ziehen(700, 450, 700, 110); ziehen(700, 450, 700, 110); bild("netze_alt"); tipp("Altes Netz"); laufen(50, 10); PRUEFE("vergessen?", da("Netz vergessen?")); tipp("Vergessen"); laufen(600, 50); tipp("Verborgenes Netz"); laufen(50, 10); tasten("heim"); tipp("Weiter"); laufen(50, 10); tasten("geheimnis"); tipp("Verbinden"); laufen(50, 10);
+    ui_einstellungen_bereich("Datum und Zeit"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("Automatisch"); laufen(100, 20); bild("zeit_von_hand"); PRUEFE("von Hand", da("Uhrzeit")); tippen(957, 375); laufen(50, 10); { struct tm t; localtime_r(&s_jetzt, &t); PRUEFE("Tag weiter", t.tm_mday == 5); }
+    ui_einstellungen_bereich("Design"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tippen(711, 200); laufen(200, 20); tippen(549, 512); laufen(200, 20); bild("design"); PRUEFE("Akzent", ui_akzent() == UI_AKZENTE[1]);
     ui_oeffnen(UI_START); laufen(1100, 50); bild("start_blau"); sys_wert_setzen("hintergrund", 4); ui_hintergrund_laden(4, 4); ui_neu_zeichnen(); laufen(100, 20); bild("start_schlicht"); ui_hintergrund_laden(0, 0); sys_wert_setzen("hintergrund", 0);
 
     /* PIN */

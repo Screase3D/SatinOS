@@ -490,3 +490,14 @@ bool sys_wlan_hat_bekannte(void)
     freigeben();
     return ja;
 }
+
+int sys_wlan_bekannte(char ziel[SYS_WLAN_BEKANNTE][33])
+{
+    int n = 0;
+    sperren();
+    for (int i = 0; i < MAX_BEKANNT && n < SYS_WLAN_BEKANNTE; i++) {
+        if (s_bekannt[i].name[0]) strlcpy(ziel[n++], s_bekannt[i].name, 33);
+    }
+    freigeben();
+    return n;
+}

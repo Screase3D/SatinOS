@@ -11,8 +11,7 @@
 #include "sys_wlan.h"
 #include "ui_intern.h"
 
-static int s_reiter;
-static void neu(void) { ui_zeigen(ui_tools()); }
+static void neu(void) { ui_neu_zeichnen(); }
 
 /* ---- System ---- */
 
@@ -367,21 +366,58 @@ static void i2c_seite(lv_obj_t *s)
     ui_seite_fertig(s);
 }
 
-/* ---- Aufbau ---- */
+/* ---- Übersicht ---- */
 
-static void reiter(lv_event_t *e)
+static void oeffnen(lv_event_t *e)
 {
-    s_reiter = (intptr_t)lv_event_get_param(e);
-    neu();
+    const ui_werkzeug_t *w = lv_event_get_user_data(e);
+    ui_werkzeug(w);
 }
+
+static const ui_werkzeug_t *s_offen;
+
+void ui_werkzeug(const ui_werkzeug_t *w)
+{
+    s_offen = w;
+    ui_oeffnen(UI_TOOLS);
+}
+
+static void zur_uebersicht(lv_event_t *e) { ui_werkzeug(NULL); }
+
+static const ui_werkzeug_t WERKZEUGE[] = {
+    { "System", "Auslastung und Wärme", &ui_icon_chip_g, UI_ORANGE, system_seite },
+    { "Gerätetest", "Hardware prüfen", &ui_icon_test_g, UI_AKZENT_TOOLS, ui_test_seite },
+    { "Protokoll", "Mitschrift und Abstürze", &ui_icon_note_g, UI_GELB, ui_protokoll_seite },
+    { "Im Browser", "Zugriff vom PC und Handy", &ui_icon_welt_g, 0x6FB1FF, ui_web_seite },
+    { "WLAN-Analyse", "Kanäle und Empfang", &ui_icon_wlan_g, 0xB49AFF, funk_seite },
+    { "Netzwerk", "Ping, Geräte, Dienste", &ui_icon_net_g, UI_TUERKIS, netz_seite },
+    { "Anschlüsse", "Pins schalten und messen", &ui_icon_pins_g, UI_PINK, ui_pins_seite },
+    { "I2C", "Bausteine am Bus", &ui_icon_lupe_g, 0xB9C6D0, i2c_seite },
+};
+#define ANZAHL (int)(sizeof WERKZEUGE / sizeof *WERKZEUGE)
 
 lv_obj_t *ui_tools(void)
 {
-    static const char *const namen[] = { "System", "Funk", "Netzwerk", "I2C" };
     lv_obj_t *s = ui_seite_beginnen();
     ui_leiste(s, UI_TOOLS);
-    ui_reiter(s, ui_kopf(s, "Tools"), namen, 4, s_reiter, reiter);
-    static void (*const seiten[])(lv_obj_t *) = { system_seite, funk_seite, netz_seite, i2c_seite };
-    seiten[s_reiter](s);
+    if (s_offen) {
+        ui_kopf_zurueck(s, s_offen->name, zur_uebersicht);
+        s_offen->seite(s);
+        return s;
+    }
+    ui_kopf(s, "Tools");
+    lv_obj_t *k = ui_glas(s, UI_KARTE_GANZ);
+    for (int i = 0; i < ANZAHL; i++) {
+        const int x = 134 + i % 4 * 216, y = 106 + i / 4 * 234;
+        lv_obj_t *o = ui_flaeche(k, x, y, 204, 222, 0xFFFFFF, 18, 26);
+        lv_obj_set_style_bg_opa(o, 50, LV_STATE_PRESSED);
+        ui_flaeche(o, x + 20, y + 22, 76, 76, WERKZEUGE[i].farbe, LV_OPA_COVER, 24);
+        ui_icon(o, x + 58, y + 60, WERKZEUGE[i].icon, UI_SCHRIFT_AUF_AKZENT);
+        ui_text(o, x + 20, y + 132, &ui_figtree_600_19, UI_FARBE_TEXT, WERKZEUGE[i].name);
+        lv_obj_t *l = ui_text(o, x + 20, y + 162, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, WERKZEUGE[i].was);
+        lv_obj_set_width(l, 172);
+        ui_bei_tipp(o, oeffnen, (void *)&WERKZEUGE[i]);
+    }
+    ui_seite_fertig(s);
     return s;
 }

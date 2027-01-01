@@ -27,6 +27,15 @@ void ui_seite_fertig(lv_obj_t *seite);
 /* Ruft takt regelmäßig auf, solange die Seite besteht */
 void ui_seite_takt(lv_obj_t *seite, lv_timer_cb_t takt, int ms);
 
+/* ---- Finger (ui_finger.c, ui_eichung.c) ---- */
+
+lv_indev_t *ui_finger_start(void);
+#define UI_ABBRECHBAR LV_OBJ_FLAG_USER_1 /* Knopf, der nicht auslöst, wenn der Finger vor dem Loslassen wegzieht */
+void ui_finger_neue_seite(void); /* Tipper von vorher gelten nicht mehr */
+void ui_eichung_laden(void);
+void ui_eichen(void);      /* Vollbild: Touch kalibrieren */
+void ui_touchraster(void); /* Vollbild: tote Stellen suchen */
+
 /* ---- Bausteine (ui_bausteine.c) ---- */
 
 /* Glasfläche an absoluter Position. Sie steht fest, weil sie im Hintergrundbild steckt. */
@@ -121,6 +130,8 @@ const ui_app_t *ui_app(ui_bereich_t bereich); /* NULL, wenn es kein Symbol in de
 
 void ui_leiste(lv_obj_t *seite, ui_bereich_t aktiv);
 /* Titel oben, rechts Uhr und WLAN. Liefert die x-Stelle, an der freie Knöpfe enden dürfen. */
+/* Wie ui_kopf, aber der Titel führt mit einem Pfeil davor zurück */
+int ui_kopf_zurueck(lv_obj_t *seite, const char *titel, lv_event_cb_t zurueck);
 int ui_kopf(lv_obj_t *seite, const char *titel);
 void ui_kopf_takt(void);
 void ui_oeffnen(ui_bereich_t bereich);
@@ -168,6 +179,8 @@ void ui_pin_waehlen(void);     /* neue PIN zweimal eingeben */
 /* Bildschirmtastatur auf y 292 bis 584. taste bekommt das Zeichen, "\b" für Löschen und "\n" für die Taste rechts unten. */
 typedef void (*ui_taste_cb_t)(const char *zeichen);
 void ui_tastatur(lv_obj_t *seite, const char *letzte, ui_taste_cb_t taste);
+/* Text von außen, als hätte ihn jemand getippt. Ohne offene Tastatur passiert nichts. */
+void ui_tastatur_text(const char *text);
 void ui_tastatur_gross(bool an); /* nächster Buchstabe groß */
 
 typedef struct {
@@ -188,6 +201,7 @@ void ui_hinweis(const char *text);
 /* ---- Hintergrunddienst (ui_dienst.c) ---- */
 
 void ui_dienst_werte(void);    /* nach geänderten Einstellungen */
+bool ui_zwischen(int von, int bis); /* ist es gerade zwischen diesen Stunden? */
 bool ui_nachtruhe(void);       /* eingeschaltet und gerade in der Zeit */
 bool ui_nicht_stoeren(void);   /* von Hand oder durch die Nachtruhe */
 
@@ -210,3 +224,14 @@ int ui_termine_naechste(ui_eintrag_t *ziel, int platz);
 void ui_aufgaben_laden(void);
 int ui_aufgaben_offen(ui_eintrag_t *ziel, int platz); /* liefert alle offenen, auch wenn weniger Platz ist */
 void ui_aufgabe_erledigen(int offene_nr);
+
+/* ---- Werkzeuge (ui_tools.c, ui_diagnose.c, ui_pins.c, ui_web.c) ---- */
+
+typedef struct { const char *name, *was; const lv_image_dsc_t *icon; uint32_t farbe; void (*seite)(lv_obj_t *s); } ui_werkzeug_t;
+void ui_werkzeug(const ui_werkzeug_t *w); /* NULL öffnet die Übersicht */
+/* Füllen eine Seite, Leiste und Kopf sind schon da. ui_seite_fertig() rufen sie selbst. */
+void ui_test_seite(lv_obj_t *s);
+void ui_protokoll_seite(lv_obj_t *s);
+void ui_pins_seite(lv_obj_t *s);
+void ui_web_seite(lv_obj_t *s);
+void ui_web_start(void);

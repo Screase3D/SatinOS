@@ -16,15 +16,16 @@ static bool s_tastenton;
 
 /* ---- Nicht stören ---- */
 
-bool ui_nachtruhe(void)
+bool ui_zwischen(int von, int bis)
 {
-    if (!sys_wert("nachtruhe", 0)) return false;
     ui_zeit_t z;
     ui_zeit(&z);
-    const int von = sys_wert("nacht_von", 22), bis = sys_wert("nacht_bis", 7), h = z.tm.tm_hour;
+    const int h = z.tm.tm_hour;
     if (!z.stand) return false;
     return von <= bis ? h >= von && h < bis : h >= von || h < bis;
 }
+
+bool ui_nachtruhe(void) { return sys_wert("nachtruhe", 0) && ui_zwischen(sys_wert("nacht_von", 22), sys_wert("nacht_bis", 7)); }
 
 bool ui_nicht_stoeren(void) { return sys_wert("stoeren", 0) || ui_nachtruhe(); }
 
@@ -146,8 +147,8 @@ esp_err_t ui_starten(void)
     ui_oeffnen(UI_START);
     lv_refr_now(NULL);
     lv_timer_create(takt, 1000, NULL);
-    lv_indev_t *i = lv_indev_get_next(NULL);
-    if (i) lv_indev_add_event_cb(i, finger, LV_EVENT_PRESSED, NULL);
+    ui_web_start();
+    lv_indev_add_event_cb(ui_finger_start(), finger, LV_EVENT_PRESSED, NULL);
     board_lvgl_unlock();
     return ESP_OK;
 }

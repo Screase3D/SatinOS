@@ -7,3 +7,4 @@
 #include "sys_info.h"
 extern time_t s_jetzt; extern uint32_t s_tick; extern long s_ms; extern int s_licht; extern int s_ton_zuletzt, s_ton_stopps; extern bool s_sd_da;
 extern sys_wlan_stand_t s_wl; extern sys_update_stand_t s_up; extern sys_musik_stand_t s_mu; extern bool s_neustart;
+void web_text(const char *t); extern int s_weck_laut, s_daneben_x, s_daneben_y; bool finger_wartet(void); void finger_roh(int x, int y, bool liegt);

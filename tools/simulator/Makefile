@@ -4,7 +4,7 @@ LVGL ?= bau/lvgl
 LVGL_FASSUNG := v9.5.0
 PYTHON ?= python3
 S := -O1 -g -fsanitize=address,undefined -D_GNU_SOURCE
-L := -DLV_CONF_SKIP -DLV_COLOR_DEPTH=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB -DLV_STDLIB_CLIB=1
+L := -DLV_CONF_SKIP -DLV_USE_QRCODE=1 -DLV_COLOR_DEPTH=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB -DLV_STDLIB_CLIB=1
 W := -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
 I := -Iinc -I$(R)/components/ui/include -I$(R)/components/ui/assets -I$(R)/components/ui -I$(R)/components/board/include -I$(R)/components/system/include
 Q := $(filter-out %flackertest.c,$(wildcard $(R)/components/ui/*.c)) $(wildcard $(R)/components/ui/assets/*.c) \
@@ -28,6 +28,13 @@ oberflaeche: bau/sim
 
 ton: bau/ton
 	cd ton && $(PYTHON) mach.py && ../bau/ton
+
+# Browserzugriff zum Ausprobieren: make web && bau/web, dann http://127.0.0.1:8088 (Code 123456)
+web: bau/web
+bau/web: web/web.c $(R)/components/system/sys_web.c $(R)/components/system/sys_datei.c $(R)/components/system/web/index.html $(wildcard web/inc/*.h)
+	@mkdir -p bau fs/daten fs/sd
+	printf '.global _binary_index_html_start\n_binary_index_html_start:\n.incbin "$(R)/components/system/web/index.html"\n.byte 0\n.section .note.GNU-stack,"",%%progbits\n' > bau/index.S
+	gcc $(S) $(W) -no-pie -Iweb/inc -Iinc -I$(R)/components/board/include -I$(R)/components/system/include web/web.c $(R)/components/system/sys_datei.c bau/index.S -o $@ -lpthread
 
 bilder: oberflaeche
 	$(PYTHON) png.py
@@ -59,4 +66,4 @@ bau/lv/%.o: $(LVGL)/%.c
 	@gcc -O2 -g $(L) -I$(LVGL) -w -c $< -o $@
 
 -include $(wildcard bau/o/*.d)
-.PHONY: pruefen streng oberflaeche ton bilder
+.PHONY: pruefen streng oberflaeche ton web bilder

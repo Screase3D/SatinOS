@@ -50,6 +50,12 @@ SCHRIFTEN = [
     ("ui_figtree_400_16", "Figtree", 400, 16, TEXT, 0),
 ]
 
+# Feste Breite für das Terminal: Zeichen genau 10 px breit, mit Rahmen- und Blockzeichen
+MONO = TEXT + [c for c in range(0x2500, 0x2580)] + [c for c in range(0x2580, 0x25A0)] + \
+       [ord(c) for c in "←↑→↓✓✔✗✘●○■□▪▶◀▲▼◆…•λπ│⋮"]
+MONO_BREITE = 10
+SCHRIFTEN.append(("ui_mono_16", "JetBrainsMono", 400, 16, MONO, 0))
+
 # Nur im Prototyp vorhanden, nicht in icons.json
 EIGENE = {
     "apps": "M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01",
@@ -77,15 +83,23 @@ EIGENE = {
     "wecker": "M12 6.500a7 7 0 1 0 .01 0M12 10v3.500l2.500 1.500M4 6.500l3-2.500M20 6.500 17 4",
     "sanduhr": "M6.500 3.500h11M6.500 20.500h11M7.500 3.500c0 5 3.500 6 4.500 8.500 1-2.500 4.500-3.500 4.500-8.500M7.500 20.500c0-5 3.500-6 4.500-8.500 1 2.500 4.500 3.500 4.500 8.500",
     "punkt": "M12 11.500h.01M12 12h.01",
+    "terminal": "M3.500 5h17v14h-17zM7 9.500l3 2.500-3 2.500M12.500 14.500h4.500",
+    "pins": "M5 4h14v16H5zM9.500 8h.01M14.500 8h.01M9.500 12h.01M14.500 12h.01M9.500 16h.01M14.500 16h.01",
+    "test": "M3 12.500h4l2.500-7 4.500 13 2.500-6H21",
+    "qr": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500H14zM20 14v6h-3",
+    "runter": "M12 5v14M6 13l6 6 6-6",
+    "tausch": "M4 8.500h15M15.500 5l3.500 3.500-3.500 3.500M20 15.500H5M8.500 12 5 15.500 8.500 19",
     "pult": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
 }
 # Name, Größe in px, Strichstärke. Mit g am Ende die große Fassung für die App-Symbole.
 ICONS = [(n, 24, 1.9) for n in ("home", "tools", "gear", "quick", "timer", "chip", "bell", "cal", "todo", "note", "calc", "music",
                                 "mic", "file", "sd", "power", "photo", "net", "remote", "book", "speed", "sonne", "mond", "ton", "stumm",
                                 "stift", "muell", "schloss", "design", "neu", "zufall", "stopp", "fahne", "welt", "lupe",
-                                "wecker", "sanduhr", "wlan", "links", "rechts", "hoch", "minus", "plus", "nxt", "prv")] + [
+                                "wecker", "sanduhr", "wlan", "links", "rechts", "hoch", "runter", "minus", "plus", "nxt", "prv",
+                                "terminal", "serial", "keys", "pins", "test", "qr", "tausch")] + [
     ("apps", 24, 3.4), ("play", 24, 2.2), ("pause", 24, 2.6), ("x", 22, 2.2), ("haken", 22, 2.4)] + [
-    (n + "_g", 38, 1.7) for n in ("gear", "bell", "timer", "tools", "cal", "todo", "note", "calc", "music", "mic", "stopp", "file", "neu")]
+    (n + "_g", 38, 1.7) for n in ("gear", "bell", "timer", "tools", "cal", "todo", "note", "calc", "music", "mic", "stopp", "file", "neu",
+                                      "terminal", "serial", "pins", "test", "qr", "chip", "net", "wlan", "lupe", "welt", "photo", "tausch")]
 
 HINTERGRUENDE = ["start", "bild", "gaming", "tools"]
 
@@ -102,7 +116,8 @@ def schrift(name, datei, schnitt, groesse, zeichen, laufweite):
     daten = puffer.getvalue()
     upem, hhea, cmap = font["head"].unitsPerEm, font["hhea"], font.getBestCmap()
     zeichen = sorted(c for c in set(zeichen) if c in cmap)
-    assert len(zeichen) < 255
+    mono = name.startswith("ui_mono")
+    assert mono or len(zeichen) < 255
 
     ft = freetype.Face(io.BytesIO(daten))
     ft.set_pixel_sizes(0, groesse)
@@ -116,7 +131,7 @@ def schrift(name, datei, schnitt, groesse, zeichen, laufweite):
             bits += [(bild[y * b.pitch + x] * 15 + 127) // 255 for x in range(b.width)]
         if len(bits) % 2:
             bits.append(0)
-        vorschub = round(font["hmtx"][cmap[c]][0] * groesse * 16 / upem + laufweite * 16)
+        vorschub = MONO_BREITE * 16 if mono else round(font["hmtx"][cmap[c]][0] * groesse * 16 / upem + laufweite * 16)
         glyphen.append("{.bitmap_index=%d,.adv_w=%d,.box_w=%d,.box_h=%d,.ofs_x=%d,.ofs_y=%d}" % (
             start, vorschub, b.width, b.rows, ft.glyph.bitmap_left, ft.glyph.bitmap_top - b.rows))
     daten8 = [bits[i] << 4 | bits[i + 1] for i in range(0, len(bits), 2)]
@@ -130,7 +145,7 @@ def schrift(name, datei, schnitt, groesse, zeichen, laufweite):
         return sum(p.x_advance for p in buf.glyph_positions)
     einzeln = {c: breite(chr(c)) for c in zeichen}
     # Kerning nur für Grundzeichen und deutsche Umlaute, das hält die Tabelle klein
-    eng = [c for c in zeichen if c < 0x7F or chr(c) in "ÄÖÜäöüß–"]
+    eng = [] if mono else [c for c in zeichen if c < 0x7F or chr(c) in "ÄÖÜäöüß–"]
     paare = []
     for a in eng:
         for b_ in eng:

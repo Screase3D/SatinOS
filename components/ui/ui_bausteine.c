@@ -111,7 +111,10 @@ lv_obj_t *ui_rollfeld(lv_obj_t *eltern, int x, int y, int w, int h)
 
 void ui_bei_tipp(lv_obj_t *o, lv_event_cb_t tipp, void *daten)
 {
-    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    /* Kleine Elemente nehmen den Finger auch knapp daneben an. 56 px sind rund 11 mm. */
+    const int klein = LV_MIN(lv_obj_get_style_width(o, 0), lv_obj_get_style_height(o, 0));
+    if (klein > 0 && klein < 56) lv_obj_set_ext_click_area(o, (57 - klein) / 2);
+    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE | UI_ABBRECHBAR);
     lv_obj_add_event_cb(o, tipp, LV_EVENT_CLICKED, daten);
 }
 
@@ -260,21 +263,21 @@ lv_obj_t *ui_regler(lv_obj_t *eltern, int x, int mitte_y, int w, int von, int bi
 {
     lv_obj_t *r = lv_slider_create(eltern);
     lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, w, 8);
-    ui_setzen(r, x, mitte_y - 4);
-    lv_obj_set_ext_click_area(r, 18);
+    lv_obj_set_size(r, w, 12);
+    ui_setzen(r, x, mitte_y - 6);
+    lv_obj_set_ext_click_area(r, 22);
     lv_slider_set_range(r, von, bis);
     lv_slider_set_value(r, wert, LV_ANIM_OFF);
-    lv_obj_set_style_radius(r, 4, LV_PART_MAIN);
+    lv_obj_set_style_radius(r, 6, LV_PART_MAIN);
     lv_obj_set_style_bg_color(r, lv_color_white(), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(r, 70, LV_PART_MAIN);
-    lv_obj_set_style_radius(r, 4, LV_PART_INDICATOR);
+    lv_obj_set_style_radius(r, 6, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(r, lv_color_hex(UI_AKZENT_SYSTEM), LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_PART_INDICATOR);
     lv_obj_set_style_radius(r, LV_RADIUS_CIRCLE, LV_PART_KNOB);
     lv_obj_set_style_bg_color(r, lv_color_hex(UI_AKZENT_SYSTEM), LV_PART_KNOB);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(r, 6, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(r, 9, LV_PART_KNOB);
     lv_obj_add_event_cb(r, geaendert, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(r, geaendert, LV_EVENT_RELEASED, NULL);
     return r;
@@ -307,9 +310,13 @@ static void schritte_zeigen(lv_obj_t *o)
 
 static void schritt_getippt(lv_event_t *e)
 {
+    /* Wer hält, zählt weiter, und bei großen Bereichen nach zwei Sekunden schneller */
+    static int s_wie_oft;
+    s_wie_oft = lv_event_get_code(e) == LV_EVENT_LONG_PRESSED_REPEAT ? s_wie_oft + 1 : 0;
     lv_obj_t *o = lv_obj_get_parent(lv_event_get_current_target(e));
     schritte_t *s = lv_obj_get_user_data(o);
-    int w = s->wert + (intptr_t)lv_event_get_user_data(e) * s->schritt;
+    const int mal = s_wie_oft > 20 && (s->bis - s->von) / s->schritt > 40 ? 5 : 1;
+    int w = s->wert + (intptr_t)lv_event_get_user_data(e) * s->schritt * mal;
     if (w > s->bis) w = s->rundum ? s->von : s->bis;
     if (w < s->von) w = s->rundum ? s->bis - (s->bis - s->von) % s->schritt : s->von;
     if (w == s->wert) return;
@@ -332,9 +339,9 @@ lv_obj_t *ui_schritte(lv_obj_t *eltern, int rechts, int mitte_y, int w, int wert
         lv_obj_t *k = ui_flaeche(o, i ? rechts - 47 : x + 3, mitte_y - 22, 44, 44, 0xFFFFFF, 31, 22);
         lv_obj_set_style_bg_opa(k, 77, LV_STATE_PRESSED);
         ui_icon(k, i ? rechts - 25 : x + 25, mitte_y, i ? &ui_icon_plus : &ui_icon_minus, UI_FARBE_TEXT);
-        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_ext_click_area(k, 6);
-        lv_obj_add_event_cb(k, schritt_getippt, LV_EVENT_PRESSED, (void *)(intptr_t)(i ? 1 : -1));
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE | UI_ABBRECHBAR);
+        lv_obj_set_ext_click_area(k, 8);
+        lv_obj_add_event_cb(k, schritt_getippt, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)(i ? 1 : -1));
         lv_obj_add_event_cb(k, schritt_getippt, LV_EVENT_LONG_PRESSED_REPEAT, (void *)(intptr_t)(i ? 1 : -1));
     }
     ui_text_breite(o, x + 48, w - 96, mitte_y, &ui_figtree_600_18, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_CENTER);

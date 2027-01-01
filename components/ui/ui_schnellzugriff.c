@@ -69,6 +69,7 @@ static void getippt(lv_event_t *e)
     case K_SPERREN:
         if (sys_pin_da()) {
             ui_schlafen();
+            ui_sperren();
         } else {
             ui_einstellungen_bereich("Sicherheit");
             ui_oeffnen(UI_EINSTELLUNGEN);

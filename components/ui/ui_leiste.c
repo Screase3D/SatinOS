@@ -24,12 +24,20 @@ void ui_oeffnen(ui_bereich_t bereich)
     ui_zeigen(SEITEN[bereich]());
 }
 
-void ui_neu_zeichnen(void) { ui_oeffnen(s_offen); }
+static bool s_gleiche;
+
+void ui_neu_zeichnen(void)
+{
+    s_gleiche = true;
+    ui_oeffnen(s_offen);
+    s_gleiche = false;
+}
 
 void ui_zeigen(lv_obj_t *seite)
 {
     lv_obj_t *alt = lv_screen_active();
     lv_screen_load(seite);
+    if (!s_gleiche) ui_finger_neue_seite();
     if (alt) lv_obj_delete_async(alt); /* der Aufruf kommt oft aus einem Knopf der alten Seite */
 }
 
@@ -45,7 +53,12 @@ static void merken(lv_obj_t **wo, lv_obj_t *o)
     lv_obj_add_event_cb(o, weg, LV_EVENT_DELETE, wo);
 }
 
-static void getippt(lv_event_t *e) { ui_oeffnen((ui_bereich_t)(intptr_t)lv_event_get_user_data(e)); }
+static void getippt(lv_event_t *e)
+{
+    const ui_bereich_t b = (intptr_t)lv_event_get_user_data(e);
+    if (b == UI_TOOLS) ui_werkzeug(NULL); /* immer zur Übersicht */
+    else ui_oeffnen(b);
+}
 
 void ui_leiste(lv_obj_t *seite, ui_bereich_t aktiv)
 {
@@ -77,6 +90,18 @@ int ui_kopf(lv_obj_t *seite, const char *titel)
     merken(&s_wlan, ui_icon(seite, 922, 42, &ui_icon_wlan, UI_FARBE_TEXT));
     merken(&s_uhr, ui_text_rechts(seite, 938, 70, 42, &ui_figtree_600_22, UI_FARBE_TEXT, ""));
     ui_kopf_takt();
+    return 890;
+}
+
+int ui_kopf_zurueck(lv_obj_t *seite, const char *titel, lv_event_cb_t zurueck)
+{
+    ui_kopf(seite, "");
+    lv_obj_t *k = ui_flaeche(seite, 104, 14, 72 + ui_textbreite(titel, &ui_sora_600_30), 56, 0xFFFFFF, LV_OPA_TRANSP, 28);
+    lv_obj_set_style_bg_opa(k, 31, LV_STATE_PRESSED);
+    ui_flaeche(k, 112, 20, 44, 44, 0xFFFFFF, 31, 22);
+    ui_icon(k, 134, 42, &ui_icon_links, UI_FARBE_TEXT);
+    ui_text(k, 168, 42, &ui_sora_600_30, UI_FARBE_TEXT, titel);
+    ui_bei_tipp(k, zurueck, NULL);
     return 890;
 }
 

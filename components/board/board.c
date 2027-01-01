@@ -1,5 +1,6 @@
 #include "board.h"
 #include "board_pins.h"
+#include "board_touch.h"
 
 #include <math.h>
 
@@ -112,21 +113,6 @@ static esp_err_t display_init(void)
     return esp_lcd_panel_init(s_panel);
 }
 
-/* Im Leerlauf meldet der GT911 selten eine einzelne Berührung genau auf der äußersten Pixelreihe (gemessen: y = 0 und
- * x = 1023). Was dort beginnt, zählt erst, wenn es sich von der Kante löst. */
-static void kante_filtern(esp_lcd_touch_handle_t tp, uint16_t *x, uint16_t *y, uint16_t *staerke, uint8_t *anzahl,
-                          uint8_t platz)
-{
-    static bool liegt;
-    if (!*anzahl) {
-        liegt = false;
-    } else if (!liegt) {
-        const bool kante = x[0] == 0 || y[0] == 0 || x[0] >= BOARD_LCD_WIDTH - 1 || y[0] >= BOARD_LCD_HEIGHT - 1;
-        if (kante) *anzahl = 0;
-        else liegt = true;
-    }
-}
-
 static esp_err_t touch_init(void)
 {
     const i2c_master_bus_config_t bus_cfg = {
@@ -152,10 +138,11 @@ static esp_err_t touch_init(void)
         .y_max = BOARD_LCD_HEIGHT,
         .rst_gpio_num = PIN_TOUCH_RESET,
         .int_gpio_num = PIN_TOUCH_INT,
-        .process_coordinates = kante_filtern,
         .driver_data = &gt_cfg,
     };
-    return esp_lcd_touch_new_i2c_gt911(io, &touch_cfg, &s_touch);
+    /* Der Treiber setzt den Baustein zurück und wählt die Adresse, gelesen wird in board_touch.c */
+    ESP_RETURN_ON_ERROR(esp_lcd_touch_new_i2c_gt911(io, &touch_cfg, &s_touch), TAG, "GT911");
+    return board_touch_start(io, s_touch);
 }
 
 static esp_err_t lvgl_init(void)
@@ -189,10 +176,6 @@ esp_err_t board_init(void)
     ESP_RETURN_ON_ERROR(lvgl_init(), TAG, "LVGL");
 
     esp_err_t err = touch_init();
-    if (err == ESP_OK) {
-        const lvgl_port_touch_cfg_t cfg = { .disp = s_display, .handle = s_touch };
-        if (!lvgl_port_add_touch(&cfg)) err = ESP_FAIL;
-    }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Touch fehlt, weiter ohne: %s", esp_err_to_name(err));
         s_touch = NULL;
@@ -215,9 +198,8 @@ const void *board_framebuffer(void)
 esp_err_t board_drehen(bool kopfueber)
 {
     ESP_RETURN_ON_ERROR(esp_lcd_panel_mirror(s_panel, kopfueber, kopfueber), TAG, "Drehen");
-    if (!s_touch) return ESP_OK;
-    ESP_RETURN_ON_ERROR(esp_lcd_touch_set_mirror_x(s_touch, kopfueber), TAG, "Touch drehen");
-    return esp_lcd_touch_set_mirror_y(s_touch, kopfueber);
+    board_touch_drehen(kopfueber);
+    return ESP_OK;
 }
 
 float board_temperatur(void)

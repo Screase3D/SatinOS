@@ -79,10 +79,13 @@ static void aus(lv_event_t *e) { klingel_zu(); }
 
 static void schlummern(lv_event_t *e)
 {
-    s_schlummer = time(NULL) + 5 * 60;
+    const int min = sys_wert("schlummern", 5);
+    char z[48];
+    s_schlummer = time(NULL) + min * 60;
     s_schlummer_ton = s_klingel_ton;
     klingel_zu();
-    ui_hinweis("Weckt in 5 Minuten noch einmal");
+    snprintf(z, sizeof z, "Weckt in %d Minuten noch einmal", min);
+    ui_hinweis(z);
 }
 
 static void klingeln(const char *titel, int ton, bool wecker)
@@ -100,9 +103,12 @@ static void klingeln(const char *titel, int ton, bool wecker)
     ui_text_breite(o, 112, 800, 170, &ui_sora_600_30, UI_FARBE_TEXT, titel, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *l = ui_text_breite(o, 112, 800, 280, &ui_sora_200_104, UI_FARBE_TEXT, z.uhr, LV_TEXT_ALIGN_CENTER);
     lv_obj_set_style_text_letter_space(l, -4, 0);
-    if (wecker) ui_knopf(o, 172, 420, 330, 96, 0, &ui_sora_600_24, "Noch 5 Minuten", schlummern, NULL);
+    char n[24];
+    snprintf(n, sizeof n, "Noch %d Minuten", sys_wert("schlummern", 5));
+    if (wecker) ui_knopf(o, 172, 420, 330, 96, 0, &ui_sora_600_24, n, schlummern, NULL);
     ui_knopf(o, wecker ? 522 : 347, 420, 330, 96, UI_AKZENT_SYSTEM, &ui_sora_600_24, "Aus", aus, NULL);
-    sys_ton(SYS_TON_WECKER_1 + ton);
+    if (wecker) sys_ton_wecker(ton, sys_wert("weck_laut", 70), sys_wert("weck_schwillt", 1));
+    else sys_ton_wecker(ton, LV_MAX(40, sys_ton_laut()), false);
 }
 
 static bool faellig(const ui_wecker_t *w, const struct tm *z)

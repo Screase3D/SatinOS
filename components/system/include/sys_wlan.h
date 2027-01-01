@@ -47,6 +47,8 @@ void sys_wlan_verbinden(const char *name, const char *passwort);
 void sys_wlan_vergessen(const char *name);
 void sys_wlan_schalten(bool an);
 bool sys_wlan_hat_bekannte(void);
+#define SYS_WLAN_BEKANNTE 8
+int sys_wlan_bekannte(char ziel[SYS_WLAN_BEKANNTE][33]); /* Namen der gespeicherten Netze */
 
 /* Jeder einzelne Zugangspunkt der letzten Suche, für die Funkanalyse. Stärkster zuerst. */
 typedef struct {

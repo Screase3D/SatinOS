@@ -4,11 +4,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef enum { SYS_TON_KLICK, SYS_TON_HINWEIS, SYS_TON_WECKER_1, SYS_TON_WECKER_2, SYS_TON_WECKER_3, SYS_TON_STUMM } sys_ton_t;
+typedef enum { SYS_TON_KLICK, SYS_TON_HINWEIS, SYS_TON_LINKS, SYS_TON_RECHTS, SYS_TON_WECKER_1, SYS_TON_WECKER_2, SYS_TON_WECKER_3, SYS_TON_STUMM } sys_ton_t;
 
 void sys_ton_start(void);
 /* Spielt einmal über die laufende Musik. Wecktöne wiederholen sich bis sys_ton_stopp(). */
 void sys_ton(sys_ton_t ton);
+/* ton 0 bis 2, laut 10 bis 100 unabhängig von der übrigen Lautstärke. schwillt: fängt leise an. */
+void sys_ton_wecker(int ton, int laut, bool schwillt);
 void sys_ton_stopp(void);
 int sys_ton_laut(void); /* 0 bis 100 */
 void sys_ton_laut_setzen(int prozent);
@@ -39,6 +41,6 @@ void sys_musik_aus(void);
 void sys_musik_modus(bool zufall, bool wiederholen);
 
 /* Aufnahme als WAV. Liefert false, wenn kein Platz oder kein Mikrofon da ist. */
-bool sys_aufnahme_start(const char *pfad);
+bool sys_aufnahme_start(const char *pfad); /* NULL misst nur den Pegel */
 void sys_aufnahme_stopp(void);
 bool sys_aufnahme_laeuft(int *sekunden, int *pegel); /* Pegel 0 bis 100 */

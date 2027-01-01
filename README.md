@@ -6,18 +6,19 @@ apps and settings, and a companion for the PC over USB and Wi-Fi (second screen,
 *Deutsche Kurzfassung weiter unten.*
 
 > [!NOTE]
-> **Status: early development.** The firmware starts and shows the home screen, but there is no release and nothing
-> useful to run yet. All values, names and version numbers in the pictures are examples.
+> **Status: early development, beta releases only.** The standalone part is taking shape: clock, calendar, tasks, notes,
+> music, recorder, files, network tools and settings. The PC companion comes later. The pictures are rendered from the
+> real interface code on a PC, with example values.
 
-![Home screen](design/screens/Main.jpg)
+![Home screen](docs/bilder/start.jpg)
 
-| Settings | Look |
+| Apps | Look |
 |---|---|
-| ![Settings](design/screens/Einstellungen.jpg) | ![Look](design/screens/Design.jpg) |
-| **Gaming panel** | **Screen sharing** |
-| ![Gaming](design/screens/Gaming.jpg) | ![Screen sharing](design/screens/Bildschirme.jpg) |
-| **Tools** | **Updates from GitHub** |
-| ![Tools](design/screens/Tools.jpg) | ![Updates](design/screens/Updates.jpg) |
+| ![Apps](docs/bilder/apps.jpg) | ![Look](docs/bilder/design.jpg) |
+| **Music** | **Calendar** |
+| ![Music](docs/bilder/musik.jpg) | ![Calendar](docs/bilder/kalender.jpg) |
+| **Network tools** | **Quick settings** |
+| ![Network tools](docs/bilder/netz.jpg) | ![Quick settings](docs/bilder/schnell.jpg) |
 
 ## What is here
 
@@ -28,6 +29,7 @@ apps and settings, and a companion for the PC over USB and Wi-Fi (second screen,
 | [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) | Flash layout, updates, graphics, PC link (German) |
 | [`docs/ETAPPEN.md`](docs/ETAPPEN.md) | Milestones with acceptance tests (German) |
 | [`design/`](design/README.md) | 23 screens as pictures and as a clickable prototype, colours, icons, settings |
+| [`tools/simulator/`](tools/simulator/README.md) | Runs the interface on a PC and tests it (German) |
 | [`partitions.csv`](partitions.csv) | Layout of the 16 MB flash |
 
 ## Try the design
@@ -38,5 +40,5 @@ Clone the repository and open `design/prototype/Main.html` in a browser. No buil
 
 SatinOS ist ein eigenes Betriebssystem für das **Elecrow CrowPanel Advanced 9" (ESP32-P4)**: allein nutzbar mit
 eigenen Apps und vielen Einstellungen, dazu Zusatzmonitor, Gaming-Pult und Cyberdeck-Werkzeug am PC.
-Die Firmware startet und zeigt den Startbildschirm, ist aber noch nicht benutzbar und hat kein Release.
+Bisher gibt es nur Beta-Versionen. Der eigenständige Teil entsteht gerade, das Programm für den PC kommt später.
 Zum Ausprobieren das Repo klonen und `design/prototype/Main.html` im Browser öffnen.

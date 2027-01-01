@@ -192,7 +192,7 @@ static void netzliste(void)
 
 static void wlan_zeilen(void)
 {
-    char z[80];
+    char z[80] = "";
     wlan_hinweis(z, sizeof z);
     const bool da = s_wlan.zustand != SYS_WLAN_STARTET && s_wlan.zustand != SYS_WLAN_KEIN_FUNK;
     int m = zeile("WLAN", z, NULL);

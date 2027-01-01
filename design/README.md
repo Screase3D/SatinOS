@@ -1,5 +1,8 @@
 # Entwurf
 
+> [!NOTE]
+> Der Entwurf war der Anfang und ist Anregung, nicht Vorschrift. Wo die Firmware abweicht, gilt die Firmware.
+
 | Pfad | Inhalt |
 |---|---|
 | `screens/` | Alle Bildschirme in Originalgröße (1024 × 600), dazu vier weitere Zustände |

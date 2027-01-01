@@ -7,11 +7,16 @@ Vorschlag aus der Entwurfsphase. Was davon fest entschieden ist, steht in `CLAUD
 ```
 components/board     Pins, Display, Touch, Licht, Ton, SD, Akku
 components/ui        Design-Werte, Karten, Leiste, Tastatur, Hintergründe
-components/system    Einstellungen (NVS), WLAN, Uhrzeit, Mitteilungen, App-Verwaltung, Updates
-apps/<name>          Je App ein Ordner mit einheitlicher Schnittstelle: starten, pausieren, beenden
-companion/           Windows-Programm
+components/system    Einstellungen (NVS), WLAN, Uhrzeit, Ton, Speicher, Mitteilungen, Netzwerk, Updates
+components/minimp3   MP3-Decoder
 main/                Nur der Start
+tools/simulator      Oberfläche am PC bedienen und prüfen
+companion/           Windows-Programm (später)
 ```
+
+Eine App ist eine Datei `components/ui/ui_<name>.c` mit einer Funktion, die die Seite aufbaut. Eingetragen wird sie in
+`ui_leiste.c` (Tabelle `SEITEN`) und `ui_apps.c`. Beim Verlassen löscht LVGL die Seite samt Timern. Was weiterlaufen soll
+(Wecker, Erinnerungen, Musik), hängt am Sekundentakt in `ui_dienst.c` oder an einem eigenen Task in `components/system`.
 
 Basis: ESP-IDF 5.5.x und LVGL 9. Pins stehen an genau einer Stelle, in `components/board`.
 
@@ -22,10 +27,10 @@ Basis: ESP-IDF 5.5.x und LVGL 9. Pins stehen an genau einer Stelle, in `componen
 | Bootloader | bis 0x10000 | Partitionstabelle liegt bei `0x10000` |
 | nvs | 48 KB | Einstellungen, Zugangsdaten |
 | ota_0, ota_1 | je 6 MB | Zwei Firmware-Plätze |
-| assets | 3,75 MB | Schriften, Hintergründe, Töne |
+| assets | 3,75 MB | Interner Speicher (LittleFS) unter `/daten`: Notizen, Termine, Aufgaben, Wecker, Aufnahmen. Der Name ist historisch und per OTA nicht zu ändern |
 | coredump | 128 KB | Absturzbericht |
 
-Auf die SD-Karte kommen Fotos, Musik und Mitschnitte. Das System muss auch ohne Karte starten.
+Auf die SD-Karte (`/sd`) kommen Musik, Aufnahmen und Sicherungen. Das System muss auch ohne Karte starten.
 
 Die Aufteilung lässt sich später **nur per USB** ändern. Sie muss also vor der ersten OTA-Version stimmen.
 
@@ -57,9 +62,14 @@ Stolpersteine:
 - Echtes Weichzeichnen in Echtzeit ist zu teuer. Jeder Hintergrund liegt deshalb zweimal als JPEG in der Firmware, scharf
   und weichgezeichnet, und wird beim Start ins PSRAM entpackt (je 1,8 MB).
 - Jede Seite bekommt daraus beim Aufbau ein fertiges Hintergrundbild, in dem Glasflächen, Ränder, Schatten und Leuchten
-  schon stecken. Es wird einmal beim Start gerechnet und bleibt im PSRAM (1,2 MB je Seite). Gerechnet wird in 24 Bit, danach mit Dithering auf 16 Bit. Gemessen am Startbildschirm: ein volles Bild
+  schon stecken. Die letzten zehn bleiben im PSRAM (je 1,2 MB), Seiten mit gleicher Aufteilung teilen sich eins. Deshalb
+  für neue Seiten zuerst `UI_KARTE_GANZ`, `UI_KARTE_LINKS` und `UI_KARTE_RECHTS` nehmen. Gerechnet wird in 24 Bit, danach mit Dithering auf 16 Bit. Gemessen am Startbildschirm: ein volles Bild
   dauert rund 80 ms statt 200 ms mit LVGL-Schatten, und die Schatten zeigen keine Stufen mehr.
-- Grenze davon: Diese Glasflächen stehen fest. Für bewegtes Glas (Einblendungen, Listen) braucht es noch einen Weg.
+- Grenze davon: Diese Glasflächen stehen fest. Bewegtes (Einblendungen, Rückfragen) ist deshalb deckend.
+- Listen legen nur so viele Zeilen an, wie ins Bild passen (`ui_liste.c`), und füllen sie beim Rollen neu. Tausend
+  Musiktitel kosten damit so viel wie zehn.
+- Texte nur über `ui_text_setzen` ändern. Es zeichnet nur, wenn sich wirklich etwas geändert hat. Im Leerlauf soll eine
+  Seite nichts zeichnen, der Simulator gibt die Bildpunkte je Sekunde aus.
 - Der JPEG-Decoder des P4 erwartet den eingeschränkten Helligkeitsumfang (Y 16 bis 235). Normale JPEGs kommen zu dunkel
   heraus. `tools/assets/erzeugen.py` gleicht das aus. Für Fotos und die Bildübertragung vom PC ist das noch zu lösen.
 - Dreh- und Kopierarbeit an die Grafikeinheit (PPA) und DMA2D geben, JPEG mit dem Hardware-Decoder öffnen.
@@ -68,6 +78,17 @@ Stolpersteine:
   `tools/assets/erzeugen.py`, die Ergebnisse liegen eingecheckt in `components/ui/assets`.
 - Bild vom Gerät holen: Mit `CONFIG_SATINOS_ENTWICKLUNG` schickt das Display auf das Zeichen `F` über J1 ein JPEG des
   sichtbaren Bilds. So lässt es sich direkt neben `design/screens` halten. In Releases ausschalten.
+
+## Ton
+
+- Ein Task auf Kern 0 mischt Töne und Musik und schreibt sie auf I2S. Ohne Ton ist die Ausgabe ganz aus.
+- Wecker klingeln mindestens mit 40 % Lautstärke, auch wenn das Gerät stumm ist.
+- Aufnahmen sind WAV mit 16 kHz, mono. Intern bleibt immer ein halbes Megabyte frei.
+
+## Sicherheit
+
+- Die PIN sperrt die Oberfläche nach jedem Ruhemodus. Gespeichert ist nur ein gesalzener Streuwert. Die Daten selbst sind
+  **nicht verschlüsselt**, das steht auch so in den Einstellungen.
 
 ## WLAN
 

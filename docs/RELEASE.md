@@ -29,6 +29,12 @@ hilft nur noch USB. Gerät er in fremde Hände, kann jemand anderes gültige Upd
 2. Entweder einen Tag `v0.1.0` pushen oder auf GitHub **Actions > Firmware > Run workflow** öffnen und `0.1.0` eintragen.
    Der zweite Weg geht auch vom Handy. Der Knopf erscheint erst, wenn der Ablauf auf `main` liegt.
 
+Aus einer Cloud-Sitzung lassen sich keine Tags pushen (403). Dort `main` pushen und den Ablauf starten:
+
+```bash
+gh api -X POST repos/Screase3D/SatinOS/actions/workflows/firmware.yml/dispatches -f ref=main -f 'inputs[version]=0.2.0-beta.1'
+```
+
 | Version | Wirkung |
 |---|---|
 | `0.1.0` | Kanal Stabil und Beta |

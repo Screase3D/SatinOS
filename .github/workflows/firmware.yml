@@ -73,6 +73,7 @@ jobs:
             fi
           fi
           idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults$extra" build
+          idf.py size
           git diff --exit-code dependencies.lock
           cp build/satinos.bin satinos-unsigniert.bin
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

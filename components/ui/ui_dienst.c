@@ -138,13 +138,13 @@ esp_err_t ui_starten(void)
     ui_licht_werte();
     ui_dienst_werte();
     ui_sperren();
-    ui_oeffnen(UI_START);
-    lv_refr_now(NULL);
     /* Die häufigsten Aufteilungen gleich mitrechnen, solange das Licht noch aus ist. Dann öffnen sie ohne Wartezeit. */
     lv_obj_delete(ui_ruhemodus());
     lv_obj_delete(ui_apps());
     lv_obj_delete(ui_einstellungen());
-    if (ui_gesperrt()) lv_obj_delete(ui_startseite());
+    lv_obj_delete(ui_startseite());
+    ui_oeffnen(UI_START);
+    lv_refr_now(NULL);
     lv_timer_create(takt, 1000, NULL);
     lv_indev_t *i = lv_indev_get_next(NULL);
     if (i) lv_indev_add_event_cb(i, finger, LV_EVENT_PRESSED, NULL);

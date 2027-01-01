@@ -1,0 +1,62 @@
+# Die Oberfläche am PC übersetzen, bedienen und prüfen. Siehe README.md
+R := ../..
+LVGL ?= bau/lvgl
+LVGL_FASSUNG := v9.5.0
+PYTHON ?= python3
+S := -O1 -g -fsanitize=address,undefined -D_GNU_SOURCE
+L := -DLV_CONF_SKIP -DLV_COLOR_DEPTH=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB -DLV_STDLIB_CLIB=1
+W := -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
+I := -Iinc -I$(R)/components/ui/include -I$(R)/components/ui/assets -I$(R)/components/ui -I$(R)/components/board/include -I$(R)/components/system/include
+Q := $(filter-out %flackertest.c,$(wildcard $(R)/components/ui/*.c)) $(wildcard $(R)/components/ui/assets/*.c) \
+     $(R)/components/system/sys_meldung.c $(R)/components/system/sys_datei.c attrappen.c sim.c
+O := $(patsubst %.c,bau/o/%.o,$(notdir $(Q)))
+VPATH := $(R)/components/ui:$(R)/components/ui/assets:$(R)/components/system:.
+export ASAN_OPTIONS := detect_leaks=0
+
+pruefen: streng oberflaeche ton
+
+# Mit -O2 wie in der Firmware, dabei findet gcc andere Fehler als mit -O1
+streng: $(patsubst %.c,bau/o2/%.o,$(notdir $(Q)))
+bau/o2/%.o: %.c | $(LVGL)
+	@mkdir -p bau/o2
+	@gcc -std=gnu17 -O2 -D_GNU_SOURCE $(L) $(W) -I$(LVGL) $(I) -MMD -c $< -o $@
+-include $(wildcard bau/o2/*.d)
+
+oberflaeche: bau/sim
+	@mkdir -p aus
+	bau/sim
+
+ton: bau/ton
+	cd ton && $(PYTHON) mach.py && ../bau/ton
+
+bilder: oberflaeche
+	$(PYTHON) png.py
+
+bau/sim: $(O) bau/bilder.S bau/liblvgl.a
+	gcc $(S) -no-pie -o $@ $^ -lm
+
+bau/ton: ton/ton.c ton/stub.h $(R)/components/system/sys_ton.c
+	@mkdir -p bau
+	gcc $(S) -Iton/inc -Iinc -I$(R)/components/minimp3 -I$(R)/components/board/include -I$(R)/components/system/include $< -o $@ -lm
+
+bau/bilder.S: bilder.py $(wildcard $(R)/components/ui/assets/*.jpg)
+	$(PYTHON) bilder.py $(R)/components/ui/assets
+
+bau/o/%.o: %.c | $(LVGL)
+	@mkdir -p bau/o
+	gcc -std=gnu17 $(S) $(L) $(W) -I$(LVGL) $(I) -MMD -c $< -o $@
+
+bau/lvgl:
+	git -c advice.detachedHead=false clone -q --depth 1 -b $(LVGL_FASSUNG) https://github.com/lvgl/lvgl $@
+
+# LVGL selbst ohne Prüfungen, das beschleunigt den Durchlauf
+LO := $(patsubst $(LVGL)/%.c,bau/lv/%.o,$(shell find $(LVGL)/src -name '*.c' 2>/dev/null))
+bau/liblvgl.a: $(LO) | $(LVGL)
+	@test -n "$(LO)" || { echo "LVGL ist geladen, bitte noch einmal aufrufen"; exit 1; }
+	ar rcs $@ $(LO)
+bau/lv/%.o: $(LVGL)/%.c
+	@mkdir -p $(dir $@)
+	@gcc -O2 -g $(L) -I$(LVGL) -w -c $< -o $@
+
+-include $(wildcard bau/o/*.d)
+.PHONY: pruefen streng oberflaeche ton bilder

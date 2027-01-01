@@ -1,7 +1,8 @@
 # SatinOS: Übergabe
 
 Eigenes Betriebssystem für das Elecrow CrowPanel Advanced 9" (ESP32-P4, Platine V1.2, ohne Kamera, 1024 × 600).
-Stand: Etappe 0 gemessen, Etappe 1 in Arbeit. Was fertig ist, steht in `docs/ETAPPEN.md`.
+Stand: Etappe 1 läuft am Gerät, Etappe 2 (eigenständiges System, v0.2) ist gebaut und wartet auf den Test am Gerät. Was
+fertig ist, steht in `docs/ETAPPEN.md`.
 
 Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahrung mit ESP32, 3D-Druck und Heimserver.
 
@@ -18,7 +19,12 @@ Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahru
 - Vollwertiges, eigenständiges OS mit vielen Einstellungen und Funktionen. Es muss ohne PC nützlich sein.
 - Zusätzlich per USB mit dem PC verbunden.
 - Schwerpunkte: Bildschirm teilen, Cyberdeck-Tools, Hilfen beim Gaming.
-- Modernes, grafisch anspruchsvolles Design. Der Entwurf in `design/` ist die Vorlage.
+- Modernes, grafisch anspruchsvolles Design. Der Entwurf in `design/` war die Anfangsidee und ist nicht bindend: bauen,
+  was sinnvoll ist.
+- **Erst das OS:** Grundgerüst, Funktionen, Einstellungen. Das Windows-Programm kommt, wenn das OS gut läuft.
+- Vorerst keine Integrationen mit fremden Diensten (Smarthome, Drucker und Ähnliches).
+- Immer auf Leistung und Speicher des ESP achten.
+- Alles immer auch nach `main` pushen. Releases dürfen ohne Rückfrage raus, der Nutzer ist der einzige Anwender.
 - **Keine** Apps für Würfel, Hexapod oder Drum-Pads.
 - Updates per OTA aus den Releases dieses Repos.
 - Name: SatinOS. Repo öffentlich.
@@ -31,8 +37,7 @@ Zusatzmonitor, Reihenfolge der Etappen ab Etappe 2, Lizenz (noch keine gewählt)
 ## Arbeitsregeln
 
 - **Nichts als getestet bezeichnen, was nicht auf dem Gerät lief.** Kompiliert ist nicht getestet.
-- Der Entwurf ist verbindlich. Maße aus `design/prototype/*.html` übernehmen und das Ergebnis neben `design/screens/*.jpg`
-  halten. Was auf dem Gerät nicht geht, ansprechen statt still vereinfachen.
+- Jede Änderung an der Oberfläche im Simulator bedienen und ansehen, bevor sie rausgeht: `tools/simulator/README.md`.
 - Keine erfundenen Werte auf dem Display. Fehlt eine Quelle, bleibt das Feld weg oder zeigt einen Strich. Das gilt
   besonders für den Akkustand, siehe `docs/HARDWARE.md`.
 - `partitions.csv` nach v0.1 nicht mehr ändern. Das geht nicht per OTA.
@@ -57,7 +62,7 @@ Ergebnis. Versionen herausgeben: `docs/RELEASE.md`. Ein grüner Lauf heißt nur 
 
 - Aus der Cloud ist das Gerät nicht erreichbar. Getestet wird mit einer Beta-Version, die der Nutzer am Display über
   Einstellungen > Updates (Kanal Beta) installiert. Was er zurückmeldet, zählt als Messwert.
-- Releases sind öffentlich: nur nach ausdrücklichem Ja des Nutzers auslösen.
+- Release aus der Cloud: `docs/RELEASE.md`, Abschnitt „Eine Version herausgeben“. Danach prüfen, ob es wirklich erschienen ist.
 - Commits mit GitHub-noreply-Adresse anlegen, nie mit einer echten E-Mail-Adresse.
 - `dependencies.lock` und die Version der Komponentenverwaltung in `firmware.yml` gehören zusammen (derzeit 2.5.3).
 

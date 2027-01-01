@@ -1,0 +1,9 @@
+#include <time.h>
+#include <stdbool.h>
+#include "lvgl.h"
+#include "sys_wlan.h"
+#include "sys_update.h"
+#include "sys_ton.h"
+#include "sys_info.h"
+extern time_t s_jetzt; extern uint32_t s_tick; extern long s_ms; extern int s_licht; extern int s_ton_zuletzt, s_ton_stopps; extern bool s_sd_da;
+extern sys_wlan_stand_t s_wl; extern sys_update_stand_t s_up; extern sys_musik_stand_t s_mu; extern bool s_neustart;

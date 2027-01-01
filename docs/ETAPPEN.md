@@ -17,14 +17,8 @@ per OTA.
 ## 1. Start, WLAN, Update (v0.1)
 
 - [x] Display, Touch, Hintergrundlicht, LVGL (am Gerät geprüft, Messwerte in `docs/HARDWARE.md`)
-- [ ] Hintergründe, Schriften, Leiste, Karten nach `design/` (Startbildschirm und Einstellungen laufen am
-  Gerät. Drei weitere Hintergründe folgen mit ihren Bereichen)
-- [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus (Uhrzeit über das Netz läuft am Gerät. Ruhemodus mit Einstellung
-  „Ausschalten nach“ ist gebaut, aber nur am PC gerendert und mit dem Entwurf verglichen, am Gerät noch nicht. Der
-  Druckfortschritt kommt mit seiner Quelle, die Kachel zum Öffnen mit dem Schnellzugriff in Etappe 3)
-- [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System (läuft am Gerät, auch das
-  Verbinden und die automatische Anmeldung nach einem Neustart)
-- [x] GitHub Actions baut und signiert bei jedem Tag (erstes Release: v0.1.0-beta.1)
+- [x] Startbildschirm mit echter Uhrzeit, WLAN mit Bildschirmtastatur, automatische Anmeldung (am Gerät geprüft)
+- [x] GitHub Actions baut und signiert jede Version (erstes Release: v0.1.0-beta.1)
 - [ ] Update suchen, laden, installieren, zurückkehren (v0.1.0-beta.1 kam am 2027-01-01 per
   OTA aufs Gerät. Selbsttest und Rückkehr nach Absturz und nach Neustart in der Probezeit am Gerät geprüft, dafür per USB
   eingespielt. Offen: kaputte Version per OTA, Strom ziehen beim Laden, Knopf „Zur vorherigen Version“, nachts
@@ -33,9 +27,41 @@ per OTA.
 **Abnahme:** v0.1.1 kommt per OTA an. Eine absichtlich kaputte Testversion startet nicht, und das Display kehrt von selbst
 zur vorherigen zurück. Strom ziehen während des Ladens schadet nicht.
 
-## 2. Messung Bildübertragung
+## 2. Eigenständiges System (v0.2)
 
-Das größte technische Risiko, deshalb früh und noch ohne schöne Oberfläche.
+Vom Nutzer vorgezogen: erst das OS, der PC kommt danach. Alles hier ist gebaut und im Simulator (`tools/simulator`) bedient
+und angesehen. **Am Gerät lief davon noch nichts.** Ein Haken kommt erst nach der Rückmeldung vom Gerät.
+
+- [ ] Ruhemodus mit Termin und Wecker, eigene Helligkeit, Display ganz aus, Nachtruhe
+- [ ] Startbildschirm, App-Übersicht, Schnellzugriff, Mitteilungen mit Einblendung
+- [ ] Uhr: Wecker, Timer, Stoppuhr, Weltuhr
+- [ ] Kalender mit Wiederholung und Erinnerung, Aufgaben, Notizen, Rechner
+- [ ] Musik von der SD-Karte, Rekorder mit dem eingebauten Mikrofon
+- [ ] Dateien: intern und SD-Karte, ansehen, umbenennen, kopieren, löschen
+- [ ] Zehn Einstellungsbereiche: WLAN, Anzeige, Design, Ton, Mitteilungen, Datum und Zeit, Sicherheit, Speicher, Updates,
+  System
+- [ ] PIN, Sicherung auf SD-Karte und zurück, Werkseinstellungen
+- [ ] Tools: Auslastung, WLAN-Kanäle, Ping, Geräte im Netz, offene Dienste, PC aufwecken, I2C-Suche
+
+Am Gerät zuerst prüfen, weil im Simulator nicht zu sehen:
+
+1. Lautsprecher: Lautstärke, Knacken, Musik während man durch Seiten wechselt
+2. Mikrofon: Pegel und Rauschen
+3. SD-Karte: einstecken, auswerfen, im Betrieb ziehen
+4. Bild drehen: Bild und Touch
+5. Dauer der Seitenwechsel und freier schneller Speicher (Tools > System)
+6. Erster Start nach dem Update: Der interne Speicher wird dabei einmal angelegt
+
+**Abnahme:** Das Display ist eine Woche ohne PC im Alltag nutzbar und läuft dabei ohne Neustart durch.
+
+## 3. Rund ums System
+
+- [ ] Ersteinrichtung, App-Wechsler, Fotos mit Diashow, Lesen, Dateien per Browser aufs Gerät bringen
+- [ ] Akkustand, sobald das Protokoll des Ladecontrollers geklärt ist
+
+## 4. Messung Bildübertragung
+
+Das größte technische Risiko, deshalb vor der Oberfläche dafür.
 
 - [ ] JPEG-Bilder vom PC per USB anzeigen, Bildrate und Verzögerung messen
 - [ ] Dasselbe per WLAN
@@ -43,28 +69,16 @@ Das größte technische Risiko, deshalb früh und noch ohne schöne Oberfläche.
 
 **Abnahme:** Messwerte stehen in der Doku. Ziel: mindestens 30 Bilder pro Sekunde per USB.
 
-## 3. Vollständiges System
-
-- [ ] Alle zehn Einstellungsbereiche, Design mit Live-Vorschau, Schnellzugriff
-- [ ] Mitteilungen, App-Bibliothek, App-Wechsler, Ersteinrichtung
-- [ ] Uhr, Notizen, Dateien, Musik
-
-**Abnahme:** Das Display ist eine Woche ohne PC im Alltag nutzbar und läuft dabei ohne Neustart durch.
-
-## 4. Bildschirm teilen
+## 5. Bildschirm teilen
 
 - [ ] Windows-Programm mit Auswahl: ganzer Bildschirm, Fenster, Ausschnitt
-- [ ] Touch an den PC, Zusatzmonitor, Pi Deck und Server per VNC
+- [ ] Touch an den PC, Zusatzmonitor
 
-## 5. Gaming
+## 6. Gaming und weitere Cyberdeck-Tools
 
 - [ ] Spielübersicht mit echten Werten, Pult mit Profilen, Boss-Timer, Lautstärke je Programm
+- [ ] Terminal (SSH), serieller Monitor
 
-## 6. Cyberdeck-Tools
+## Zurückgestellt
 
-- [ ] Terminal (SSH), Netzwerk-Scan, Funkanalyse, serieller Monitor, I2C-Scanner, MQTT, PC aufwecken
-
-## 7. Weitere Apps und Assistent
-
-- [ ] Kalender, Aufgaben, Rechner, Wetter, Webradio, Fotos, Sprachmemo, Lesen, Nachrichten
-- [ ] Assistent, zuerst über den Heimserver
+Alles, was fremde Dienste oder Freigaben braucht: Smarthome, Drucker, MQTT, Nachrichten, Wetter, Assistent.

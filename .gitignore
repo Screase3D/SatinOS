@@ -13,3 +13,9 @@ backup/
 *.bin
 
 .vscode/
+
+# Simulator
+tools/simulator/bau/
+tools/simulator/aus/
+tools/simulator/fs/
+tools/simulator/ton/sd/

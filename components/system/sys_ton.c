@@ -500,6 +500,7 @@ static void aufgabe(void *arg)
                 s_m.gespielt += n;
                 stelle_melden();
             } else {
+                if (!s_m.gespielt) vTaskDelay(pdMS_TO_TICKS(300)); /* nichts Spielbares darin, bei Wiederholen sonst eine Endlosschleife */
                 weiter(1, true);
                 continue;
             }

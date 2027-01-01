@@ -11,7 +11,8 @@ esp_err_t ui_hintergrund_laden(void);
 
 /* Seite aufbauen: beginnen, Flächen anlegen, fertig. Glas und Schatten landen im Hintergrundbild der Seite. Das Bild wird
  * beim ersten Mal gerechnet und danach wiederverwendet, Glas muss also bei jedem Aufbau an derselben Stelle liegen. */
-typedef enum { UI_BILD_START, UI_BILD_EINSTELLUNGEN, UI_BILD_UPDATES, UI_BILD_EINGABE, UI_BILDER } ui_bild_t;
+typedef enum { UI_BILD_START, UI_BILD_EINSTELLUNGEN, UI_BILD_UPDATES, UI_BILD_EINGABE, UI_BILD_RUHEMODUS,
+               UI_BILDER } ui_bild_t;
 lv_obj_t *ui_seite_beginnen(ui_bild_t bild);
 void ui_seite_glas(int x, int y, int w, int h, int radius);
 /* Wie box-shadow in CSS */
@@ -44,10 +45,21 @@ void ui_schalter_stellen(lv_obj_t *schalter, bool an);
 /* Gleich breite Felder nebeneinander, Höhe 52. gewaehlt bekommt den Index als lv_event_get_param(). */
 lv_obj_t *ui_auswahl(lv_obj_t *eltern, int x, int y, int w, const char *const *namen, int anzahl, int aktiv,
                      lv_event_cb_t gewaehlt);
+/* Dasselbe für die Zeilen der Einstellungen: Breite nach dem Text, Höhe 50, endet bei rechts */
+lv_obj_t *ui_auswahl_rechts(lv_obj_t *eltern, int rechts, int mitte_y, const char *const *namen, int anzahl, int aktiv,
+                            lv_event_cb_t gewaehlt);
 void ui_bei_tipp(lv_obj_t *o, lv_event_cb_t tipp, void *daten);
 
+typedef struct {
+    int stand;      /* ändert sich jede Minute, 0 solange die Uhr nicht gestellt ist */
+    char uhr[24];   /* dann nur Striche */
+    char datum[40];
+} ui_zeit_t;
+void ui_zeit(ui_zeit_t *ziel);
+
 typedef enum { UI_BEREICH_START, UI_BEREICH_BILDSCHIRM, UI_BEREICH_GAMING, UI_BEREICH_TOOLS, UI_BEREICH_DASHBOARD,
-               UI_BEREICH_EINSTELLUNGEN, UI_BEREICH_SCHNELLZUGRIFF, UI_BEREICHE } ui_bereich_t;
+               UI_BEREICH_EINSTELLUNGEN, UI_BEREICH_SCHNELLZUGRIFF, UI_BEREICHE,
+               UI_BEREICH_RUHEMODUS /* ohne Knopf in der Leiste */ } ui_bereich_t;
 void ui_leiste(lv_obj_t *seite, ui_bereich_t aktiv);
 /* Bereich öffnen. Noch nicht gebaute Bereiche werden nur protokolliert. */
 void ui_oeffnen(ui_bereich_t bereich);
@@ -58,6 +70,11 @@ void ui_zeigen(lv_obj_t *seite);
 lv_obj_t *ui_startseite(void);
 lv_obj_t *ui_einstellungen(void);
 lv_obj_t *ui_updates(void);
+lv_obj_t *ui_ruhemodus(void);
+/* Ruhemodus öffnen, wenn so viele Minuten niemand tippt. 0 heißt nie. */
+void ui_ruhe_start(void);
+int ui_ruhe_nach(void);
+void ui_ruhe_nach_setzen(int minuten);
 void ui_flackertest(void); /* nur mit CONFIG_SATINOS_ENTWICKLUNG */
 /* Kopf der Einstellungen mit Titel und Umschalter Alle / Updates */
 void ui_einstellungen_kopf(lv_obj_t *seite, const char *titel, int aktiv);

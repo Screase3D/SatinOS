@@ -79,6 +79,8 @@ static void nachsehen(lv_timer_t *t)
 {
     sys_update_stand_t n;
     sys_update_stand(&n);
+    /* Wer beim Laden zusieht, soll nicht im Ruhemodus landen */
+    if (n.zustand == SYS_UPDATE_LAEDT || n.zustand == SYS_UPDATE_PRUEFT) lv_display_trigger_activity(NULL);
     if (!memcmp(&n, &s_u, sizeof n)) return;
     const bool nur_prozent = n.zustand == SYS_UPDATE_LAEDT && s_u.zustand == SYS_UPDATE_LAEDT;
     s_u = n;

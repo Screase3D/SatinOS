@@ -19,7 +19,9 @@ per OTA.
 - [x] Display, Touch, Hintergrundlicht, LVGL (am Gerät geprüft, Messwerte in `docs/HARDWARE.md`)
 - [ ] Hintergründe, Schriften, Leiste, Karten nach `design/` (Startbildschirm und Einstellungen laufen am
   Gerät. Drei weitere Hintergründe folgen mit ihren Bereichen)
-- [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus (Uhrzeit über das Netz läuft am Gerät, Ruhemodus fehlt)
+- [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus (Uhrzeit über das Netz läuft am Gerät. Ruhemodus mit Einstellung
+  „Ausschalten nach“ ist gebaut, aber nur am PC gerendert und mit dem Entwurf verglichen, am Gerät noch nicht. Der
+  Druckfortschritt kommt mit seiner Quelle, die Kachel zum Öffnen mit dem Schnellzugriff in Etappe 3)
 - [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System (läuft am Gerät, auch das
   Verbinden und die automatische Anmeldung nach einem Neustart)
 - [x] GitHub Actions baut und signiert bei jedem Tag (erstes Release: v0.1.0-beta.1)

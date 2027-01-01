@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <time.h>
+
 #include "ui_intern.h"
 
 lv_obj_t *ui_flaeche(lv_obj_t *eltern, int x, int y, int w, int h, uint32_t farbe, lv_opa_t deckkraft, int radius)
@@ -145,20 +148,59 @@ static void auswahl_getippt(lv_event_t *e)
     lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, (void *)i);
 }
 
+static void auswahl_feld(lv_obj_t *o, int x, int y, int w, int h, int radius, const char *name)
+{
+    lv_obj_t *k = ui_flaeche(o, x, y, w, h, UI_FARBE_TEXT, LV_OPA_TRANSP, radius);
+    lv_obj_t *l = lv_label_create(k);
+    lv_obj_set_style_text_font(l, &ui_figtree_600_17, 0);
+    lv_label_set_text(l, name);
+    lv_obj_center(l);
+    ui_bei_tipp(k, auswahl_getippt, NULL);
+}
+
 lv_obj_t *ui_auswahl(lv_obj_t *eltern, int x, int y, int w, const char *const *namen, int anzahl, int aktiv,
                      lv_event_cb_t gewaehlt)
 {
     lv_obj_t *o = ui_flaeche(eltern, x, y, w, 52, 0xFFFFFF, 31, 26);
     const int b = (w - 6 - 2 * (anzahl - 1)) / anzahl;
-    for (int i = 0; i < anzahl; i++) {
-        lv_obj_t *k = ui_flaeche(o, x + 3 + i * (b + 2), y + 3, b, 46, UI_FARBE_TEXT, LV_OPA_TRANSP, 23);
-        lv_obj_t *l = lv_label_create(k);
-        lv_obj_set_style_text_font(l, &ui_figtree_600_17, 0);
-        lv_label_set_text(l, namen[i]);
-        lv_obj_center(l);
-        ui_bei_tipp(k, auswahl_getippt, NULL);
-    }
+    for (int i = 0; i < anzahl; i++) auswahl_feld(o, x + 3 + i * (b + 2), y + 3, b, 46, 23, namen[i]);
     auswahl_stellen(o, aktiv);
     lv_obj_add_event_cb(o, gewaehlt, LV_EVENT_VALUE_CHANGED, NULL);
     return o;
+}
+
+lv_obj_t *ui_auswahl_rechts(lv_obj_t *eltern, int rechts, int mitte_y, const char *const *namen, int anzahl, int aktiv,
+                            lv_event_cb_t gewaehlt)
+{
+    int b[anzahl], w = 6 + 2 * (anzahl - 1);
+    for (int i = 0; i < anzahl; i++) {
+        lv_point_t g;
+        lv_text_get_size(&g, namen[i], &ui_figtree_600_17, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        w += b[i] = g.x + 34;
+    }
+    int x = rechts - w;
+    lv_obj_t *o = ui_flaeche(eltern, x, mitte_y - 25, w, 50, 0xFFFFFF, 31, 24);
+    x += 3;
+    for (int i = 0; i < anzahl; x += b[i++] + 2) auswahl_feld(o, x, mitte_y - 22, b[i], 44, 21, namen[i]);
+    auswahl_stellen(o, aktiv);
+    lv_obj_add_event_cb(o, gewaehlt, LV_EVENT_VALUE_CHANGED, NULL);
+    return o;
+}
+
+void ui_zeit(ui_zeit_t *ziel)
+{
+    static const char *const tage[] = { "Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag" };
+    static const char *const monate[] = { "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+                                          "September", "Oktober", "November", "Dezember" };
+    const time_t jetzt = time(NULL);
+    struct tm z;
+    localtime_r(&jetzt, &z);
+    /* Ohne gestellte Uhr beginnt die Zeit 1970 */
+    if (z.tm_year < 125) {
+        *ziel = (ui_zeit_t){ .uhr = "–:–", .datum = "Uhrzeit nicht gestellt" };
+        return;
+    }
+    ziel->stand = 1 + z.tm_yday * 1440 + z.tm_hour * 60 + z.tm_min;
+    snprintf(ziel->uhr, sizeof ziel->uhr, "%02d:%02d", z.tm_hour, z.tm_min);
+    snprintf(ziel->datum, sizeof ziel->datum, "%s, %d. %s", tage[z.tm_wday], z.tm_mday, monate[z.tm_mon]);
 }

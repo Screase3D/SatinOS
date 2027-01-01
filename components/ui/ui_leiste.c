@@ -12,6 +12,8 @@ void ui_oeffnen(ui_bereich_t bereich)
         ui_zeigen(ui_einstellungen());
     } else if (bereich == UI_BEREICH_START) {
         if (offen != UI_BEREICH_START) ui_zeigen(ui_startseite());
+    } else if (bereich == UI_BEREICH_RUHEMODUS) {
+        if (offen != UI_BEREICH_RUHEMODUS) ui_zeigen(ui_ruhemodus());
     } else {
         ESP_LOGI(TAG, "%s: noch nicht gebaut", namen[bereich]);
         return;

@@ -223,6 +223,10 @@ static void heller(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_RELEASED) sys_wert_setzen("helligkeit", p);
 }
 
+static const int RUHE_NACH[] = { 1, 5, 0 };
+
+static void ruhe_gewaehlt(lv_event_t *e) { ui_ruhe_nach_setzen(RUHE_NACH[(intptr_t)lv_event_get_param(e)]); }
+
 static void anzeige_zeilen(void)
 {
     const int m = zeile(0, "Helligkeit", NULL, NULL), p = sys_wert("helligkeit", 60);
@@ -248,6 +252,12 @@ static void anzeige_zeilen(void)
     s_regler_text = ui_text_rechts(s_karte, 923, 58, m, &ui_figtree_600_18, UI_FARBE_TEXT, z);
     lv_obj_add_event_cb(r, heller, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(r, heller, LV_EVENT_RELEASED, NULL);
+
+    static const char *const namen[] = { "1 Min", "5 Min", "Nie" };
+    int aktiv = 0;
+    while (aktiv < 2 && RUHE_NACH[aktiv] != ui_ruhe_nach()) aktiv++;
+    ui_auswahl_rechts(s_karte, 981, zeile(1, "Ausschalten nach", "danach zeigt das Display nur die Uhr", NULL), namen, 3,
+                      aktiv, ruhe_gewaehlt);
 }
 
 /* ---- System ---- */

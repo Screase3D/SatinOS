@@ -2,6 +2,7 @@
 #pragma once
 #include "lvgl.h"
 
+extern const lv_font_t ui_sora_200_272;
 extern const lv_font_t ui_sora_200_104;
 extern const lv_font_t ui_sora_200_96;
 extern const lv_font_t ui_sora_200_92;
@@ -10,6 +11,7 @@ extern const lv_font_t ui_sora_600_24;
 extern const lv_font_t ui_sora_400_22;
 extern const lv_font_t ui_sora_400_20;
 extern const lv_font_t ui_figtree_700_20;
+extern const lv_font_t ui_figtree_600_26;
 extern const lv_font_t ui_figtree_600_22;
 extern const lv_font_t ui_figtree_600_21;
 extern const lv_font_t ui_figtree_600_20;

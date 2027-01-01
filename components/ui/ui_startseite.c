@@ -1,7 +1,5 @@
 /* Startbildschirm nach design/prototype/Main.html.
  * Regel: keine erfundenen Werte. Was noch keine Quelle hat, fehlt oder zeigt einen Strich. */
-#include <time.h>
-
 #include "board.h"
 #include "esp_check.h"
 #include "sys_wlan.h"
@@ -18,34 +16,22 @@ static void karte_getippt(lv_event_t *e) { ui_oeffnen((ui_bereich_t)(intptr_t)lv
 
 static void uhr_stellen(lv_timer_t *t)
 {
-    static const char *const tage[] = { "Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag" };
-    static const char *const monate[] = { "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
-                                          "September", "Oktober", "November", "Dezember" };
-    const time_t jetzt = time(NULL);
-    struct tm z;
-    localtime_r(&jetzt, &z);
-    /* Ohne gestellte Uhr beginnt die Zeit 1970 */
+    ui_zeit_t z;
+    ui_zeit(&z);
     sys_wlan_stand_t w;
     sys_wlan_stand(&w);
     const bool netz = w.zustand == SYS_WLAN_VERBUNDEN;
-    const int stand = z.tm_year < 125 ? 0 : 1 + z.tm_yday * 1440 + z.tm_hour * 60 + z.tm_min;
-    if (stand * 2 + netz == s_zuletzt) return;
-    s_zuletzt = stand * 2 + netz;
+    if (z.stand * 2 + netz == s_zuletzt) return;
+    s_zuletzt = z.stand * 2 + netz;
     lv_label_set_text(s_tools, netz ? "WLAN verbunden" : "Kein WLAN");
-    if (stand) {
-        lv_label_set_text_fmt(s_uhr, "%02d:%02d", z.tm_hour, z.tm_min);
-        lv_label_set_text_fmt(s_datum, "%s, %d. %s", tage[z.tm_wday], z.tm_mday, monate[z.tm_mon]);
-        lv_label_set_text(s_zusatz, "");
-    } else {
-        lv_label_set_text(s_uhr, "–:–");
-        lv_label_set_text(s_datum, "Uhrzeit nicht gestellt");
-        lv_label_set_text(s_zusatz, netz ? "Wird gerade geholt" : "Kein WLAN");
-    }
+    lv_label_set_text(s_uhr, z.uhr);
+    lv_label_set_text(s_datum, z.datum);
+    lv_label_set_text(s_zusatz, z.stand ? "" : netz ? "Wird gerade geholt" : "Kein WLAN");
     lv_obj_update_layout(s_uhr);
     const int x = lv_obj_get_x(s_uhr) + lv_obj_get_width(s_uhr) + 20;
     lv_obj_set_x(s_zusatz, x);
     /* Ohne zweite Zeile sitzt das Datum mittig zur Uhr */
-    ui_setzen(s_datum, x, (stand ? 64 : 53) - ui_figtree_600_21.line_height / 2);
+    ui_setzen(s_datum, x, (z.stand ? 64 : 53) - ui_figtree_600_21.line_height / 2);
 }
 
 static void kopfzeile(lv_obj_t *s)
@@ -151,6 +137,8 @@ esp_err_t ui_starten(void)
     lv_obj_delete(ui_einstellungen());
     lv_obj_delete(ui_updates());
     lv_obj_delete(ui_eingabe("", "", 0, 1, "", NULL));
+    lv_obj_delete(ui_ruhemodus());
+    ui_ruhe_start();
     board_lvgl_unlock();
     return ESP_OK;
 }

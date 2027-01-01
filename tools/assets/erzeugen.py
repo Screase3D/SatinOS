@@ -24,9 +24,11 @@ KOPF = "/* Erzeugt von tools/assets/erzeugen.py, nicht von Hand ändern. */\n"
 TEXT = [c for c in range(0x20, 0x7F)] + [c for c in range(0xA0, 0x100) if c != 0xAD] + \
        [ord(c) for c in "–—‘’‚“”„•…€−"]
 ZIFFERN = [ord(c) for c in "0123456789:–,.% "]
+UHR = [ord(c) for c in "0123456789:–"]
 
 # Name, Familie, Schnitt, Größe, Zeichen, Laufweite in px (LVGL selbst kann nur ganze Pixel)
 SCHRIFTEN = [
+    ("ui_sora_200_272", "Sora", 200, 272, UHR, 0),
     ("ui_sora_200_104", "Sora", 200, 104, ZIFFERN, 0),
     ("ui_sora_200_96", "Sora", 200, 96, ZIFFERN, 0),
     ("ui_sora_200_92", "Sora", 200, 92, ZIFFERN, 0),
@@ -35,6 +37,7 @@ SCHRIFTEN = [
     ("ui_sora_400_22", "Sora", 400, 22, TEXT, 0),
     ("ui_sora_400_20", "Sora", 400, 20, TEXT, 0),
     ("ui_figtree_700_20", "Figtree", 700, 20, TEXT, 0),
+    ("ui_figtree_600_26", "Figtree", 600, 26, TEXT, 0),
     ("ui_figtree_600_22", "Figtree", 600, 22, TEXT, 0),
     ("ui_figtree_600_21", "Figtree", 600, 21, TEXT, 0),
     ("ui_figtree_600_20", "Figtree", 600, 20, TEXT, 0),
@@ -89,9 +92,10 @@ def schrift(name, datei, schnitt, groesse, zeichen, laufweite):
     for c in zeichen:
         ft.load_char(chr(c), freetype.FT_LOAD_NO_HINTING | freetype.FT_LOAD_RENDER)
         b = ft.glyph.bitmap
+        bild = b.buffer     # kopiert bei jedem Zugriff alles
         start = len(bits) // 2
         for y in range(b.rows):
-            bits += [(b.buffer[y * b.pitch + x] * 15 + 127) // 255 for x in range(b.width)]
+            bits += [(bild[y * b.pitch + x] * 15 + 127) // 255 for x in range(b.width)]
         if len(bits) % 2:
             bits.append(0)
         vorschub = round(font["hmtx"][cmap[c]][0] * groesse * 16 / upem + laufweite * 16)

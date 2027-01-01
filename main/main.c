@@ -2,6 +2,7 @@
 
 #include "board.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "sys_entwicklung.h"
@@ -35,6 +36,12 @@ void app_main(void)
 #endif
     einstellungen_oeffnen();
     sys_meldung_start();
+    const esp_reset_reason_t grund = esp_reset_reason();
+    if (grund == ESP_RST_PANIC || grund == ESP_RST_INT_WDT || grund == ESP_RST_TASK_WDT || grund == ESP_RST_WDT) {
+        sys_melden(SYS_MELDUNG_SYSTEM, "Nach einem Fehler neu gestartet", "SatinOS ist abgestürzt und hat sich selbst neu gestartet.");
+    } else if (grund == ESP_RST_BROWNOUT) {
+        sys_melden(SYS_MELDUNG_SYSTEM, "Spannung zu niedrig", "Die Versorgung ist eingebrochen. Netzteil, Kabel oder Akku prüfen.");
+    }
     sys_zeit_start();
     esp_err_t err = board_init();
     if (err != ESP_OK) {

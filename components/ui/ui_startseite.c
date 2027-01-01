@@ -1,144 +1,154 @@
-/* Startbildschirm nach design/prototype/Main.html.
- * Regel: keine erfundenen Werte. Was noch keine Quelle hat, fehlt oder zeigt einen Strich. */
-#include "board.h"
-#include "esp_check.h"
+/* Startbildschirm: Uhr, was ansteht und die häufigsten Apps. Was keine Quelle hat, steht nicht da. */
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "sys_info.h"
+#include "sys_ton.h"
 #include "sys_wlan.h"
-#include "ui.h"
 #include "ui_intern.h"
 
-#define GAMING_HELL 0xFF9C8C
-
-static lv_obj_t *s_uhr, *s_datum, *s_zusatz, *s_tools;
-static lv_timer_t *s_takt;
+#define ZEILEN 4
+static lv_obj_t *s_uhr, *s_datum, *s_zusatz, *s_wecker, *s_wecker_text, *s_musik, *s_musik_text, *s_play, *s_geraet, *s_geraet_text;
+static lv_obj_t *s_termine, *s_aufgaben, *s_offen, *s_ohne_termine, *s_ohne_aufgaben;
 static int s_zuletzt;
 
-static void karte_getippt(lv_event_t *e) { ui_oeffnen((ui_bereich_t)(intptr_t)lv_event_get_user_data(e)); }
+static void getippt(lv_event_t *e) { ui_oeffnen((ui_bereich_t)(intptr_t)lv_event_get_user_data(e)); }
+static void termin_getippt(int nr, ui_teil_t teil) { ui_oeffnen(UI_KALENDER); }
 
-static void uhr_stellen(lv_timer_t *t)
+static ui_eintrag_t *s_e; /* nur während des Füllens */
+static void fuellen(int nr, ui_eintrag_t *z) { *z = s_e[nr]; }
+
+static void listen(void)
+{
+    ui_eintrag_t e[ZEILEN];
+    memset(e, 0, sizeof e);
+    s_e = e;
+    const int t = ui_termine_naechste(e, ZEILEN);
+    ui_liste_anzahl(s_termine, t);
+    lv_obj_set_flag(s_ohne_termine, LV_OBJ_FLAG_HIDDEN, t);
+    memset(e, 0, sizeof e);
+    const int a = ui_aufgaben_offen(e, ZEILEN);
+    for (int i = 0; i < ZEILEN; i++) e[i].icon = &ui_icon_stopp, e[i].farbe = UI_AKZENT_BILDSCHIRM;
+    ui_liste_anzahl(s_aufgaben, LV_MIN(a, ZEILEN));
+    lv_obj_set_flag(s_ohne_aufgaben, LV_OBJ_FLAG_HIDDEN, a);
+    s_e = NULL;
+    char z[32];
+    snprintf(z, sizeof z, "%d offen", a);
+    ui_text_setzen(s_offen, a ? z : "");
+}
+
+static void aufgabe_getippt(int nr, ui_teil_t teil)
+{
+    if (teil != UI_ICON) {
+        ui_oeffnen(UI_AUFGABEN);
+        return;
+    }
+    ui_aufgabe_erledigen(nr);
+    listen();
+}
+
+static void stellen(lv_timer_t *t)
 {
     ui_zeit_t z;
     ui_zeit(&z);
-    sys_wlan_stand_t w;
-    sys_wlan_stand(&w);
-    const bool netz = w.zustand == SYS_WLAN_VERBUNDEN;
-    if (z.stand * 2 + netz == s_zuletzt) return;
-    s_zuletzt = z.stand * 2 + netz;
-    lv_label_set_text(s_tools, netz ? "WLAN verbunden" : "Kein WLAN");
-    lv_label_set_text(s_uhr, z.uhr);
-    lv_label_set_text(s_datum, z.datum);
-    lv_label_set_text(s_zusatz, z.stand ? "" : netz ? "Wird gerade geholt" : "Kein WLAN");
-    lv_obj_update_layout(s_uhr);
-    const int x = lv_obj_get_x(s_uhr) + lv_obj_get_width(s_uhr) + 20;
-    lv_obj_set_x(s_zusatz, x);
-    /* Ohne zweite Zeile sitzt das Datum mittig zur Uhr */
-    ui_setzen(s_datum, x, (z.stand ? 64 : 53) - ui_figtree_600_21.line_height / 2);
+    char text[160];
+    if (z.stand != s_zuletzt) {
+        s_zuletzt = z.stand;
+        lv_label_set_text(s_uhr, z.uhr);
+        lv_label_set_text(s_datum, z.datum);
+        sys_wlan_stand_t w;
+        sys_wlan_stand(&w);
+        lv_label_set_text(s_zusatz, z.stand ? "" : w.zustand == SYS_WLAN_VERBUNDEN ? "Wird gerade geholt" : "WLAN verbinden oder in den Einstellungen stellen");
+        lv_obj_update_layout(s_uhr);
+        const int x = 112 + lv_obj_get_width(s_uhr) + 20;
+        lv_obj_set_x(s_zusatz, x);
+        ui_setzen(s_datum, x, (z.stand ? 64 : 53) - ui_figtree_600_21.line_height / 2);
+        listen();
+    }
+    const int rest = ui_timer_rest();
+    if (rest) {
+        snprintf(text, sizeof text, rest >= 3600 ? "%d:%02d:%02d" : "%.0d%02d:%02d", rest / 3600, rest / 60 % 60, rest % 60);
+        ui_text_setzen(s_wecker, text);
+        ui_text_setzen(s_wecker_text, "Timer läuft");
+    } else {
+        const bool da = ui_wecker_naechster(text, sizeof text);
+        ui_text_setzen(s_wecker, da ? text : "–");
+        ui_text_setzen(s_wecker_text, da ? "Nächster Wecker" : "Kein Wecker gestellt");
+    }
+    sys_musik_stand_t m;
+    sys_musik_stand(&m);
+    const bool an = m.zustand != SYS_MUSIK_AUS;
+    ui_text_setzen(s_musik, an ? m.titel : "Musik");
+    ui_text_setzen(s_musik_text, an ? (m.interpret[0] ? m.interpret : m.zustand == SYS_MUSIK_PAUSE ? "angehalten" : "läuft") : "Nichts läuft");
+    ui_iconknopf_bild(s_play, m.zustand == SYS_MUSIK_LAEUFT ? &ui_icon_pause : &ui_icon_play);
+    static int nur_manchmal;
+    if (t && ++nur_manchmal % 3) return;
+    sys_info_t i;
+    sys_info(&i);
+    if (isnan(i.grad)) snprintf(text, sizeof text, "–");
+    else snprintf(text, sizeof text, "%d °C", (int)lroundf(i.grad));
+    ui_text_setzen(s_geraet, text);
+    snprintf(text, sizeof text, "Chip, %d %% Last", LV_MAX(i.last[0], i.last[1]));
+    ui_text_setzen(s_geraet_text, text);
 }
 
-static void kopfzeile(lv_obj_t *s)
+static void play(lv_event_t *e)
 {
+    sys_musik_stand_t m;
+    sys_musik_stand(&m);
+    if (m.zustand == SYS_MUSIK_AUS) ui_oeffnen(UI_MUSIK);
+    else sys_musik_pause(m.zustand == SYS_MUSIK_LAEUFT);
+}
+
+static lv_obj_t *karte(lv_obj_t *s, int x, int y, int w, int h, ui_bereich_t ziel)
+{
+    lv_obj_t *k = ui_glas(s, x, y, w, h, 28);
+    ui_bei_tipp(k, getippt, (void *)(intptr_t)ziel);
+    return k;
+}
+
+static lv_obj_t *klein(lv_obj_t *s, int x, ui_bereich_t ziel, const lv_image_dsc_t *icon, uint32_t farbe, int platz, lv_obj_t **gross, lv_obj_t **text)
+{
+    lv_obj_t *k = karte(s, x, 484, 288, 100, ziel);
+    lv_obj_t *f = ui_flaeche(k, x + 18, 508, 52, 52, farbe, LV_OPA_COVER, 18);
+    ui_icon(f, x + 44, 534, icon, UI_SCHRIFT_AUF_AKZENT);
+    *gross = ui_text_breite(k, x + 84, platz, 522, &ui_figtree_600_21, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_LEFT);
+    *text = ui_text_breite(k, x + 84, platz, 549, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_LEFT);
+    return k;
+}
+
+lv_obj_t *ui_startseite(void)
+{
+    lv_obj_t *s = ui_seite_beginnen();
+    ui_leiste(s, UI_START);
     s_uhr = ui_text(s, 112, 64, &ui_sora_200_92, UI_FARBE_TEXT, "");
     lv_obj_set_style_text_letter_space(s_uhr, -6, 0);
     s_datum = ui_text(s, 336, 53, &ui_figtree_600_21, UI_FARBE_TEXT, "");
     s_zusatz = ui_text(s, 336, 78, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "");
 
-    lv_obj_t *apps = ui_glas(s, 958, 39, 50, 50, 25);
-    ui_icon(apps, 983, 64, &ui_icon_apps, UI_FARBE_TEXT);
-    lv_obj_add_flag(apps, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *glocke = ui_glas(s, 898, 39, 50, 50, 25);
-    ui_icon(glocke, 923, 64, &ui_icon_bell, UI_FARBE_TEXT);
-    lv_obj_add_flag(glocke, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *k = karte(s, 112, 128, 440, 340, UI_KALENDER);
+    ui_text(k, 136, 160, &ui_sora_600_24, UI_FARBE_TEXT, "Termine");
+    s_ohne_termine = ui_text(k, 136, 208, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "Nichts geplant");
+    s_termine = ui_liste(k, 122, 184, 420, 272, 66, fuellen, termin_getippt);
 
-    /* Breite richtet sich wie im Entwurf nach dem Text: 20 + Icon 20 + 9 + Text + 20, dazu der Rand */
-    static const char *const text = "Kein PC";
-    lv_point_t g;
-    lv_text_get_size(&g, text, &ui_figtree_600_17, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const int w = 71 + g.x, x = 888 - w;
-    lv_obj_t *pille = ui_glas(s, x, 38, w, 52, 26);
-    ui_icon(pille, x + 31, 64, &ui_icon_usb, UI_FARBE_TEXT);
-    ui_text(pille, x + 50, 64, &ui_figtree_600_17, UI_FARBE_TEXT, text);
-}
+    k = karte(s, 568, 128, 440, 340, UI_AUFGABEN);
+    ui_text(k, 592, 160, &ui_sora_600_24, UI_FARBE_TEXT, "Aufgaben");
+    s_offen = ui_text_rechts(k, 860, 124, 160, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "");
+    s_ohne_aufgaben = ui_text(k, 592, 208, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "Nichts zu tun");
+    s_aufgaben = ui_liste(k, 578, 184, 420, 272, 66, fuellen, aufgabe_getippt);
 
-static lv_obj_t *karte(lv_obj_t *s, int x, const char *titel, const char *zeile, uint32_t farbe,
-                       const lv_image_dsc_t *icon, ui_bereich_t ziel)
-{
-    lv_obj_t *k = ui_glas(s, x, 128, 288, 352, 30);
-    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(k, karte_getippt, LV_EVENT_CLICKED, (void *)(intptr_t)ziel);
-    ui_text(k, x + 19, 419, &ui_sora_600_24, UI_FARBE_TEXT, titel);
-    lv_obj_t *l = ui_text(k, x + 19, 450, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, zeile);
-    if (ziel == UI_BEREICH_TOOLS) s_tools = l;
-    ui_akzentknopf(k, x + 217, 409, 52, 26, farbe, 28, 0x77, icon);
-    return k;
-}
+    klein(s, 112, UI_UHR, &ui_icon_wecker, UI_ORANGE, 192, &s_wecker, &s_wecker_text);
+    k = klein(s, 416, UI_MUSIK, &ui_icon_music, UI_PINK, 130, &s_musik, &s_musik_text);
+    s_play = ui_iconknopf(k, 666, 534, 52, 0, &ui_icon_play, play, NULL);
+    klein(s, 720, UI_TOOLS, &ui_icon_chip, UI_AKZENT_TOOLS, 192, &s_geraet, &s_geraet_text);
 
-/* Gezeichnetes Motiv aus dem Entwurf, zeigt keine Daten */
-static void motiv_bildschirm(lv_obj_t *k, int x, int y)
-{
-    lv_obj_t *m = ui_flaeche(k, x - 1, y - 1, 252, 196, 0, LV_OPA_TRANSP, 15);
-    lv_obj_set_style_border_width(m, 1, 0);
-    lv_obj_set_style_border_color(m, lv_color_white(), 0);
-    lv_obj_set_style_border_opa(m, 51, 0);
-    lv_obj_t *b = ui_flaeche(m, x, y, 250, 194, 0, LV_OPA_TRANSP, 14);
-    lv_obj_set_style_bg_image_src(b, &ui_vorschau_bild, 0);
-
-    ui_flaeche(b, x + 18, y + 23, 125, 121, 0xF5F8FA, LV_OPA_COVER, 6);
-    ui_flaeche(b, x + 18, y + 23, 125, 12, 0xDCE5EB, LV_OPA_COVER, 6);
-    ui_flaeche(b, x + 18, y + 29, 125, 11, 0xDCE5EB, LV_OPA_COVER, 0);
-    ui_flaeche(b, x + 28, y + 51, 75, 9, 0x9DB0BC, LV_OPA_COVER, 3);
-    ui_flaeche(b, x + 28, y + 66, 97, 8, 0xC7D3DA, LV_OPA_COVER, 3);
-    ui_flaeche(b, x + 28, y + 81, 55, 8, 0xC7D3DA, LV_OPA_COVER, 3);
-    ui_flaeche(b, x + 155, y + 39, 78, 97, 0x18222C, LV_OPA_COVER, 6);
-    ui_flaeche(b, x + 163, y + 47, 62, 50, UI_AKZENT_SYSTEM, LV_OPA_COVER, 4);
-    ui_flaeche(b, x + 163, y + 105, 62, 7, 0x5D707D, LV_OPA_COVER, 3);
-}
-
-static void geloescht(lv_event_t *e) { lv_timer_delete(s_takt); }
-
-lv_obj_t *ui_startseite(void)
-{
-    lv_obj_t *s = ui_seite_beginnen(UI_BILD_START);
-
-    ui_leiste(s, UI_BEREICH_START);
-    kopfzeile(s);
-
-    lv_obj_t *k = karte(s, 112, "Bildschirm", "Kein PC verbunden", UI_AKZENT_BILDSCHIRM, &ui_icon_cast, UI_BEREICH_BILDSCHIRM);
-    motiv_bildschirm(k, 132, 148);
-
-    k = karte(s, 416, "Gaming", "Keine Spieldaten", UI_AKZENT_GAMING, &ui_icon_play, UI_BEREICH_GAMING);
-    lv_obj_t *zahl = ui_text(k, 435, 196, &ui_sora_200_104, UI_FARBE_TEXT, "–");
-    lv_obj_update_layout(zahl);
-    ui_text(k, 435 + lv_obj_get_width(zahl) + 8, 225, &ui_figtree_600_18, GAMING_HELL, "FPS");
-    ui_flaeche(k, 435, 340, 250, 1, 0xFFFFFF, UI_GLAS_RAND, 0);
-
-    k = karte(s, 720, "Tools", "Kein WLAN", UI_AKZENT_TOOLS, &ui_icon_pfeil, UI_BEREICH_TOOLS);
-    ui_text(k, 739, 157, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "2,4-GHz-Band");
-    ui_flaeche(k, 739, 340, 250, 1, 0xFFFFFF, UI_GLAS_RAND, 0);
-
-    /* Statt der drei Hinweise aus dem Entwurf eine Karte, bis es Quellen gibt */
-    lv_obj_t *h = ui_glas(s, 112, 496, 896, 88, 26);
-    ui_text(h, 135, 529, &ui_figtree_600_18, UI_FARBE_TEXT, "Keine Mitteilungen");
-    ui_text(h, 135, 553, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, "Hinweise und Termine erscheinen hier");
-
+    /* Ein Tipp ins Leere der Liste zählt für die Karte */
+    lv_obj_add_flag(s_termine, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_flag(s_aufgaben, LV_OBJ_FLAG_EVENT_BUBBLE);
     ui_seite_fertig(s);
     s_zuletzt = -1;
-    uhr_stellen(NULL);
-    s_takt = lv_timer_create(uhr_stellen, 1000, NULL);
-    lv_obj_add_event_cb(s, geloescht, LV_EVENT_DELETE, NULL);
+    stellen(NULL);
+    ui_seite_takt(s, stellen, 1000);
     return s;
-}
-
-esp_err_t ui_starten(void)
-{
-    ESP_RETURN_ON_ERROR(ui_hintergrund_laden(), "ui", "Hintergrund");
-    ESP_RETURN_ON_FALSE(board_lvgl_lock(1000), ESP_ERR_TIMEOUT, "ui", "LVGL belegt");
-    ui_zeigen(ui_startseite());
-    lv_refr_now(NULL);
-    /* Die übrigen Seitenbilder gleich mitrechnen, solange das Licht noch aus ist. Dann öffnen sie ohne Wartezeit. */
-    lv_obj_delete(ui_einstellungen());
-    lv_obj_delete(ui_updates());
-    lv_obj_delete(ui_eingabe("", "", 0, 1, "", NULL));
-    lv_obj_delete(ui_ruhemodus());
-    ui_ruhe_start();
-    board_lvgl_unlock();
-    return ESP_OK;
 }

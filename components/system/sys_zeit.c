@@ -62,11 +62,20 @@ void sys_zeit_in(int i, struct tm *ziel)
     zone(s_zone);
 }
 
+static bool s_laeuft;
+
 void sys_zeit_holen(void)
 {
-    static bool laeuft;
-    if (laeuft) return;
+    if (s_laeuft || !sys_wert("zeit_auto", 1)) return;
     esp_sntp_config_t cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
     cfg.sync_cb = gestellt;
-    laeuft = esp_netif_sntp_init(&cfg) == ESP_OK;
+    s_laeuft = esp_netif_sntp_init(&cfg) == ESP_OK;
+}
+
+void sys_zeit_auto(bool an)
+{
+    sys_wert_setzen("zeit_auto", an);
+    if (an) sys_zeit_holen();
+    else if (s_laeuft) esp_netif_sntp_deinit();
+    if (!an) s_laeuft = false;
 }

@@ -28,7 +28,7 @@ static void kanal(lv_event_t *e)
 
 static void merken(lv_event_t *e)
 {
-    sys_wert_setzen(lv_event_get_user_data(e), lv_obj_has_state(lv_event_get_current_target(e), LV_STATE_CHECKED));
+    sys_wert_setzen(lv_event_get_user_data(e), ui_schalter_an(e));
 }
 
 static void zurueck(lv_event_t *e) { sys_update_zurueck(); }
@@ -94,14 +94,12 @@ static void nachsehen(lv_timer_t *t)
     }
 }
 
-static void geloescht(lv_event_t *e) { lv_timer_delete(lv_event_get_user_data(e)); }
-
 lv_obj_t *ui_updates(void)
 {
     static const char *const kanaele[] = { "Stabil", "Beta" };
-    lv_obj_t *s = ui_seite_beginnen(UI_BILD_UPDATES);
-    ui_leiste(s, UI_BEREICH_EINSTELLUNGEN);
-    ui_einstellungen_kopf(s, "Updates", 1);
+    lv_obj_t *s = ui_seite_beginnen();
+    ui_leiste(s, UI_EINSTELLUNGEN);
+    ui_kopf(s, "Updates");
 
     s_karte = ui_glas(s, 112, 84, 521, 500, 30);
     s_zeile = ui_text(s_karte, 141, 119, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "");
@@ -143,6 +141,6 @@ lv_obj_t *ui_updates(void)
     ui_seite_fertig(s);
     sys_update_stand(&s_u);
     anzeigen();
-    lv_obj_add_event_cb(s, geloescht, LV_EVENT_DELETE, lv_timer_create(nachsehen, 200, NULL));
+    ui_seite_takt(s, nachsehen, 200);
     return s;
 }

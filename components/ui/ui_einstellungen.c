@@ -1,82 +1,93 @@
-/* Einstellungen nach design/prototype/Einstellungen.html. Es stehen nur Bereiche und Zeilen da, die schon etwas tun. */
+/* Einstellungen. Links die Bereiche, rechts die Zeilen dazu. */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "board.h"
 #include "esp_system.h"
 #include "sdkconfig.h"
+#include "sys_info.h"
+#include "sys_pin.h"
+#include "sys_speicher.h"
+#include "sys_ton.h"
 #include "sys_update.h"
 #include "sys_werte.h"
 #include "sys_wlan.h"
+#include "sys_zeit.h"
 #include "ui_intern.h"
 
-enum { B_WLAN, B_ANZEIGE, B_SYSTEM, BEREICHE };
+enum { B_WLAN, B_ANZEIGE, B_DESIGN, B_TON, B_MELDUNGEN, B_ZEIT, B_SICHERHEIT, B_SPEICHER, B_UPDATES, B_SYSTEM, BEREICHE };
+static const struct { const char *name; const lv_image_dsc_t *icon; } BEREICH[BEREICHE] = {
+    { "WLAN", &ui_icon_wlan }, { "Anzeige", &ui_icon_sonne }, { "Design", &ui_icon_design }, { "Ton", &ui_icon_ton },
+    { "Mitteilungen", &ui_icon_bell }, { "Datum und Zeit", &ui_icon_timer }, { "Sicherheit", &ui_icon_schloss },
+    { "Speicher", &ui_icon_sd }, { "Updates", &ui_icon_neu }, { "System", &ui_icon_chip },
+};
 
 static int s_bereich = B_WLAN;
 static bool s_liste;         /* rechts steht die Netzliste statt der Zeilen */
-static lv_obj_t *s_karte, *s_nav[BEREICHE], *s_nav_text[BEREICHE], *s_hinweis, *s_regler_text;
-static lv_timer_t *s_takt;
+static lv_obj_t *s_karte, *s_feld, *s_nav[BEREICHE], *s_hinweis, *s_lebt[2];
 static sys_wlan_stand_t s_wlan;
 static char s_netz[33];      /* Netz, für das gerade ein Passwort eingegeben wird */
 static uint32_t s_suche_nr;
+static int s_zeilen;
 
 static void karte_fuellen(void);
 
-/* ---- Kopf ---- */
-
-static void alle_getippt(lv_event_t *e) { ui_zeigen(ui_einstellungen()); }
-static void updates_getippt(lv_event_t *e) { ui_zeigen(ui_updates()); }
-
-void ui_einstellungen_kopf(lv_obj_t *s, const char *titel, int aktiv)
+void ui_einstellungen_bereich(const char *name)
 {
-    static const char *const namen[] = { "Alle", "Updates" };
-    ui_text(s, 112, 42, &ui_sora_600_30, UI_FARBE_TEXT, titel);
-    int w[2], summe = 2 + 6 + 4;
-    for (int i = 0; i < 2; i++) {
-        lv_point_t g;
-        lv_text_get_size(&g, namen[i], &ui_figtree_600_17, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        summe += w[i] = g.x + 40;
-    }
-    int x = 1008 - summe;
-    lv_obj_t *p = ui_glas(s, x, 15, summe, 54, 27);
-    x += 4;
-    for (int i = 0; i < 2; i++) {
-        lv_obj_t *k = ui_knopf(p, x, 19, w[i], 46, i == aktiv ? UI_AKZENT_SYSTEM : 0, &ui_figtree_600_17, namen[i],
-                               i ? updates_getippt : alle_getippt, NULL);
-        if (i != aktiv) {
-            lv_obj_set_style_border_width(k, 0, 0);
-            lv_obj_set_style_bg_opa(k, LV_OPA_TRANSP, 0);
-        }
-        x += w[i] + 4;
-    }
+    for (int i = 0; i < BEREICHE; i++) if (!strcmp(BEREICH[i].name, name)) s_bereich = i;
+    s_liste = false;
 }
 
-/* ---- Zeilen rechts: x 441 bis 981, je 97 hoch ---- */
+/* ---- Zeilen rechts: x 441 bis 981, je 82 hoch. Was nicht passt, lässt sich schieben. ---- */
 
-static int zeile(int nr, const char *name, const char *hinweis, lv_obj_t **hinweis_label)
+#define RECHTS 981
+#define ZEILE 82
+
+static int zeile(const char *name, const char *hinweis, lv_obj_t **hinweis_label)
 {
-    const int y = 91 + nr * 97, mitte = y + 48;
-    if (nr) ui_flaeche(s_karte, 441, y, 540, 1, 0xFFFFFF, 26, 0);
-    ui_text(s_karte, 441, hinweis ? mitte - 13 : mitte, &ui_figtree_600_19, UI_FARBE_TEXT, name);
+    const int y = 88 + s_zeilen * ZEILE, mitte = y + ZEILE / 2;
+    if (s_zeilen++) ui_flaeche(s_feld, 441, y, 540, 1, 0xFFFFFF, 26, 0);
+    ui_text(s_feld, 441, hinweis ? mitte - 12 : mitte, &ui_figtree_600_19, UI_FARBE_TEXT, name);
     if (hinweis) {
-        lv_obj_t *l = ui_text(s_karte, 441, mitte + 13, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, hinweis);
-        lv_obj_set_size(l, 380, ui_figtree_400_16.line_height);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_t *l = ui_text_breite(s_feld, 441, 380, mitte + 13, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, hinweis, LV_TEXT_ALIGN_LEFT);
         if (hinweis_label) *hinweis_label = l;
     }
     return mitte;
 }
 
-static void wert(int mitte, const char *text)
+static lv_obj_t *wert(int mitte, const char *text)
 {
-    ui_text_rechts(s_karte, 681, 300, mitte, &ui_sora_400_20, UI_FARBE_TEXT, text);
+    return ui_text_rechts(s_feld, 641, 340, mitte, &ui_sora_400_20, UI_FARBE_TEXT, text);
 }
 
 static void aktion(int mitte, const char *text, lv_event_cb_t tipp)
 {
-    lv_point_t g;
-    lv_text_get_size(&g, text, &ui_figtree_600_17, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    ui_knopf(s_karte, 981 - g.x - 42, mitte - 23, g.x + 42, 46, 0, &ui_figtree_600_17, text, tipp, NULL);
+    const int w = ui_textbreite(text, &ui_figtree_600_17) + 42;
+    ui_knopf(s_feld, RECHTS - w, mitte - 23, w, 46, 0, &ui_figtree_600_17, text, tipp, NULL);
+}
+
+/* Schalter und Auswahl, die nur einen Wert merken. nachher zieht ihn nach. */
+typedef struct { const char *schluessel; void (*nachher)(void); } ziel_t;
+
+static void merken(lv_event_t *e)
+{
+    const ziel_t *z = lv_event_get_user_data(e);
+    sys_wert_setzen(z->schluessel, ui_schalter_an(e));
+    if (z->nachher) z->nachher();
+}
+
+static void schalter(const char *name, const char *hinweis, int standard, const ziel_t *z)
+{
+    const int m = zeile(name, hinweis, NULL);
+    ui_schalter(s_feld, RECHTS - 70, m, sys_wert(z->schluessel, standard), merken, (void *)z);
+}
+
+static void zahl_neu(lv_event_t *e)
+{
+    const ziel_t *z = lv_event_get_user_data(e);
+    sys_wert_setzen(z->schluessel, (intptr_t)lv_event_get_param(e));
+    if (z->nachher) z->nachher();
 }
 
 /* ---- WLAN ---- */
@@ -102,7 +113,7 @@ static void wlan_hinweis(char *z, size_t n)
 
 static void wlan_geschaltet(lv_event_t *e)
 {
-    sys_wlan_schalten(lv_obj_has_state(lv_event_get_current_target(e), LV_STATE_CHECKED));
+    sys_wlan_schalten(ui_schalter_an(e));
 }
 
 static void liste_oeffnen(lv_event_t *e)
@@ -131,38 +142,30 @@ static void passwort_da(const char *text)
         sys_wlan_verbinden(s_netz, text);
         s_liste = false;
     }
-    ui_zeigen(ui_einstellungen());
+    ui_oeffnen(UI_EINSTELLUNGEN);
 }
+
+static sys_wlan_netz_t s_netze[24]; /* wie gezeichnet, die echte Liste kann schon weiter sein */
 
 static void netz_getippt(lv_event_t *e)
 {
-    const int i = (intptr_t)lv_event_get_user_data(e);
-    sys_wlan_netz_t n[24];
-    if (i >= sys_wlan_netze(n, 24)) return;
-    /* Die Liste kann sich seit dem Zeichnen geändert haben, deshalb zählt der Name auf dem Knopf */
-    const char *name = lv_label_get_text(lv_obj_get_child(lv_event_get_current_target(e), 0));
-    int k = 0;
-    while (k < 24 && strcmp(n[k].name, name)) k++;
-    if (k >= sys_wlan_netze(n, 24)) return;
-    const bool falsch = s_wlan.fehler == SYS_WLAN_PASSWORT_FALSCH && !strcmp(s_wlan.name, name);
-    if (n[k].offen || (n[k].bekannt && !falsch)) {
-        sys_wlan_verbinden(name, n[k].offen ? "" : NULL);
+    const sys_wlan_netz_t *n = &s_netze[(intptr_t)lv_event_get_user_data(e)];
+    const bool falsch = s_wlan.fehler == SYS_WLAN_PASSWORT_FALSCH && !strcmp(s_wlan.name, n->name);
+    if (n->offen || (n->bekannt && !falsch)) {
+        sys_wlan_verbinden(n->name, n->offen ? "" : NULL);
         liste_zu(NULL);
         return;
     }
-    strlcpy(s_netz, name, sizeof s_netz);
-    ui_zeigen(ui_eingabe(s_netz, "WLAN-Passwort, mindestens 8 Zeichen", 8, 63, "Verbinden", passwort_da));
+    strlcpy(s_netz, n->name, sizeof s_netz);
+    ui_zeigen(ui_eingabe(&(ui_eingabe_t){ .titel = s_netz, .hinweis = "WLAN-Passwort, mindestens 8 Zeichen", .knopf = "Verbinden", .mindestens = 8,
+                                          .hoechstens = 63, .geheim = true, .leiste = UI_EINSTELLUNGEN, .fertig = passwort_da }));
 }
 
-/* Nach design/prototype/Einrichtung.html */
 static void netzliste(void)
 {
-    sys_wlan_netz_t n[24];
-    const int anzahl = sys_wlan_netze(n, 24);
-    lv_obj_t *f = ui_flaeche(s_karte, 433, 103, 556, 385, 0, LV_OPA_TRANSP, 0);
-    lv_obj_add_flag(f, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(f, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(f, LV_SCROLLBAR_MODE_OFF);
+    const sys_wlan_netz_t *n = s_netze;
+    const int anzahl = sys_wlan_netze(s_netze, 24);
+    lv_obj_t *f = ui_rollfeld(s_karte, 433, 103, 556, 385);
     for (int i = 0; i < anzahl; i++) {
         const int y = 103 + i * 79, mitte = y + 34;
         const bool aktiv = s_wlan.zustand == SYS_WLAN_VERBUNDEN && !strcmp(s_wlan.name, n[i].name);
@@ -171,9 +174,7 @@ static void netzliste(void)
         lv_obj_set_style_border_color(k, lv_color_white(), 0);
         lv_obj_set_style_border_opa(k, 36, 0);
         if (!aktiv) lv_obj_set_style_bg_opa(k, 56, LV_STATE_PRESSED);
-        lv_obj_t *l = ui_text(k, 456, mitte, &ui_figtree_600_20, aktiv ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT, n[i].name);
-        lv_obj_set_size(l, 330, ui_figtree_600_20.line_height);
-        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        ui_text_breite(k, 456, 330, mitte, &ui_figtree_600_20, aktiv ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT, n[i].name, LV_TEXT_ALIGN_LEFT);
         char z[48];
         snprintf(z, sizeof z, "%s%s", aktiv ? "verbunden, " : n[i].bekannt ? "gespeichert, " : n[i].offen ? "offen, " : "",
                  staerke(n[i].rssi));
@@ -194,20 +195,20 @@ static void wlan_zeilen(void)
     char z[80];
     wlan_hinweis(z, sizeof z);
     const bool da = s_wlan.zustand != SYS_WLAN_STARTET && s_wlan.zustand != SYS_WLAN_KEIN_FUNK;
-    int m = zeile(0, "WLAN", z, NULL);
+    int m = zeile("WLAN", z, NULL);
     if (!da) return;
     const bool an = s_wlan.zustand != SYS_WLAN_AUS;
-    ui_schalter(s_karte, 911, m, an, wlan_geschaltet, NULL);
+    ui_schalter(s_feld, RECHTS - 70, m, an, wlan_geschaltet, NULL);
     if (!an) return;
-    m = zeile(1, "Netz wählen", "Netze in der Nähe", NULL);
+    m = zeile("Netz wählen", "Netze in der Nähe", NULL);
     aktion(m, "Öffnen", liste_oeffnen);
     if (s_wlan.zustand != SYS_WLAN_VERBUNDEN) return;
-    m = zeile(2, "IP-Adresse", NULL, NULL);
+    m = zeile("IP-Adresse", NULL, NULL);
     wert(m, s_wlan.ip);
     snprintf(z, sizeof z, "%d dBm", s_wlan.rssi);
-    m = zeile(3, "Empfang", s_wlan.rssi ? z : "wird gemessen", &s_hinweis);
+    m = zeile("Empfang", s_wlan.rssi ? z : "wird gemessen", &s_hinweis);
     if (s_wlan.rssi) wert(m, staerke(s_wlan.rssi));
-    m = zeile(4, "Netz vergessen", "löscht das gespeicherte Passwort", NULL);
+    m = zeile("Netz vergessen", "löscht das gespeicherte Passwort", NULL);
     aktion(m, "Vergessen", vergessen);
 }
 
@@ -215,49 +216,278 @@ static void wlan_zeilen(void)
 
 static void heller(lv_event_t *e)
 {
-    lv_obj_t *r = lv_event_get_current_target(e);
-    const int p = lv_slider_get_value(r);
-    board_backlight_set(p);
-    lv_label_set_text_fmt(s_regler_text, "%d %%", p);
-    lv_label_set_text(s_nav_text[B_ANZEIGE], lv_label_get_text(s_regler_text));
-    if (lv_event_get_code(e) == LV_EVENT_RELEASED) sys_wert_setzen("helligkeit", p);
+    const int p = lv_slider_get_value(lv_event_get_current_target(e));
+    ui_helligkeit_setzen(p, lv_event_get_code(e) == LV_EVENT_RELEASED);
+    lv_label_set_text_fmt(s_lebt[0], "%d %%", p);
 }
 
-static const int RUHE_NACH[] = { 1, 5, 0 };
+static void minuten(int w, char *z, size_t n)
+{
+    static const char *const t[] = { "1 Minute", "2 Minuten", "5 Minuten", "10 Minuten", "30 Minuten", "Nie" };
+    snprintf(z, n, "%s", t[w]);
+}
+static const int MINUTEN[] = { 1, 2, 5, 10, 30, 0 };
+static int minuten_index(int w)
+{
+    for (int i = 0; i < 6; i++) if (MINUTEN[i] == w) return i;
+    return 2;
+}
+static void minuten_neu(lv_event_t *e)
+{
+    sys_wert_setzen(lv_event_get_user_data(e), MINUTEN[(intptr_t)lv_event_get_param(e)]);
+    ui_licht_werte();
+}
 
-static void ruhe_gewaehlt(lv_event_t *e) { ui_ruhe_nach_setzen(RUHE_NACH[(intptr_t)lv_event_get_param(e)]); }
+static void prozent(int w, char *z, size_t n) { snprintf(z, n, "%d %%", w); }
+
+static void drehen(void)
+{
+    board_drehen(sys_wert("gedreht", 0));
+    lv_obj_invalidate(lv_screen_active());
+}
 
 static void anzeige_zeilen(void)
 {
-    const int m = zeile(0, "Helligkeit", NULL, NULL), p = sys_wert("helligkeit", 60);
-    lv_obj_t *r = lv_slider_create(s_karte);
-    lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, 249, 8);
-    ui_setzen(r, 660, m - 4);
-    lv_obj_set_ext_click_area(r, 18);
-    lv_slider_set_range(r, 5, 100); /* ganz dunkel fände man den Regler nicht wieder */
-    lv_slider_set_value(r, p, LV_ANIM_OFF);
-    lv_obj_set_style_radius(r, 4, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(r, lv_color_white(), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(r, 70, LV_PART_MAIN);
-    lv_obj_set_style_radius(r, 4, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(r, lv_color_hex(UI_AKZENT_SYSTEM), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_radius(r, LV_RADIUS_CIRCLE, LV_PART_KNOB);
-    lv_obj_set_style_bg_color(r, lv_color_hex(UI_AKZENT_SYSTEM), LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_PART_KNOB);
-    lv_obj_set_style_pad_all(r, 4, LV_PART_KNOB);
+    static const ziel_t ruhe_hell = { "ruhe_hell", ui_licht_werte }, gedreht = { "gedreht", drehen };
+    int m = zeile("Helligkeit", NULL, NULL);
+    ui_regler(s_feld, 640, m, 260, 5, 100, ui_helligkeit(), heller); /* ganz dunkel fände man den Regler nicht wieder */
     char z[8];
-    snprintf(z, sizeof z, "%d %%", p);
-    s_regler_text = ui_text_rechts(s_karte, 923, 58, m, &ui_figtree_600_18, UI_FARBE_TEXT, z);
-    lv_obj_add_event_cb(r, heller, LV_EVENT_VALUE_CHANGED, NULL);
-    lv_obj_add_event_cb(r, heller, LV_EVENT_RELEASED, NULL);
+    snprintf(z, sizeof z, "%d %%", ui_helligkeit());
+    s_lebt[0] = ui_text_rechts(s_feld, 921, 60, m, &ui_figtree_600_18, UI_FARBE_TEXT, z);
+    m = zeile("Ruhemodus nach", "zeigt dann nur noch die Uhr", NULL);
+    ui_schritte(s_feld, RECHTS, m, 250, minuten_index(sys_wert("ruhe_nach", 5)), 0, 5, 1, false, minuten, minuten_neu, "ruhe_nach");
+    m = zeile("Helligkeit im Ruhemodus", "höchstens so hell wie sonst", NULL);
+    ui_schritte(s_feld, RECHTS, m, 250, sys_wert("ruhe_hell", 30), 5, 100, 5, false, prozent, zahl_neu, (void *)&ruhe_hell);
+    m = zeile("Display ganz aus", "so lange nach Beginn des Ruhemodus", NULL);
+    ui_schritte(s_feld, RECHTS, m, 250, minuten_index(sys_wert("licht_aus", 0)), 0, 5, 1, false, minuten, minuten_neu, "licht_aus");
+    schalter("Bild drehen", "um 180 Grad, für die andere Aufstellung", 0, &gedreht);
+}
 
-    static const char *const namen[] = { "1 Min", "5 Min", "Nie" };
-    int aktiv = 0;
-    while (aktiv < 2 && RUHE_NACH[aktiv] != ui_ruhe_nach()) aktiv++;
-    ui_auswahl_rechts(s_karte, 981, zeile(1, "Ausschalten nach", "danach zeigt das Display nur die Uhr", NULL), namen, 3,
-                      aktiv, ruhe_gewaehlt);
+/* ---- Design ---- */
+
+static void design_laden(void)
+{
+    if (ui_hintergrund_laden(sys_wert("hintergrund", 0), sys_wert("akzent", 0)) != ESP_OK) ui_hinweis("Hintergrund lässt sich nicht laden");
+    ui_neu_zeichnen();
+}
+static void hintergrund(lv_event_t *e)
+{
+    sys_wert_setzen("hintergrund", (intptr_t)lv_event_get_user_data(e));
+    design_laden();
+}
+static void akzent(lv_event_t *e)
+{
+    sys_wert_setzen("akzent", (intptr_t)lv_event_get_user_data(e));
+    design_laden();
+}
+
+static void design_zeilen(void)
+{
+    ui_text(s_feld, 441, 118, &ui_figtree_600_19, UI_FARBE_TEXT, "Hintergrund");
+    for (int i = 0; i < UI_HINTERGRUND_ANZAHL; i++) {
+        const int x = 441 + i % 3 * 184, y = 146 + i / 3 * 140;
+        const bool an = i == sys_wert("hintergrund", 0);
+        lv_obj_t *k = ui_flaeche(s_feld, x, y, 172, 102, 0x1C2630, LV_OPA_COVER, 16);
+        if (i < (int)(sizeof ui_vorschau / sizeof *ui_vorschau)) lv_obj_set_style_bg_image_src(k, &ui_vorschau[i], 0);
+        lv_obj_set_style_border_width(k, an ? 3 : 1, 0);
+        lv_obj_set_style_border_color(k, lv_color_hex(an ? UI_AKZENT_SYSTEM : 0xFFFFFF), 0);
+        lv_obj_set_style_border_opa(k, an ? LV_OPA_COVER : 60, 0);
+        ui_text_breite(s_feld, x, 172, y + 116, &ui_figtree_400_16, an ? UI_FARBE_TEXT : UI_FARBE_TEXT_LEISE, UI_HINTERGRUENDE[i], LV_TEXT_ALIGN_CENTER);
+        ui_bei_tipp(k, hintergrund, (void *)(intptr_t)i);
+    }
+    ui_text(s_feld, 441, 452, &ui_figtree_600_19, UI_FARBE_TEXT, "Akzentfarbe");
+    for (int i = 0; i < UI_AKZENT_ANZAHL; i++) {
+        const int x = 441 + i * 78;
+        lv_obj_t *k = ui_flaeche(s_feld, x, 482, 60, 60, UI_AKZENTE[i], LV_OPA_COVER, 30);
+        if (UI_AKZENTE[i] == ui_akzent()) ui_icon(k, x + 30, 512, &ui_icon_haken, UI_SCHRIFT_AUF_AKZENT);
+        ui_bei_tipp(k, akzent, (void *)(intptr_t)i);
+    }
+}
+
+/* ---- Ton ---- */
+
+static void lauter(lv_event_t *e)
+{
+    const int p = lv_slider_get_value(lv_event_get_current_target(e));
+    sys_ton_laut_setzen(p);
+    lv_label_set_text_fmt(s_lebt[0], "%d %%", p);
+    if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
+    sys_wert_setzen("laut", p);
+    sys_ton(SYS_TON_HINWEIS);
+}
+
+static void timer_ton(lv_event_t *e)
+{
+    const int i = (intptr_t)lv_event_get_param(e);
+    sys_wert_setzen("timer_ton", i);
+    sys_ton(SYS_TON_WECKER_1 + i);
+    s_lebt[1] = lv_event_get_current_target(e); /* Hörprobe endet mit der Karte */
+}
+static void probe_aus(lv_event_t *e) { if (!ui_wecker_klingelt()) sys_ton_stopp(); }
+
+static void ton_zeilen(void)
+{
+    static const ziel_t taste = { "tastenton", ui_dienst_werte }, hinweis = { "ton_hinweis", NULL };
+    static const char *const toene[] = { "Melodie", "Sanft", "Piepser" };
+    int m = zeile("Lautstärke", NULL, NULL);
+    ui_regler(s_feld, 640, m, 260, 0, 100, sys_ton_laut(), lauter);
+    char z[8];
+    snprintf(z, sizeof z, "%d %%", sys_ton_laut());
+    s_lebt[0] = ui_text_rechts(s_feld, 921, 60, m, &ui_figtree_600_18, UI_FARBE_TEXT, z);
+    schalter("Ton bei Mitteilungen", NULL, 1, &hinweis);
+    schalter("Tastentöne", "leises Klicken bei jedem Tippen", 0, &taste);
+    m = zeile("Ton des Timers", NULL, NULL);
+    lv_obj_t *o = ui_auswahl_rechts(s_feld, RECHTS, m, toene, 3, sys_wert("timer_ton", 1), timer_ton);
+    lv_obj_add_event_cb(o, probe_aus, LV_EVENT_DELETE, NULL);
+    zeile("Wecker", "Klingelt auch, wenn der Ton aus ist.", NULL);
+}
+
+/* ---- Mitteilungen ---- */
+
+static void stunde(int w, char *z, size_t n) { snprintf(z, n, "%02d:00", w); }
+
+static void meldungen_zeilen(void)
+{
+    static const ziel_t still = { "stoeren", NULL }, nacht = { "nachtruhe", karte_fuellen }, von = { "nacht_von", NULL }, bis = { "nacht_bis", NULL },
+                        weckt = { "meldung_weckt", NULL };
+    schalter("Nicht stören", "keine Töne, keine Einblendungen", 0, &still);
+    schalter("Im Ruhemodus anzeigen", "schaltet das Display dafür kurz an", 1, &weckt);
+    schalter("Nachtruhe", "nachts still und im Ruhemodus ganz dunkel", 0, &nacht);
+    if (!sys_wert("nachtruhe", 0)) return;
+    ui_schritte(s_feld, RECHTS, zeile("Beginnt um", NULL, NULL), 210, sys_wert("nacht_von", 22), 0, 23, 1, true, stunde, zahl_neu, (void *)&von);
+    ui_schritte(s_feld, RECHTS, zeile("Endet um", NULL, NULL), 210, sys_wert("nacht_bis", 7), 0, 23, 1, true, stunde, zahl_neu, (void *)&bis);
+}
+
+/* ---- Datum und Zeit ---- */
+
+static void zone_text(int w, char *z, size_t n) { snprintf(z, n, "%s", SYS_ZONEN_NAMEN[w]); }
+static void zone_neu(lv_event_t *e) { sys_zone_setzen((intptr_t)lv_event_get_param(e)); }
+static void zeit_auto(lv_event_t *e)
+{
+    sys_zeit_auto(ui_schalter_an(e));
+    karte_fuellen();
+}
+
+static struct tm jetzt(void)
+{
+    ui_zeit_t z;
+    ui_zeit(&z);
+    return z.stand ? z.tm : (struct tm){ .tm_year = 127, .tm_mday = 1, .tm_hour = 12 };
+}
+static void stellen(lv_event_t *e)
+{
+    const int was = (intptr_t)lv_event_get_user_data(e), w = (intptr_t)lv_event_get_param(e);
+    struct tm t = jetzt();
+    if (was == 0) t.tm_hour = w;
+    else if (was == 1) t.tm_min = w;
+    sys_zeit_stellen(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min);
+}
+static void zwei(int w, char *z, size_t n) { snprintf(z, n, "%02d", w); }
+/* Wert ist die Zahl der Tage seit 2026 */
+static time_t tag_null(void)
+{
+    struct tm t = { .tm_year = 126, .tm_mday = 1, .tm_hour = 12, .tm_isdst = -1 };
+    return mktime(&t);
+}
+static void datum_text(int w, char *z, size_t n)
+{
+    const time_t t = tag_null() + w * 86400LL;
+    struct tm d;
+    localtime_r(&t, &d);
+    snprintf(z, n, "%d. %s %d", d.tm_mday, UI_MONATE[d.tm_mon], d.tm_year + 1900);
+}
+static void datum_neu(lv_event_t *e)
+{
+    const time_t t = tag_null() + (intptr_t)lv_event_get_param(e) * 86400LL;
+    struct tm d, j = jetzt();
+    localtime_r(&t, &d);
+    sys_zeit_stellen(d.tm_year + 1900, d.tm_mon + 1, d.tm_mday, j.tm_hour, j.tm_min);
+}
+
+static void zeit_zeilen(void)
+{
+    const bool autom = sys_wert("zeit_auto", 1);
+    int m = zeile("Automatisch", "holt die Uhrzeit aus dem Internet", NULL);
+    ui_schalter(s_feld, RECHTS - 70, m, autom, zeit_auto, NULL);
+    m = zeile("Zeitzone", "Sommerzeit stellt sich von selbst um", NULL);
+    ui_schritte(s_feld, RECHTS, m, 250, sys_zone(), 0, SYS_ZONEN - 1, 1, true, zone_text, zone_neu, NULL);
+    if (autom) return;
+    struct tm t = jetzt();
+    m = zeile("Uhrzeit", NULL, NULL);
+    ui_schritte(s_feld, RECHTS - 180, m, 170, t.tm_hour, 0, 23, 1, true, zwei, stellen, NULL);
+    ui_schritte(s_feld, RECHTS, m, 170, t.tm_min, 0, 59, 1, true, zwei, stellen, (void *)1);
+    t.tm_hour = 12;
+    t.tm_isdst = -1;
+    const int tag = (mktime(&t) - tag_null() + 43200) / 86400;
+    ui_schritte(s_feld, RECHTS, zeile("Datum", NULL, NULL), 350, tag, 0, 20000, 1, false, datum_text, datum_neu, NULL);
+}
+
+/* ---- Sicherheit ---- */
+
+static void pin_neu(lv_event_t *e) { ui_pin_waehlen(); }
+static void pin_weg_ja(void)
+{
+    sys_pin_setzen(NULL);
+    ui_neu_zeichnen();
+}
+static void pin_weg(lv_event_t *e) { ui_frage("PIN entfernen?", "Das Display fragt dann nicht mehr nach.", "Entfernen", pin_weg_ja); }
+
+static void sicherheit_zeilen(void)
+{
+    const bool da = sys_pin_da();
+    aktion(zeile("PIN", da ? "wird nach jedem Ruhemodus und Einschalten verlangt" : "vier Ziffern, sperrt nach jedem Ruhemodus", NULL), da ? "Ändern" : "Einrichten", pin_neu);
+    if (da) aktion(zeile("PIN entfernen", NULL, NULL), "Entfernen", pin_weg);
+    lv_obj_t *l = ui_text(s_feld, 441, 88 + s_zeilen * ZEILE + 30, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE,
+                          "Die PIN hält neugierige Blicke ab. Die Daten selbst sind nicht verschlüsselt. Wer das Gerät öffnet und den "
+                          "Speicher ausliest, kommt an sie heran.");
+    lv_obj_set_width(l, 540);
+}
+
+/* ---- Speicher ---- */
+
+static void auswerfen(lv_event_t *e)
+{
+    sys_musik_aus();
+    sys_sd_auswerfen();
+    karte_fuellen();
+    ui_hinweis("Die Karte darf jetzt heraus");
+}
+static void karte_suchen(lv_event_t *e)
+{
+    if (!sys_sd_suchen()) ui_hinweis("Keine lesbare SD-Karte gefunden");
+    karte_fuellen();
+}
+static void sichern(lv_event_t *e) { if (sys_speicher_arbeit(SYS_SICHERN, NULL, NULL)) ui_hinweis("Sicherung läuft"); }
+static void zurueck_ja(void) { if (sys_speicher_arbeit(SYS_WIEDERHERSTELLEN, NULL, NULL)) ui_hinweis("Wird wiederhergestellt, danach startet das Gerät neu"); }
+static void zurueck(lv_event_t *e)
+{
+    ui_frage("Sicherung zurückholen?", "Ersetzt Notizen, Termine, Aufgaben und Wecker durch den Stand der SD-Karte.", "Zurückholen", zurueck_ja);
+}
+
+static void platz_zeile(const char *name, bool sd)
+{
+    uint64_t belegt, gesamt;
+    char z[64], a[16], b[16];
+    if (!sys_speicher_platz(sd, &belegt, &gesamt)) {
+        const int m = zeile(name, sd ? "nicht eingelegt" : "nicht verfügbar", NULL);
+        if (sd) aktion(m, "Suchen", karte_suchen);
+        return;
+    }
+    ui_groesse_text(gesamt - belegt, a, sizeof a);
+    ui_groesse_text(gesamt, b, sizeof b);
+    snprintf(z, sizeof z, "%s von %s frei", a, b);
+    const int m = zeile(name, z, NULL);
+    ui_balken(s_feld, 760, m - 5, RECHTS - 760, 10, UI_AKZENT_SYSTEM, gesamt ? belegt * 100 / gesamt : 0);
+}
+
+static void speicher_zeilen(void)
+{
+    platz_zeile("Interner Speicher", false);
+    platz_zeile("SD-Karte", true);
+    if (!sys_sd_da()) return;
+    aktion(zeile("Auswerfen", "vor dem Herausziehen", NULL), "Auswerfen", auswerfen);
+    aktion(zeile("Sicherung", "Notizen, Termine, Aufgaben und Wecker", NULL), "Erstellen", sichern);
+    if (sys_sicherung_da()) aktion(zeile("Wiederherstellen", "aus der Sicherung auf der SD-Karte", NULL), "Zurückholen", zurueck);
 }
 
 /* ---- System ---- */
@@ -265,15 +495,51 @@ static void anzeige_zeilen(void)
 #if CONFIG_SATINOS_ENTWICKLUNG
 static void flackertest(lv_event_t *e) { ui_flackertest(); }
 #endif
-static void neu_starten(lv_event_t *e) { esp_restart(); }
+static void neu_starten_ja(void) { esp_restart(); }
+static void neu_starten(lv_event_t *e) { ui_frage("Neu starten?", "Dauert ein paar Sekunden.", "Neu starten", neu_starten_ja); }
+static void werkszustand(lv_event_t *e)
+{
+    ui_frage("Alles löschen?", "Notizen, Termine, Wecker, WLAN und alle Einstellungen gehen verloren. Die SD-Karte bleibt, wie sie ist.", "Löschen", sys_werkszustand);
+}
+static void name_da(const char *text)
+{
+    /* Im Netz gelten nur Buchstaben, Ziffern und der Bindestrich */
+    char z[33];
+    int n = 0;
+    for (const char *p = text ? text : ""; *p && n < 32; p++) {
+        if ((*p >= '0' && *p <= '9') || ((*p | 32) >= 'a' && (*p | 32) <= 'z')) z[n++] = *p;
+        else if ((*p == ' ' || *p == '-') && n) z[n++] = '-';
+    }
+    while (n && z[n - 1] == '-') n--;
+    z[n] = 0;
+    if (n) sys_wert_text_setzen("name", z);
+    ui_oeffnen(UI_EINSTELLUNGEN);
+    if (n) ui_hinweis("Gilt ab dem nächsten Start");
+    else if (text) ui_hinweis("Der Name braucht Buchstaben oder Ziffern");
+}
+static void name_fragen(lv_event_t *e)
+{
+    char z[33];
+    sys_wert_text("name", z, sizeof z);
+    ui_zeigen(ui_eingabe(&(ui_eingabe_t){ .titel = "Gerätename", .hinweis = "So heißt das Display im Netzwerk", .vorgabe = z[0] ? z : "satinos",
+                                          .knopf = "Speichern", .mindestens = 1, .hoechstens = 32, .leiste = UI_EINSTELLUNGEN, .fertig = name_da }));
+}
 
 static void system_zeilen(void)
 {
-    wert(zeile(0, "Version", sys_wert("beta", 0) ? "Beta-Kanal" : "stabiler Kanal", NULL), sys_update_version());
-    wert(zeile(1, "Platine", "ESP32-P4 mit ESP32-C6", NULL), "V1.2");
-    aktion(zeile(2, "Neu starten", NULL, NULL), "Neu starten", neu_starten);
+    char z[48];
+    wert(zeile("SatinOS", sys_wert("beta", 0) ? "Beta-Kanal" : "stabiler Kanal", NULL), sys_update_version());
+    sys_wert_text("name", z, 33);
+    aktion(zeile("Gerätename", z[0] ? z : "satinos", NULL), "Ändern", name_fragen);
+    wert(zeile("Platine", "ESP32-P4 mit ESP32-C6", NULL), "V1.2");
+    sys_info_t i;
+    sys_info(&i);
+    snprintf(z, sizeof z, "%d Std %d Min", (int)(i.laufzeit_s / 3600), (int)(i.laufzeit_s / 60 % 60));
+    wert(zeile("Läuft seit", i.neustart, NULL), z);
+    aktion(zeile("Neu starten", NULL, NULL), "Neu starten", neu_starten);
+    aktion(zeile("Werkseinstellungen", "löscht alle Daten auf dem Gerät", NULL), "Zurücksetzen", werkszustand);
 #if CONFIG_SATINOS_ENTWICKLUNG
-    aktion(zeile(3, "Flackertest", "sieben Schritte, je acht Sekunden", NULL), "Starten", flackertest);
+    aktion(zeile("Flackertest", "sieben Schritte, je acht Sekunden", NULL), "Starten", flackertest);
 #endif
 }
 
@@ -281,29 +547,32 @@ static void system_zeilen(void)
 
 static void karte_fuellen(void)
 {
+    static void (*const fuellen[BEREICHE])(void) = { wlan_zeilen, anzeige_zeilen, design_zeilen, ton_zeilen, meldungen_zeilen, zeit_zeilen,
+                                                     sicherheit_zeilen, speicher_zeilen, NULL, system_zeilen };
     lv_obj_clean(s_karte);
-    s_hinweis = s_regler_text = NULL;
+    s_hinweis = s_lebt[0] = s_lebt[1] = NULL;
+    s_zeilen = 0;
     sys_wlan_stand(&s_wlan);
     s_suche_nr = s_wlan.suche_nr;
-    if (s_bereich == B_WLAN && s_liste) netzliste();
-    else if (s_bereich == B_WLAN) wlan_zeilen();
-    else if (s_bereich == B_ANZEIGE) anzeige_zeilen();
-    else system_zeilen();
     for (int i = 0; i < BEREICHE; i++) {
         const bool an = i == s_bereich;
         const lv_color_t f = lv_color_hex(an ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT);
         lv_obj_set_style_bg_opa(s_nav[i], an ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_image_recolor(lv_obj_get_child(s_nav[i], 0), f, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(s_nav[i], 1), f, 0);
-        lv_obj_set_style_text_color(s_nav_text[i], an ? f : lv_color_hex(UI_FARBE_TEXT_LEISE), 0);
     }
-    lv_label_set_text(s_nav_text[B_WLAN], s_wlan.zustand == SYS_WLAN_VERBUNDEN ? s_wlan.name :
-                                          s_wlan.zustand == SYS_WLAN_AUS ? "aus" : "–");
+    if (s_bereich == B_WLAN && s_liste) {
+        netzliste();
+        return;
+    }
+    s_feld = ui_rollfeld(s_karte, 424, 86, 574, 496);
+    fuellen[s_bereich]();
 }
 
 static void nachsehen(lv_timer_t *t)
 {
     sys_wlan_stand_t n;
+    if (s_bereich != B_WLAN) return;
     sys_wlan_stand(&n);
     const bool anders = n.zustand != s_wlan.zustand || n.fehler != s_wlan.fehler || strcmp(n.name, s_wlan.name) ||
                         strcmp(n.ip, s_wlan.ip) || (!n.rssi != !s_wlan.rssi) ||
@@ -318,36 +587,32 @@ static void nachsehen(lv_timer_t *t)
 
 static void bereich_getippt(lv_event_t *e)
 {
-    s_bereich = (intptr_t)lv_event_get_user_data(e);
+    const int b = (intptr_t)lv_event_get_user_data(e);
+    if (b == B_UPDATES) {
+        ui_oeffnen(UI_UPDATES);
+        return;
+    }
+    s_bereich = b;
     s_liste = false;
     karte_fuellen();
 }
 
-static void geloescht(lv_event_t *e) { lv_timer_delete(lv_event_get_user_data(e)); }
-
 lv_obj_t *ui_einstellungen(void)
 {
-    static const struct { const char *name; const lv_image_dsc_t *icon; } b[BEREICHE] = {
-        { "WLAN", &ui_icon_wlan }, { "Anzeige", &ui_icon_anzeige }, { "System", &ui_icon_system },
-    };
-    lv_obj_t *s = ui_seite_beginnen(UI_BILD_EINSTELLUNGEN);
-    ui_leiste(s, UI_BEREICH_EINSTELLUNGEN);
-    ui_einstellungen_kopf(s, "Einstellungen", 0);
-    lv_obj_t *nav = ui_glas(s, 112, 84, 286, 500, 28);
+    lv_obj_t *s = ui_seite_beginnen();
+    ui_leiste(s, UI_EINSTELLUNGEN);
+    ui_kopf(s, "Einstellungen");
+    lv_obj_t *nav = ui_glas(s, UI_KARTE_LINKS);
     for (int i = 0; i < BEREICHE; i++) {
         const int y = 94 + i * 48, m = y + 23;
         s_nav[i] = ui_flaeche(nav, 122, y, 266, 46, UI_AKZENT_SYSTEM, LV_OPA_TRANSP, 17);
-        ui_icon(s_nav[i], 148, m, b[i].icon, UI_FARBE_TEXT);
-        ui_text(s_nav[i], 172, m, &ui_figtree_600_17, UI_FARBE_TEXT, b[i].name);
-        s_nav_text[i] = ui_text_rechts(s_nav[i], 254, 120, m, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, "");
+        ui_icon(s_nav[i], 148, m, BEREICH[i].icon, UI_FARBE_TEXT);
+        ui_text(s_nav[i], 174, m, &ui_figtree_600_18, UI_FARBE_TEXT, BEREICH[i].name);
         ui_bei_tipp(s_nav[i], bereich_getippt, (void *)(intptr_t)i);
     }
-    s_karte = ui_glas(s, 414, 84, 594, 500, 28);
+    s_karte = ui_glas(s, UI_KARTE_RECHTS);
     ui_seite_fertig(s);
-    lv_label_set_text_fmt(s_nav_text[B_ANZEIGE], "%d %%", sys_wert("helligkeit", 60));
-    lv_label_set_text(s_nav_text[B_SYSTEM], sys_update_version());
     karte_fuellen();
-    s_takt = lv_timer_create(nachsehen, 300, NULL);
-    lv_obj_add_event_cb(s, geloescht, LV_EVENT_DELETE, s_takt);
+    ui_seite_takt(s, nachsehen, 300);
     return s;
 }

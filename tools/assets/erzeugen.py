@@ -15,7 +15,7 @@ import skia
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
-from PIL import Image, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 REPO = Path(__file__).resolve().parents[2]
 ZIEL = REPO / "components/ui/assets"
@@ -55,21 +55,39 @@ EIGENE = {
     "apps": "M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01",
     "pfeil": "M5 12h14M13 6l6 6-6 6",
     "wlan": "M3 9a14 14 0 0 1 18 0M6.5 13a9 9 0 0 1 11 0M10 17a4 4 0 0 1 4 0",
-    "anzeige": "M12 8a4 4 0 1 0 .01 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4",
-    "system": "M12 9a3 3 0 1 0 .01 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2",
+    "sonne": "M12 8a4 4 0 1 0 .01 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4",
+    "mond": "M20 14.5A8.5 8.5 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z",
     "haken": "M5 12l4.5 4.5L19 7",
+    "minus": "M5 12h14",
+    "links": "M14.5 5.5 8 12l6.5 6.5",
+    "rechts": "M9.5 5.5 16 12l-6.5 6.5",
+    "hoch": "M12 19V5M6 11l6-6 6 6",
+    "ton": "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11",
+    "stumm": "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9.500l5 5M20.500 9.500l-5 5",
+    "stift": "M4 20l1-4.500L16 4.500l3.500 3.500-11 11zM14 6.500l3.500 3.500",
+    "muell": "M4 7h16M9.500 7V4h5v3M6 7l1 13.500h10L18 7M10 11v6M14 11v6",
+    "schloss": "M5.500 11h13v9.500h-13zM8 11V8a4 4 0 0 1 8 0v3M12 15v2",
+    "design": "M12 3.500s-6 6.300-6 10.500a6 6 0 0 0 12 0c0-4.200-6-10.500-6-10.500zM9 14.500a3 3 0 0 0 3 3",
+    "neu": "M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4.500V9H15",
+    "zufall": "M3.500 7H7l9.500 10h4M3.500 17H7l2.500-2.700M13.500 9.700 16.500 7h4M18 4.500 20.500 7 18 9.500M18 14.500l2.500 2.500-2.500 2.500",
+    "stopp": "M6.500 6.500h11v11h-11z",
+    "fahne": "M6 21V4h11l-2 4 2 4H6",
+    "welt": "M12 3.500a8.500 8.500 0 1 0 .01 0M3.500 12h17M12 3.500c-5 5-5 12 0 17M12 3.500c5 5 5 12 0 17",
+    "lupe": "M10.500 4a6.500 6.500 0 1 0 .01 0M15.500 15.500 20.500 20.500",
+    "wecker": "M12 6.500a7 7 0 1 0 .01 0M12 10v3.500l2.500 1.500M4 6.500l3-2.500M20 6.500 17 4",
+    "sanduhr": "M6.500 3.500h11M6.500 20.500h11M7.500 3.500c0 5 3.500 6 4.500 8.500 1-2.500 4.500-3.500 4.500-8.500M7.500 20.500c0-5 3.500-6 4.500-8.500 1 2.500 4.500 3.500 4.500 8.500",
+    "punkt": "M12 11.500h.01M12 12h.01",
+    "pult": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
 }
-# Name, Größe in px, Strichstärke
-ICONS = [(n, 24, 1.9) for n in ("home", "screen", "pad", "tools", "dash", "gear", "quick")] + [
-    ("usb", 20, 2.0), ("bell", 22, 1.9), ("apps", 24, 3.4), ("cast", 24, 2.2), ("play", 24, 2.2), ("pfeil", 24, 2.2),
-    ("wlan", 23, 1.9), ("anzeige", 23, 1.9), ("system", 23, 1.9), ("haken", 22, 2.4)]
+# Name, Größe in px, Strichstärke. Mit g am Ende die große Fassung für die App-Symbole.
+ICONS = [(n, 24, 1.9) for n in ("home", "tools", "gear", "quick", "timer", "chip", "bell", "cal", "todo", "note", "calc", "music",
+                                "mic", "file", "sd", "power", "photo", "net", "remote", "book", "speed", "sonne", "mond", "ton", "stumm",
+                                "stift", "muell", "schloss", "design", "neu", "zufall", "stopp", "fahne", "welt", "lupe",
+                                "wecker", "sanduhr", "wlan", "links", "rechts", "hoch", "minus", "plus", "nxt", "prv")] + [
+    ("apps", 24, 3.4), ("play", 24, 2.2), ("pause", 24, 2.6), ("x", 22, 2.2), ("haken", 22, 2.4)] + [
+    (n + "_g", 38, 1.7) for n in ("gear", "bell", "timer", "tools", "cal", "todo", "note", "calc", "music", "mic", "stopp", "file", "neu")]
 
-HINTERGRUENDE = ["start"]
-
-# Dithering wie in ui_hintergrund.c
-BAYER = [[0]]
-for _ in range(3):
-    BAYER = [[4 * v for v in z] + [4 * v + 2 for v in z] for z in BAYER] + [[4 * v + 3 for v in z] + [4 * v + 1 for v in z] for z in BAYER]
+HINTERGRUENDE = ["start", "bild", "gaming", "tools"]
 
 
 def zahlen(werte, je_zeile=24):
@@ -156,13 +174,21 @@ def icons():
             leinwand.clear(skia.ColorTRANSPARENT)
             svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{px}" height="{px}" viewBox="0 0 24 24" fill="none" '
                    f'stroke="#fff" stroke-width="{strich}" stroke-linecap="round" stroke-linejoin="round">'
-                   f'<path d="{pfade[name]}"/></svg>')
+                   f'<path d="{pfade[name.removesuffix('_g')]}"/></svg>')
             skia.SVGDOM.MakeFromStream(skia.MemoryStream(svg.encode())).render(leinwand)
         alpha = flaeche.makeImageSnapshot().toarray()[:, :, 3].flatten().tolist()
         c.append(f"static const uint8_t {name}_a8[] = {{\n{zahlen(alpha, px)}}};\n"
                  f"const lv_image_dsc_t ui_icon_{name} = {{.header={{.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,"
                  f".w={px},.h={px},.stride={px}}},.data_size={px * px},.data={name}_a8}};\n")
         h.append(f"extern const lv_image_dsc_t ui_icon_{name};\n")
+    # Leuchten um den aktiven Knopf der Leiste (52 px, Radius 18, Weite 26). Als Bild kostet es beim Zeichnen fast nichts.
+    l = Image.new("L", (104, 104))
+    ImageDraw.Draw(l).rounded_rectangle((26, 26, 77, 77), 18, fill=136)
+    l = l.filter(ImageFilter.GaussianBlur(12))
+    c.append(f"static const uint8_t leuchten_a8[] = {{\n{zahlen(list(l.tobytes()), 104)}}};\n"
+             "const lv_image_dsc_t ui_icon_leuchten = {.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_A8,"
+             ".w=104,.h=104,.stride=104},.data_size=10816,.data=leuchten_a8};\n")
+    h.append("extern const lv_image_dsc_t ui_icon_leuchten;\n")
     (ZIEL / "ui_icons.c").write_text("".join(c), encoding="utf-8", newline="\n")
     return h
 
@@ -192,22 +218,18 @@ def hintergrund(name):
 
 
 def vorschau():
-    """Hintergrund "bild" als kleines Motiv in der Karte Bildschirm (250 x 194, mittig beschnitten)."""
-    b = Image.open(REPO / "design/wallpapers/bild.jpg").convert("RGB")
-    f = max(250 / b.width, 194 / b.height)
-    g = (round(b.width * f), round(b.height * f))
-    b = b.resize(g, Image.LANCZOS).crop((0, 0, 250, 194))
-    leiste = Image.new("RGB", (250, 20), (10, 17, 24))   # Taskleiste, 72 % Deckkraft
-    b.paste(Image.blend(b.crop((0, 174, 250, 194)), leiste, 0.72), (0, 174))
-    px = []
-    for i, (r, gr, bl) in enumerate(b.get_flattened_data()):
-        d = BAYER[(i // 250) & 7][i % 250 & 7]
-        px.append(min(255, r + (d >> 3)) >> 3 << 11 | min(255, gr + (d >> 4)) >> 2 << 5 | min(255, bl + (d >> 3)) >> 3)
-    daten = [v for p in px for v in (p & 255, p >> 8)]
-    (ZIEL / "ui_vorschau.c").write_text(
-        KOPF + '#include "ui_assets.h"\nstatic const uint8_t daten[] __attribute__((aligned(4))) = {\n' + zahlen(daten, 40) +
-        "};\nconst lv_image_dsc_t ui_vorschau_bild = {.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_RGB565,"
-        ".w=250,.h=194,.stride=500},.data_size=sizeof(daten),.data=daten};\n", encoding="utf-8", newline="\n")
+    """Kleine Bilder der Hintergründe für die Auswahl in den Einstellungen"""
+    w, h, c = 168, 98, [KOPF + '#include "ui_assets.h"\n']
+    for name in HINTERGRUENDE:
+        b = Image.open(REPO / f"design/wallpapers/{name}.jpg").convert("RGB").resize((w, h), Image.LANCZOS)
+        px = [r >> 3 << 11 | g >> 2 << 5 | bl >> 3 for r, g, bl in b.get_flattened_data()]
+        c.append(f"static const uint8_t {name}[] __attribute__((aligned(4))) = {{\n"
+                 + zahlen([v for p in px for v in (p & 255, p >> 8)], 40) + "};\n")
+    c.append(f"const lv_image_dsc_t ui_vorschau[{len(HINTERGRUENDE)}] = {{\n" + "".join(
+        "    {.header={.magic=LV_IMAGE_HEADER_MAGIC,.cf=LV_COLOR_FORMAT_RGB565,"
+        f".w={w},.h={h},.stride={w * 2}}},.data_size=sizeof({n}),.data={n}}},\n" for n in HINTERGRUENDE) + "};\n")
+    (ZIEL / "ui_vorschau.c").write_text("".join(c), encoding="utf-8", newline="\n")
+    return f"extern const lv_image_dsc_t ui_vorschau[{len(HINTERGRUENDE)}];\n"
 
 
 def main():
@@ -218,10 +240,10 @@ def main():
     h = icons()
     for name in HINTERGRUENDE:
         hintergrund(name)
-    vorschau()
+    h.append(vorschau())
     (ZIEL / "ui_assets.h").write_text(
         KOPF + '#pragma once\n#include "lvgl.h"\n\n' + "".join(f"extern const lv_font_t {s[0]};\n" for s in SCHRIFTEN) +
-        "\n" + "".join(h) + "extern const lv_image_dsc_t ui_vorschau_bild;\n", encoding="utf-8", newline="\n")
+        "\n" + "".join(h) , encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

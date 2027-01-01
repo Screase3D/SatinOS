@@ -1,11 +1,17 @@
 #include "sys_speicher.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "board.h"
 #include "esp_littlefs.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_vfs_fat.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
+#include "sys_meldung.h"
 
 #define TEIL "assets" /* Name in partitions.csv, lässt sich per OTA nicht ändern */
 
@@ -64,4 +70,39 @@ void sys_werkszustand(void)
     nvs_flash_deinit();
     nvs_flash_erase();
     esp_restart();
+}
+
+static struct { volatile bool laeuft; sys_arbeit_t was; char von[360], nach[360]; } s_arbeit;
+
+static void arbeiten(void *arg)
+{
+    char text[120];
+    const char *name = strrchr(s_arbeit.nach, '/');
+    bool ok;
+    if (s_arbeit.was == SYS_KOPIEREN) {
+        ok = sys_datei_kopieren(s_arbeit.von, s_arbeit.nach);
+        snprintf(text, sizeof text, "%.100s", name ? name + 1 : "");
+        sys_melden(SYS_MELDUNG_SPEICHER, ok ? "Kopiert" : "Kopieren fehlgeschlagen", text);
+    } else if (s_arbeit.was == SYS_SICHERN) {
+        ok = sys_sichern();
+        sys_melden(SYS_MELDUNG_SPEICHER, ok ? "Sicherung erstellt" : "Sicherung fehlgeschlagen",
+                   ok ? "Liegt auf der SD-Karte unter SatinOS/Sicherung." : "Ist auf der SD-Karte genug Platz?");
+    } else {
+        ok = sys_wiederherstellen();
+        if (ok) esp_restart(); /* damit alle Apps die alten Daten lesen */
+        sys_melden(SYS_MELDUNG_SPEICHER, "Wiederherstellen fehlgeschlagen", "Die Sicherung ließ sich nicht vollständig lesen.");
+    }
+    s_arbeit.laeuft = false;
+    vTaskDelete(NULL);
+}
+
+bool sys_speicher_arbeit(sys_arbeit_t was, const char *von, const char *nach)
+{
+    if (s_arbeit.laeuft) return false;
+    s_arbeit.laeuft = true;
+    s_arbeit.was = was;
+    strlcpy(s_arbeit.von, von ? von : "", sizeof s_arbeit.von);
+    strlcpy(s_arbeit.nach, nach ? nach : "", sizeof s_arbeit.nach);
+    if (xTaskCreate(arbeiten, "dateien", 6144, NULL, 2, NULL) != pdPASS) s_arbeit.laeuft = false;
+    return s_arbeit.laeuft;
 }

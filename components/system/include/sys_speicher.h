@@ -26,5 +26,8 @@ bool sys_datei_loeschen(const char *pfad);
 bool sys_sichern(void);
 bool sys_wiederherstellen(void);
 bool sys_sicherung_da(void);
+/* Dasselbe im Hintergrund. Das Ergebnis kommt als Mitteilung. false, wenn schon etwas läuft. */
+typedef enum { SYS_KOPIEREN, SYS_SICHERN, SYS_WIEDERHERSTELLEN } sys_arbeit_t;
+bool sys_speicher_arbeit(sys_arbeit_t was, const char *von, const char *nach);
 /* Alles auf Anfang, danach neu starten */
 void sys_werkszustand(void);

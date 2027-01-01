@@ -7,7 +7,23 @@ void ui_oeffnen(ui_bereich_t bereich)
 {
     static const char *const namen[UI_BEREICHE] = { "Start", "Bildschirm", "Gaming", "Tools", "Dashboard",
                                                     "Einstellungen", "Schnellzugriff" };
-    if (bereich != UI_BEREICH_START) ESP_LOGI(TAG, "%s: noch nicht gebaut", namen[bereich]);
+    static ui_bereich_t offen = UI_BEREICH_START;
+    if (bereich == UI_BEREICH_EINSTELLUNGEN) {
+        ui_zeigen(ui_einstellungen());
+    } else if (bereich == UI_BEREICH_START) {
+        if (offen != UI_BEREICH_START) ui_zeigen(ui_startseite());
+    } else {
+        ESP_LOGI(TAG, "%s: noch nicht gebaut", namen[bereich]);
+        return;
+    }
+    offen = bereich;
+}
+
+void ui_zeigen(lv_obj_t *seite)
+{
+    lv_obj_t *alt = lv_screen_active();
+    lv_screen_load(seite);
+    if (alt) lv_obj_delete_async(alt); /* der Aufruf kommt oft aus einem Knopf der alten Seite */
 }
 
 static void getippt(lv_event_t *e) { ui_oeffnen((ui_bereich_t)(intptr_t)lv_event_get_user_data(e)); }

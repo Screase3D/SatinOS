@@ -128,16 +128,23 @@ Panel EK79007, 1024 × 600, RGB565, MIPI-DSI mit 2 Lanes zu 900 Mbit/s. Die DSI-
 
 | | Back Porch | Sync | Front Porch |
 |---|---|---|---|
-| horizontal | 160 | 70 | 160 |
-| vertikal | 23 | 10 | 12 |
+| horizontal | 160 | 10 | 160 |
+| vertikal | 23 | 1 | 12 |
 
-Pixeltakt 51 MHz. Daraus ergeben sich rechnerisch rund 56 Bilder pro Sekunde als Obergrenze für jede Animation.
-Gemessen mit LVGL und zwei vollen Bildpuffern im PSRAM: 55,9 Bilder pro Sekunde bei einem kleinen bewegten Balken. Das
-ist kein Wert für großflächige Übergänge. Rand, Farben, Bewegung und Helligkeitsregelung am Testbild per Auge geprüft.
+Pixeltakt 52 MHz, das ist Espressifs 60-Hz-Vorgabe für den EK79007. Gemessen: 16,562 ms je Bild, also 60,4 Hz. Das ist die
+Obergrenze für jede Animation. Elecrows V1.2-Beispiel nimmt 51 MHz mit Sync 70 und 10, damit waren es 55,9 Hz. Rand, Farben, Bewegung und
+Helligkeitsregelung am Testbild per Auge geprüft, aber noch mit 55,9 Hz. Mit 60,4 Hz steht der Blick aufs Panel aus.
+
+**Beobachten: Flackern.** Mit 55,9 Hz flackerte das Bild anfangs sichtbar, auch am starken Netzteil und in allen Schritten
+des Flackertests gleich. Später hörte es bei laufendem Gerät auf, ohne Neustart und ohne neue Firmware. Die Ursache ist nicht
+belegt. Die Datenseite war in beiden Zuständen gleich: gleichmäßige Bildabstände, kein Unterlauf, keine Fehlerbits der
+DSI-Verbindung, im Ruhezustand kein Neuzeichnen. Seitdem läuft das Panel mit 60,4 Hz. Kommt es wieder, hilft in Testbauten der
+Flackertest unter Einstellungen > System, und wichtig ist, ob das Gerät gerade kalt eingeschaltet wurde.
 
 Touch-Genauigkeit, mit dem Finger auf Kreuze getippt: 18 Treffer auf alle 9 Ziele, im Mittel 5 px zu weit rechts und
-3 px zu tief, höchstens 19 px daneben. Für Tippflächen ab 44 px reicht das ohne Kalibrierung. Einmal erschien kurz nach
-dem Start eine ungeklärte Berührung bei 803,0.
+3 px zu tief, höchstens 19 px daneben. Für Tippflächen ab 44 px reicht das ohne Kalibrierung. Im Leerlauf
+meldet der GT911 selten eine Berührung genau auf der äußersten Pixelreihe: einmal 803,0 kurz nach dem Start, einmal
+1023,481 in einem Leerlauf von 18 Minuten. Die Firmware übergeht deshalb Berührungen, die dort beginnen.
 
 ## Speicher
 

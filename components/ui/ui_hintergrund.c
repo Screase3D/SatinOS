@@ -58,6 +58,12 @@ static void glas_fuellen(uint8_t *rgb)
     }
 }
 
+/* Fertige Seitenbilder bleiben im PSRAM (je 1,2 MB), damit ein Seitenwechsel nicht rechnen muss */
+static lv_image_dsc_t s_bilder[UI_BILDER];
+static ui_bild_t s_bild;
+
+static bool fertig(void) { return s_bilder[s_bild].data != NULL; }
+
 static inline void mischen(uint8_t *p, int r, int g, int b, int a)
 {
     p[0] += (r - p[0]) * a / 255;
@@ -77,6 +83,7 @@ static inline float deckung(float d) { return d <= -0.5f ? 1 : d >= 0.5f ? 0 : 0
 
 void ui_seite_schatten(int x, int y, int w, int h, int radius, int versatz_y, int weite, uint32_t farbe, int deckkraft)
 {
+    if (fertig()) return;
     /* Wie box-shadow in CSS: Gauß mit Sigma = Weite / 2, hier über den Abstand zum runden Rechteck genähert */
     const int grenze = weite * 3 / 2;
     /* Kleine Flächen verlieren beim Weichzeichnen an Kraft, auch in der Mitte */
@@ -101,6 +108,7 @@ void ui_seite_schatten(int x, int y, int w, int h, int radius, int versatz_y, in
 
 void ui_seite_glas(int x, int y, int w, int h, int radius)
 {
+    if (fertig()) return;
     for (int py = y; py < y + h; py++) {
         for (int px = x; px < x + w; px++) {
             uint8_t *p = s_seite + (py * W + px) * 3;
@@ -122,31 +130,32 @@ void ui_seite_glas(int x, int y, int w, int h, int radius)
     }
 }
 
-void ui_seite_beginnen(void) { memcpy(s_seite, s_scharf, W * H * 3); }
-
-static void bild_frei(lv_event_t *e)
+lv_obj_t *ui_seite_beginnen(ui_bild_t bild)
 {
-    lv_image_dsc_t *bild = lv_event_get_user_data(e);
-    heap_caps_free((void *)bild->data);
-    lv_free(bild);
+    s_bild = bild;
+    if (!fertig()) memcpy(s_seite, s_scharf, W * H * 3);
+    lv_obj_t *s = lv_obj_create(NULL);
+    lv_obj_remove_style_all(s);
+    lv_obj_remove_flag(s, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(s, W, H);
+    return s;
 }
 
 void ui_seite_fertig(lv_obj_t *seite)
 {
-    lv_image_dsc_t *bild = lv_malloc(sizeof *bild);
-    uint16_t *px = heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
-    if (!bild || !px) {
-        ESP_LOGE(TAG, "kein Speicher für das Seitenbild");
-        lv_free(bild);
-        heap_caps_free(px);
-        return;
+    lv_image_dsc_t *bild = &s_bilder[s_bild];
+    if (!fertig()) {
+        uint16_t *px = heap_caps_malloc(W * H * 2, MALLOC_CAP_SPIRAM);
+        if (!px) {
+            ESP_LOGE(TAG, "kein Speicher für das Seitenbild");
+            return;
+        }
+        umrechnen(s_seite, px);
+        *bild = (lv_image_dsc_t){ .header = { .magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565,
+                                              .w = W, .h = H, .stride = W * 2 },
+                                  .data_size = W * H * 2, .data = (const uint8_t *)px };
     }
-    umrechnen(s_seite, px);
-    *bild = (lv_image_dsc_t){ .header = { .magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_RGB565,
-                                          .w = W, .h = H, .stride = W * 2 },
-                              .data_size = W * H * 2, .data = (const uint8_t *)px };
     lv_obj_set_style_bg_image_src(seite, bild, 0);
-    lv_obj_add_event_cb(seite, bild_frei, LV_EVENT_DELETE, bild);
 }
 
 static esp_err_t dekodieren(jpeg_decoder_handle_t dec, const uint8_t *jpeg, size_t laenge, uint8_t *rgb, size_t platz)

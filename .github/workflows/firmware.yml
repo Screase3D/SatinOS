@@ -1,0 +1,120 @@
+# Jeder Push und jeder Pull Request wird gebaut. Veröffentlicht wird auf zwei Wegen:
+#  - einen Tag v1.2.3 oder v1.2.3-beta.1 pushen
+#  - unter Actions > Firmware > "Run workflow" die Version eintragen, dann legt der Lauf den Tag an
+# Versionen mit Zusatz werden Vorabversionen und erscheinen nur im Beta-Kanal des Displays.
+# Der Zusatz -absturz.N baut eine absichtlich kaputte Version, um die Rückkehr zu prüfen.
+name: Firmware
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "design/**"]
+  pull_request:
+    paths-ignore: ["**.md", "design/**"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version ohne v, zum Beispiel 0.1.0 oder 0.1.0-beta.1. Leer heißt nur bauen.
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') && !inputs.version }}
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.4@sha256:116f0526dfc87e764785370e59b88822e02cf4f9e1edd953cad5ed2d02672023
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version bestimmen
+        id: version
+        shell: bash
+        env:
+          EINGABE: ${{ inputs.version }}
+        run: |
+          v=""
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; elif [ -n "$EINGABE" ]; then v="${EINGABE#v}"; fi
+          if [ -n "$v" ]; then
+            if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|absturz)\.[0-9]+)?$ ]]; then
+              echo "::error::\"$v\" ist keine gültige Version"; exit 1
+            fi
+            if ! grep -qxF "## $v" AENDERUNGEN.md; then
+              echo "::error::In AENDERUNGEN.md fehlt der Abschnitt \"## $v\""; exit 1
+            fi
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Bauen
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          . "$IDF_PATH/export.sh" > /dev/null
+          if [ -n "$VERSION" ]; then
+            export SATINOS_VERSION="v$VERSION"
+            extra=";sdkconfig.release"
+            if [[ "$VERSION" == *-absturz.* ]]; then
+              echo "CONFIG_SATINOS_TEST_ABSTURZ=y" > "$RUNNER_TEMP/absturz"
+              extra="$extra;$RUNNER_TEMP/absturz"
+            fi
+          fi
+          idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults$extra" build
+          git diff --exit-code dependencies.lock
+          cp build/satinos.bin satinos-unsigniert.bin
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: satinos
+          path: satinos-unsigniert.bin
+          retention-days: 14
+
+  # Eigener Lauf, damit der Signaturschlüssel nie mit dem Bauwerkzeug und fremden Komponenten in Berührung kommt
+  veroeffentlichen:
+    needs: bauen
+    if: needs.bauen.outputs.version != '' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: satinos
+      - name: Signieren
+        env:
+          SCHLUESSEL: ${{ secrets.SATINOS_SIGNATUR }}
+        run: |
+          if [ -z "$SCHLUESSEL" ]; then
+            echo "::error::Das Secret SATINOS_SIGNATUR fehlt, siehe docs/RELEASE.md"; exit 1
+          fi
+          pip install --quiet esptool==4.14.0
+          umask 077
+          key="$RUNNER_TEMP/signatur.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SCHLUESSEL" > "$key"
+          python3 -m espsecure sign_data --version 2 --keyfile "$key" --output satinos-crowpanel9-p4rev1.bin satinos-unsigniert.bin
+          python3 -m espsecure verify_signature --version 2 --keyfile "$key" satinos-crowpanel9-p4rev1.bin
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.bauen.outputs.version }}
+        run: |
+          awk -v kopf="## $VERSION" '$0 == kopf { an = 1; next } /^## / { an = 0 } an' AENDERUNGEN.md > text.md
+          vorab=""
+          if [[ "$VERSION" == *-* ]]; then vorab="--prerelease"; fi
+          sha256sum satinos-crowpanel9-p4rev1.bin > satinos-crowpanel9-p4rev1.bin.sha256
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "SatinOS $VERSION" --notes-file text.md $vorab \
+            satinos-crowpanel9-p4rev1.bin satinos-crowpanel9-p4rev1.bin.sha256

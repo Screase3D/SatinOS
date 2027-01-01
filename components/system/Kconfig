@@ -4,4 +4,10 @@ menu "SatinOS"
         default y
         help
             Bildschirmfoto und Messwerte über J1 abrufen. In Releases ausschalten.
+
+    config SATINOS_TEST_ABSTURZ
+        bool "Testversion, die beim Start abstürzt"
+        default n
+        help
+            Nur um die Rückkehr zur vorherigen Version zu prüfen.
 endmenu

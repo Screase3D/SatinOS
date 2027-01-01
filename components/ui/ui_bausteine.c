@@ -61,3 +61,104 @@ lv_obj_t *ui_akzentknopf(lv_obj_t *eltern, int x, int y, int groesse, int radius
     ui_icon(o, x + groesse / 2, y + groesse / 2, icon, UI_SCHRIFT_AUF_AKZENT);
     return o;
 }
+
+lv_obj_t *ui_text_rechts(lv_obj_t *eltern, int x, int w, int mitte_y, const lv_font_t *schrift, uint32_t farbe,
+                         const char *text)
+{
+    lv_obj_t *l = ui_text(eltern, x, mitte_y, schrift, farbe, text);
+    lv_obj_set_size(l, w, schrift->line_height);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+    return l;
+}
+
+void ui_bei_tipp(lv_obj_t *o, lv_event_cb_t tipp, void *daten)
+{
+    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(o, tipp, LV_EVENT_CLICKED, daten);
+}
+
+lv_obj_t *ui_knopf(lv_obj_t *eltern, int x, int y, int w, int h, uint32_t farbe, const lv_font_t *schrift,
+                   const char *text, lv_event_cb_t tipp, void *daten)
+{
+    lv_obj_t *o = ui_flaeche(eltern, x, y, w, h, farbe ? farbe : 0xFFFFFF, farbe ? LV_OPA_COVER : 26, h / 2);
+    if (!farbe) {
+        lv_obj_set_style_border_width(o, 1, 0);
+        lv_obj_set_style_border_color(o, lv_color_white(), 0);
+        lv_obj_set_style_border_opa(o, 51, 0);
+        lv_obj_set_style_bg_opa(o, 56, LV_STATE_PRESSED);
+    } else {
+        lv_obj_set_style_bg_color(o, lv_color_mix(lv_color_white(), lv_color_hex(farbe), 60), LV_STATE_PRESSED);
+    }
+    lv_obj_set_style_opa(o, 110, LV_STATE_DISABLED);
+    lv_obj_t *l = lv_label_create(o);
+    lv_obj_set_style_text_font(l, schrift, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(farbe ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT), 0);
+    lv_label_set_text(l, text);
+    lv_obj_center(l);
+    if (tipp) ui_bei_tipp(o, tipp, daten);
+    return o;
+}
+
+void ui_knopf_text(lv_obj_t *knopf, const char *text) { lv_label_set_text(lv_obj_get_child(knopf, 0), text); }
+
+void ui_schalter_stellen(lv_obj_t *o, bool an)
+{
+    lv_obj_set_state(o, LV_STATE_CHECKED, an);
+    lv_obj_set_x(lv_obj_get_child(o, 0), an ? 30 : 4);
+}
+
+static void schalter_getippt(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_current_target(e);
+    ui_schalter_stellen(o, !lv_obj_has_state(o, LV_STATE_CHECKED));
+    lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+lv_obj_t *ui_schalter(lv_obj_t *eltern, int x, int mitte_y, bool an, lv_event_cb_t geaendert, void *daten)
+{
+    lv_obj_t *o = ui_flaeche(eltern, x, mitte_y - 22, 70, 44, 0xFFFFFF, 46, 22);
+    lv_obj_set_style_bg_color(o, lv_color_hex(UI_AKZENT_SYSTEM), LV_STATE_CHECKED);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_STATE_CHECKED);
+    ui_flaeche(o, x + 4, mitte_y - 18, 36, 36, 0xFFFFFF, LV_OPA_COVER, 18);
+    ui_schalter_stellen(o, an);
+    ui_bei_tipp(o, schalter_getippt, NULL);
+    lv_obj_add_event_cb(o, geaendert, LV_EVENT_VALUE_CHANGED, daten);
+    return o;
+}
+
+static void auswahl_stellen(lv_obj_t *o, int aktiv)
+{
+    for (int i = 0; i < (int)lv_obj_get_child_count(o); i++) {
+        lv_obj_t *k = lv_obj_get_child(o, i);
+        lv_obj_set_style_bg_opa(k, i == aktiv ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(k, 0),
+                                    lv_color_hex(i == aktiv ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT), 0);
+    }
+}
+
+static void auswahl_getippt(lv_event_t *e)
+{
+    lv_obj_t *k = lv_event_get_current_target(e), *o = lv_obj_get_parent(k);
+    const intptr_t i = lv_obj_get_index(k);
+    auswahl_stellen(o, i);
+    lv_obj_send_event(o, LV_EVENT_VALUE_CHANGED, (void *)i);
+}
+
+lv_obj_t *ui_auswahl(lv_obj_t *eltern, int x, int y, int w, const char *const *namen, int anzahl, int aktiv,
+                     lv_event_cb_t gewaehlt)
+{
+    lv_obj_t *o = ui_flaeche(eltern, x, y, w, 52, 0xFFFFFF, 31, 26);
+    const int b = (w - 6 - 2 * (anzahl - 1)) / anzahl;
+    for (int i = 0; i < anzahl; i++) {
+        lv_obj_t *k = ui_flaeche(o, x + 3 + i * (b + 2), y + 3, b, 46, UI_FARBE_TEXT, LV_OPA_TRANSP, 23);
+        lv_obj_t *l = lv_label_create(k);
+        lv_obj_set_style_text_font(l, &ui_figtree_600_17, 0);
+        lv_label_set_text(l, namen[i]);
+        lv_obj_center(l);
+        ui_bei_tipp(k, auswahl_getippt, NULL);
+    }
+    auswahl_stellen(o, aktiv);
+    lv_obj_add_event_cb(o, gewaehlt, LV_EVENT_VALUE_CHANGED, NULL);
+    return o;
+}

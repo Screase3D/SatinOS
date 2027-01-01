@@ -23,16 +23,26 @@ KOPF = "/* Erzeugt von tools/assets/erzeugen.py, nicht von Hand ändern. */\n"
 
 TEXT = [c for c in range(0x20, 0x7F)] + [c for c in range(0xA0, 0x100) if c != 0xAD] + \
        [ord(c) for c in "–—‘’‚“”„•…€−"]
-ZIFFERN = [ord(c) for c in "0123456789:–,% "]
+ZIFFERN = [ord(c) for c in "0123456789:–,.% "]
 
 # Name, Familie, Schnitt, Größe, Zeichen, Laufweite in px (LVGL selbst kann nur ganze Pixel)
 SCHRIFTEN = [
     ("ui_sora_200_104", "Sora", 200, 104, ZIFFERN, 0),
+    ("ui_sora_200_96", "Sora", 200, 96, ZIFFERN, 0),
     ("ui_sora_200_92", "Sora", 200, 92, ZIFFERN, 0),
+    ("ui_sora_600_30", "Sora", 600, 30, TEXT, -0.5),
     ("ui_sora_600_24", "Sora", 600, 24, TEXT, -0.5),
+    ("ui_sora_400_22", "Sora", 400, 22, TEXT, 0),
+    ("ui_sora_400_20", "Sora", 400, 20, TEXT, 0),
+    ("ui_figtree_700_20", "Figtree", 700, 20, TEXT, 0),
+    ("ui_figtree_600_22", "Figtree", 600, 22, TEXT, 0),
     ("ui_figtree_600_21", "Figtree", 600, 21, TEXT, 0),
+    ("ui_figtree_600_20", "Figtree", 600, 20, TEXT, 0),
+    ("ui_figtree_600_19", "Figtree", 600, 19, TEXT, 0),
     ("ui_figtree_600_18", "Figtree", 600, 18, TEXT, 0),
     ("ui_figtree_600_17", "Figtree", 600, 17, TEXT, 0),
+    ("ui_figtree_400_20", "Figtree", 400, 20, TEXT, 0),
+    ("ui_figtree_400_18", "Figtree", 400, 18, TEXT, 0),
     ("ui_figtree_400_17", "Figtree", 400, 17, TEXT, 0),
     ("ui_figtree_400_16", "Figtree", 400, 16, TEXT, 0),
 ]
@@ -41,10 +51,15 @@ SCHRIFTEN = [
 EIGENE = {
     "apps": "M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01",
     "pfeil": "M5 12h14M13 6l6 6-6 6",
+    "wlan": "M3 9a14 14 0 0 1 18 0M6.5 13a9 9 0 0 1 11 0M10 17a4 4 0 0 1 4 0",
+    "anzeige": "M12 8a4 4 0 1 0 .01 0M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4",
+    "system": "M12 9a3 3 0 1 0 .01 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2",
+    "haken": "M5 12l4.5 4.5L19 7",
 }
 # Name, Größe in px, Strichstärke
 ICONS = [(n, 24, 1.9) for n in ("home", "screen", "pad", "tools", "dash", "gear", "quick")] + [
-    ("usb", 20, 2.0), ("bell", 22, 1.9), ("apps", 24, 3.4), ("cast", 24, 2.2), ("play", 24, 2.2), ("pfeil", 24, 2.2)]
+    ("usb", 20, 2.0), ("bell", 22, 1.9), ("apps", 24, 3.4), ("cast", 24, 2.2), ("play", 24, 2.2), ("pfeil", 24, 2.2),
+    ("wlan", 23, 1.9), ("anzeige", 23, 1.9), ("system", 23, 1.9), ("haken", 22, 2.4)]
 
 HINTERGRUENDE = ["start"]
 

@@ -17,12 +17,15 @@ per OTA.
 ## 1. Start, WLAN, Update (v0.1)
 
 - [x] Display, Touch, Hintergrundlicht, LVGL (am Gerät geprüft, Messwerte in `docs/HARDWARE.md`)
-- [ ] Hintergründe, Schriften, Leiste, Karten nach `design/` (Startbildschirm fertig, Sichtprüfung am Gerät offen. Drei
-  weitere Hintergründe folgen mit ihren Bereichen)
-- [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus
-- [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System
-- [ ] GitHub Actions baut und signiert bei jedem Tag
-- [ ] Update suchen, laden, installieren, zurückkehren
+- [ ] Hintergründe, Schriften, Leiste, Karten nach `design/` (Startbildschirm und Einstellungen laufen am
+  Gerät. Drei weitere Hintergründe folgen mit ihren Bereichen)
+- [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus (Uhrzeit über das Netz läuft am Gerät, Ruhemodus fehlt)
+- [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System (läuft am Gerät, auch das
+  Verbinden und die automatische Anmeldung nach einem Neustart)
+- [ ] GitHub Actions baut und signiert bei jedem Tag (geschrieben, noch nicht gelaufen)
+- [ ] Update suchen, laden, installieren, zurückkehren (Selbsttest und Rückkehr nach
+  Absturz und nach Neustart in der Probezeit am Gerät geprüft, dafür per USB eingespielt. Die Suche
+  erreicht GitHub, das Laden über das Netz ist offen)
 
 **Abnahme:** v0.1.1 kommt per OTA an. Eine absichtlich kaputte Testversion startet nicht, und das Display kehrt von selbst
 zur vorherigen zurück. Strom ziehen während des Ladens schadet nicht.

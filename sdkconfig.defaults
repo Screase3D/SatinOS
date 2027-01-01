@@ -25,3 +25,29 @@ CONFIG_LV_DEF_REFR_PERIOD=15
 
 # Die Starttask baut die Oberfläche auf und zeichnet das erste Bild. Danach wird ihr Stack frei.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+
+# Programm beim Start ins PSRAM kopieren. Beim Schreiben eines Updates in den Flash läuft dann alles weiter.
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+
+# WLAN über den ESP32-C6 (SDIO). Pins der Platine V1.2, siehe docs/HARDWARE.md. esp_hosted nimmt sie nur von hier.
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CLK_SLOT_1=18
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_CMD_SLOT_1=19
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D0_SLOT_1=17
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D1_4BIT_BUS_SLOT_1=16
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D2_4BIT_BUS_SLOT_1=15
+CONFIG_ESP_HOSTED_PRIV_SDIO_PIN_D3_4BIT_BUS_SLOT_1=14
+CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE=32
+CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM=y
+# Fällt der Funkchip aus, läuft SatinOS ohne WLAN weiter statt neu zu starten
+# CONFIG_ESP_HOSTED_TRANSPORT_RESTART_ON_FAILURE is not set
+
+# TLS-Puffer ins PSRAM
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+
+# Updates: Eine neue Version muss sich erst bewähren, sonst startet wieder die alte. Die Signaturprüfung steht in
+# sdkconfig.release, weil ESP-IDF damit unsignierte Testbauten nicht starten lässt.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Hängt sich etwas auf, startet das Gerät neu. In der Probezeit nach einem Update läuft dann wieder die alte Version.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+CONFIG_ESP_TASK_WDT_PANIC=y

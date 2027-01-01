@@ -31,7 +31,8 @@ Die Aufteilung lässt sich später **nur per USB** ändern. Sie muss also vor de
 
 ## Updates von GitHub
 
-1. Ein Tag `v*` startet GitHub Actions. Der Lauf baut, signiert und legt das Image als Release-Datei ab.
+1. Ein Tag `v*` startet GitHub Actions. Der Lauf baut, signiert und legt das Image als Release-Datei ab. Bedienung und
+   Schlüssel stehen in `docs/RELEASE.md`.
 2. Das Display fragt `https://api.github.com/repos/Screase3D/SatinOS/releases/latest`. Dieser Weg liefert nur stabile
    Releases. Der Beta-Kanal liest `/releases` und nimmt auch Vorabversionen.
 3. Es lädt das Image in den freien Platz, prüft die Signatur und startet neu.
@@ -45,7 +46,9 @@ Stolpersteine:
 - Zertifikate über das Bündel von ESP-IDF prüfen (`esp_crt_bundle`), nicht ein einzelnes fest eintragen.
 - Ohne Anmeldung sind 60 API-Anfragen pro Stunde erlaubt. Einmal täglich suchen reicht.
 - Dateiname mit Chip-Generation, zum Beispiel `satinos-crowpanel9-p4rev1.bin`, damit nie das falsche Image geladen wird.
-- Nötige Optionen: `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT`.
+- Das Programm läuft aus dem PSRAM (`CONFIG_SPIRAM_XIP_FROM_PSRAM`), damit das Bild beim Schreiben in den Flash nicht
+  stehen bleibt. Am Gerät mit einem echten Update noch zu prüfen.
+- Nötige Optionen: `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` und für Releases `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT`.
   Der Signaturschlüssel liegt als GitHub-Secret und als eigene Sicherung offline. Geht er verloren, hilft nur noch USB.
   Kein Hardware-Secure-Boot: Das brennt Sicherungen im Chip und ist endgültig.
 
@@ -54,7 +57,7 @@ Stolpersteine:
 - Echtes Weichzeichnen in Echtzeit ist zu teuer. Jeder Hintergrund liegt deshalb zweimal als JPEG in der Firmware, scharf
   und weichgezeichnet, und wird beim Start ins PSRAM entpackt (je 1,8 MB).
 - Jede Seite bekommt daraus beim Aufbau ein fertiges Hintergrundbild, in dem Glasflächen, Ränder, Schatten und Leuchten
-  schon stecken. Gerechnet wird in 24 Bit, danach mit Dithering auf 16 Bit. Gemessen am Startbildschirm: ein volles Bild
+  schon stecken. Es wird einmal beim Start gerechnet und bleibt im PSRAM (1,2 MB je Seite). Gerechnet wird in 24 Bit, danach mit Dithering auf 16 Bit. Gemessen am Startbildschirm: ein volles Bild
   dauert rund 80 ms statt 200 ms mit LVGL-Schatten, und die Schatten zeigen keine Stufen mehr.
 - Grenze davon: Diese Glasflächen stehen fest. Für bewegtes Glas (Einblendungen, Listen) braucht es noch einen Weg.
 - Der JPEG-Decoder des P4 erwartet den eingeschränkten Helligkeitsumfang (Y 16 bis 235). Normale JPEGs kommen zu dunkel
@@ -65,6 +68,15 @@ Stolpersteine:
   `tools/assets/erzeugen.py`, die Ergebnisse liegen eingecheckt in `components/ui/assets`.
 - Bild vom Gerät holen: Mit `CONFIG_SATINOS_ENTWICKLUNG` schickt das Display auf das Zeichen `F` über J1 ein JPEG des
   sichtbaren Bilds. So lässt es sich direkt neben `design/screens` halten. In Releases ausschalten.
+
+## WLAN
+
+- Der ESP32-C6 hängt über `esp_hosted` am P4. Gemessen: Funkchip 5 s nach dem Einschalten bereit, Suche 2,5 s. Die
+  Oberfläche wartet darauf nicht.
+- Ab Werk startet `esp_hosted` das ganze Gerät neu, wenn der C6 ausfällt. Das ist abgeschaltet
+  (`CONFIG_ESP_HOSTED_TRANSPORT_RESTART_ON_FAILURE`), das Display läuft dann ohne WLAN weiter.
+- Zugangsdaten liegen in `nvs` auf dem P4, bis zu acht Netze. Sie sind dort **nicht verschlüsselt**: Wer das Gerät in der
+  Hand hat, kann sie auslesen. Verschlüsseln ginge nur mit einem eFuse-Schlüssel, und der ist endgültig.
 
 ## Verbindung zum PC
 

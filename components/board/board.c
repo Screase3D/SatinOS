@@ -82,17 +82,17 @@ static esp_err_t display_init(void)
 
     const esp_lcd_dpi_panel_config_t dpi_cfg = {
         .dpi_clk_src = MIPI_DSI_DPI_CLK_SRC_DEFAULT,
-        .dpi_clock_freq_mhz = 51,
+        .dpi_clock_freq_mhz = 52, /* mit den Zeitwerten unten rund 60 Hz, wie Espressifs Vorgabe für den EK79007 */
         .pixel_format = LCD_COLOR_PIXEL_FORMAT_RGB565,
         .num_fbs = 2, /* zwei volle Bilder im PSRAM, gewechselt wird nur zwischen zwei Bildern */
         .video_timing = {
             .h_size = BOARD_LCD_WIDTH,
             .v_size = BOARD_LCD_HEIGHT,
             .hsync_back_porch = 160,
-            .hsync_pulse_width = 70,
+            .hsync_pulse_width = 10,
             .hsync_front_porch = 160,
             .vsync_back_porch = 23,
-            .vsync_pulse_width = 10,
+            .vsync_pulse_width = 1,
             .vsync_front_porch = 12,
         },
         .flags.use_dma2d = true,
@@ -107,6 +107,21 @@ static esp_err_t display_init(void)
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_ek79007(s_dbi_io, &panel_cfg, &s_panel), TAG, "EK79007");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_reset(s_panel), TAG, "Panel-Reset");
     return esp_lcd_panel_init(s_panel);
+}
+
+/* Im Leerlauf meldet der GT911 selten eine einzelne Berührung genau auf der äußersten Pixelreihe (gemessen: y = 0 und
+ * x = 1023). Was dort beginnt, zählt erst, wenn es sich von der Kante löst. */
+static void kante_filtern(esp_lcd_touch_handle_t tp, uint16_t *x, uint16_t *y, uint16_t *staerke, uint8_t *anzahl,
+                          uint8_t platz)
+{
+    static bool liegt;
+    if (!*anzahl) {
+        liegt = false;
+    } else if (!liegt) {
+        const bool kante = x[0] == 0 || y[0] == 0 || x[0] >= BOARD_LCD_WIDTH - 1 || y[0] >= BOARD_LCD_HEIGHT - 1;
+        if (kante) *anzahl = 0;
+        else liegt = true;
+    }
 }
 
 static esp_err_t touch_init(void)
@@ -134,6 +149,7 @@ static esp_err_t touch_init(void)
         .y_max = BOARD_LCD_HEIGHT,
         .rst_gpio_num = PIN_TOUCH_RESET,
         .int_gpio_num = PIN_TOUCH_INT,
+        .process_coordinates = kante_filtern,
         .driver_data = &gt_cfg,
     };
     return esp_lcd_touch_new_i2c_gt911(io, &touch_cfg, &s_touch);

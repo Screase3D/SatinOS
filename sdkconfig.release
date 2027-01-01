@@ -1,0 +1,9 @@
+# Zusätzlich zu sdkconfig.defaults für veröffentlichte Versionen
+# CONFIG_SATINOS_ENTWICKLUNG is not set
+
+# Veröffentlichte Versionen nehmen nur Updates mit demselben Signaturschlüssel an. Ohne Hardware-Secure-Boot, es werden
+# keine eFuses gebrannt. Signiert wird in GitHub Actions, nicht beim Bauen.
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
+# CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES is not set

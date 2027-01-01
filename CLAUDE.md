@@ -9,7 +9,8 @@ Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahru
 
 - `docs/HARDWARE.md`: Pins, Zeiten, Stolpersteine. **Chip-Revision vor dem ersten Build prüfen.**
 - `docs/ETAPPEN.md`: Reihenfolge und Abnahmen
-- `docs/ARCHITEKTUR.md`: Flash, Updates, Grafik, PC-Verbindung
+- `docs/ARCHITEKTUR.md`: Flash, Updates, Grafik, WLAN, PC-Verbindung
+- `docs/RELEASE.md`: Versionen veröffentlichen, Signaturschlüssel
 - `design/README.md`: Bildschirme und Regeln
 
 ## Vom Nutzer entschieden
@@ -48,6 +49,11 @@ Zusatzmonitor, Reihenfolge der Etappen ab Etappe 2, Lizenz (noch keine gewählt)
 - Große Puffer ins PSRAM. `CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM=y` ist Pflicht.
 - Das System startet auch ohne SD-Karte, ohne WLAN und ohne PC.
 - Jede App gibt beim Schließen ihren Speicher vollständig frei.
+
+## Bauen ohne Rechner
+
+GitHub Actions baut jeden Push (`.github/workflows/firmware.yml`). Sitzungen in der Cloud pushen ihren Zweig und lesen dort das
+Ergebnis. Versionen herausgeben: `docs/RELEASE.md`. Ein grüner Lauf heißt nur „baut“, nicht „am Gerät getestet“.
 
 ## Bauen unter Windows
 

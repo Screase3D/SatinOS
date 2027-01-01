@@ -4,12 +4,15 @@
 
 #include "board.h"
 #include "esp_check.h"
+#include "sys_wlan.h"
 #include "ui.h"
 #include "ui_intern.h"
 
 #define GAMING_HELL 0xFF9C8C
 
-static lv_obj_t *s_uhr, *s_datum, *s_zusatz;
+static lv_obj_t *s_uhr, *s_datum, *s_zusatz, *s_tools;
+static lv_timer_t *s_takt;
+static int s_zuletzt;
 
 static void karte_getippt(lv_event_t *e) { ui_oeffnen((ui_bereich_t)(intptr_t)lv_event_get_user_data(e)); }
 
@@ -18,14 +21,17 @@ static void uhr_stellen(lv_timer_t *t)
     static const char *const tage[] = { "Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag" };
     static const char *const monate[] = { "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
                                           "September", "Oktober", "November", "Dezember" };
-    static int zuletzt = -1;
     const time_t jetzt = time(NULL);
     struct tm z;
     localtime_r(&jetzt, &z);
     /* Ohne gestellte Uhr beginnt die Zeit 1970 */
+    sys_wlan_stand_t w;
+    sys_wlan_stand(&w);
+    const bool netz = w.zustand == SYS_WLAN_VERBUNDEN;
     const int stand = z.tm_year < 125 ? 0 : 1 + z.tm_yday * 1440 + z.tm_hour * 60 + z.tm_min;
-    if (stand == zuletzt) return;
-    zuletzt = stand;
+    if (stand * 2 + netz == s_zuletzt) return;
+    s_zuletzt = stand * 2 + netz;
+    lv_label_set_text(s_tools, netz ? "WLAN verbunden" : "Kein WLAN");
     if (stand) {
         lv_label_set_text_fmt(s_uhr, "%02d:%02d", z.tm_hour, z.tm_min);
         lv_label_set_text_fmt(s_datum, "%s, %d. %s", tage[z.tm_wday], z.tm_mday, monate[z.tm_mon]);
@@ -33,7 +39,7 @@ static void uhr_stellen(lv_timer_t *t)
     } else {
         lv_label_set_text(s_uhr, "–:–");
         lv_label_set_text(s_datum, "Uhrzeit nicht gestellt");
-        lv_label_set_text(s_zusatz, "Kein WLAN");
+        lv_label_set_text(s_zusatz, netz ? "Wird gerade geholt" : "Kein WLAN");
     }
     lv_obj_update_layout(s_uhr);
     const int x = lv_obj_get_x(s_uhr) + lv_obj_get_width(s_uhr) + 20;
@@ -73,7 +79,8 @@ static lv_obj_t *karte(lv_obj_t *s, int x, const char *titel, const char *zeile,
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, karte_getippt, LV_EVENT_CLICKED, (void *)(intptr_t)ziel);
     ui_text(k, x + 19, 419, &ui_sora_600_24, UI_FARBE_TEXT, titel);
-    ui_text(k, x + 19, 450, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, zeile);
+    lv_obj_t *l = ui_text(k, x + 19, 450, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, zeile);
+    if (ziel == UI_BEREICH_TOOLS) s_tools = l;
     ui_akzentknopf(k, x + 217, 409, 52, 26, farbe, 28, 0x77, icon);
     return k;
 }
@@ -99,13 +106,11 @@ static void motiv_bildschirm(lv_obj_t *k, int x, int y)
     ui_flaeche(b, x + 163, y + 105, 62, 7, 0x5D707D, LV_OPA_COVER, 3);
 }
 
+static void geloescht(lv_event_t *e) { lv_timer_delete(s_takt); }
+
 lv_obj_t *ui_startseite(void)
 {
-    lv_obj_t *s = lv_obj_create(NULL);
-    lv_obj_remove_style_all(s);
-    lv_obj_remove_flag(s, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(s, BOARD_LCD_WIDTH, BOARD_LCD_HEIGHT);
-    ui_seite_beginnen();
+    lv_obj_t *s = ui_seite_beginnen(UI_BILD_START);
 
     ui_leiste(s, UI_BEREICH_START);
     kopfzeile(s);
@@ -129,8 +134,10 @@ lv_obj_t *ui_startseite(void)
     ui_text(h, 135, 553, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, "Hinweise und Termine erscheinen hier");
 
     ui_seite_fertig(s);
+    s_zuletzt = -1;
     uhr_stellen(NULL);
-    lv_timer_create(uhr_stellen, 1000, NULL);
+    s_takt = lv_timer_create(uhr_stellen, 1000, NULL);
+    lv_obj_add_event_cb(s, geloescht, LV_EVENT_DELETE, NULL);
     return s;
 }
 
@@ -138,8 +145,12 @@ esp_err_t ui_starten(void)
 {
     ESP_RETURN_ON_ERROR(ui_hintergrund_laden(), "ui", "Hintergrund");
     ESP_RETURN_ON_FALSE(board_lvgl_lock(1000), ESP_ERR_TIMEOUT, "ui", "LVGL belegt");
-    lv_screen_load(ui_startseite());
+    ui_zeigen(ui_startseite());
     lv_refr_now(NULL);
+    /* Die übrigen Seitenbilder gleich mitrechnen, solange das Licht noch aus ist. Dann öffnen sie ohne Wartezeit. */
+    lv_obj_delete(ui_einstellungen());
+    lv_obj_delete(ui_updates());
+    lv_obj_delete(ui_eingabe("", "", 0, 1, "", NULL));
     board_lvgl_unlock();
     return ESP_OK;
 }

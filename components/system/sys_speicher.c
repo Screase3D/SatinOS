@@ -35,8 +35,7 @@ void sys_speicher_start(void)
 bool sys_sd_suchen(void)
 {
     /* Eine gezogene Karte merkt man erst beim Zugriff */
-    uint64_t gesamt, frei;
-    if (s_sd && esp_vfs_fat_info("/sd", &gesamt, &frei) == ESP_OK) return true;
+    if (s_sd && board_sd_antwortet()) return true;
     sys_sd_auswerfen();
     s_sd = board_sd_einbinden("/sd") == ESP_OK;
     return s_sd;

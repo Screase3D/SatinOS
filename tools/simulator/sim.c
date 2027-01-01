@@ -58,7 +58,7 @@ int main(int argc, char **argv)
     /* Aufgaben */
     ui_oeffnen(UI_AUFGABEN); laufen(100, 20); tipp("Neue Aufgabe"); laufen(50, 10); tasten("Milch holen"); bild("eingabe"); tipp("Fertig");
     PRUEFE("Aufgabe angelegt", ui_offen() == UI_AUFGABEN && da("Milch holen"));
-    for (int i = 0; i < 12; i++) { tipp("Neue Aufgabe"); tasten("Punkt"); tipp("Speichern"); }
+    static const char *const a[] = { "Fenster putzen", "Steuer vorbereiten", "Reifen wechseln", "Paket abholen" }; for (int i = 0; i < 12; i++) { tipp("Neue Aufgabe"); tasten(a[i % 4]); tipp("Speichern"); }
     PRUEFE("13 offen", ui_aufgaben_offen(NULL, 0) == 13);
     tippen(150, 125); PRUEFE("erledigt", ui_aufgaben_offen(NULL, 0) == 12); bild("aufgaben");
     ui_aufgaben_laden(); PRUEFE("aus der Datei gelesen", ui_aufgaben_offen(NULL, 0) == 12);
@@ -125,6 +125,7 @@ int main(int argc, char **argv)
     tippen(500, 300); PRUEFE("wach, alte Seite", ui_offen() == UI_KALENDER && s_licht == 60);
     sys_melden(SYS_MELDUNG_SYSTEM, "Ein ziemlich langer Titel, der sicher nicht ganz", "Und ein Text, der deutlich über die Breite der Einblendung hinausgeht, damit man sieht, wie er endet, ganz bestimmt."); laufen(1100, 50); bild("banner_lang"); laufen(7000, 50);
 
+    char um_[120]; for (int i = 0; i < 119; i++) um_[i] = i % 2 ? 0xA4 : 0xC3; um_[118] = 0; sys_meldung_t mt; sys_melden(SYS_MELDUNG_SYSTEM, um_, um_); sys_meldungen(&mt, 1); PRUEFE("Umlaut bleibt ganz", strlen(mt.titel) % 2 == 0 && strlen(mt.titel) > 30);
     /* Leerlauf: wie viel wird gezeichnet? */
     for (int i = 0; i < 15; i++) { ui_oeffnen(i); laufen(2000, 10); s_gezeichnet = 0; laufen(10000, 10); printf("        %-14s %6ld Bildpunkte je Sekunde im Leerlauf\n", n[i], s_gezeichnet / 10); }
     /* Speicher */

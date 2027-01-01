@@ -20,6 +20,15 @@ void sys_meldung_start(void)
     if (!s_sperre) abort();
 }
 
+/* Kürzt, ohne einen Umlaut zu zerschneiden */
+static void kopieren(char *ziel, const char *quelle, size_t platz)
+{
+    if (strlcpy(ziel, quelle, platz) < platz) return;
+    size_t n = platz - 1;
+    while (n && ((uint8_t)quelle[n] & 0xC0) == 0x80) n--;
+    ziel[n] = 0;
+}
+
 void sys_melden(sys_meldung_art_t art, const char *titel, const char *text)
 {
     const time_t t = time(NULL);
@@ -27,8 +36,8 @@ void sys_melden(sys_meldung_art_t art, const char *titel, const char *text)
     if (s_anzahl < SYS_MELDUNGEN) s_anzahl++;
     memmove(&s_liste[1], &s_liste[0], (s_anzahl - 1) * sizeof *s_liste);
     s_liste[0] = (sys_meldung_t){ .nr = ++s_nr, .art = art, .zeit = t > 1700000000 ? t : 0 };
-    strlcpy(s_liste[0].titel, titel, sizeof s_liste[0].titel);
-    strlcpy(s_liste[0].text, text, sizeof s_liste[0].text);
+    kopieren(s_liste[0].titel, titel, sizeof s_liste[0].titel);
+    kopieren(s_liste[0].text, text, sizeof s_liste[0].text);
     freigeben();
 }
 

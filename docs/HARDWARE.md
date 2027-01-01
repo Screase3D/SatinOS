@@ -152,6 +152,13 @@ meldet der GT911 selten eine Berührung genau auf der äußersten Pixelreihe: ei
 etwa 147 KB intern frei, und `esp_hosted` belegt davon rund 125 KB. Deshalb
 `CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM=y` setzen, sonst bricht ein größeres Image bei jedem Start ab.
 
+## SD-Karte
+
+Der SDMMC-Controller hat zwei Steckplätze: Slot 1 gehört dem Funkchip, Slot 0 der Karte (eine Datenleitung, 10 MHz). Beide
+dürfen gleichzeitig laufen, solange die Karte mit `deinit_slot` und nicht mit dem ganzen Controller abgemeldet wird. Das
+macht `SDMMC_HOST_DEFAULT` in ESP-IDF 5.5 von selbst. Karten brauchen FAT32, exFAT kann ESP-IDF nicht. Am Gerät noch nicht
+geprüft.
+
 ## Versionen in Elecrows V1.2-Beispielen
 
 ESP-IDF 5.5.4, LVGL 9.1.0, esp_lvgl_port 2.6.0, esp_lcd_ek79007 1.0.2, esp_lcd_touch_gt911 1.1.3, esp_hosted 2.7.0,

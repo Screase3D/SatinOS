@@ -454,7 +454,7 @@ static void auswerfen(lv_event_t *e)
 }
 static void karte_suchen(lv_event_t *e)
 {
-    if (!sys_sd_suchen()) ui_hinweis("Keine lesbare SD-Karte gefunden");
+    if (!sys_sd_suchen()) ui_hinweis("Keine lesbare SD-Karte gefunden. Sie braucht FAT32.");
     karte_fuellen();
 }
 static void sichern(lv_event_t *e) { if (sys_speicher_arbeit(SYS_SICHERN, NULL, NULL)) ui_hinweis("Sicherung läuft"); }

@@ -73,7 +73,7 @@ static void stellen(bool alles)
     ui_liste_anzahl(s_liste, s_m.anzahl);
     lv_obj_set_flag(s_leer, LV_OBJ_FLAG_HIDDEN, s_m.anzahl);
     lv_obj_set_flag(s_neu, LV_OBJ_FLAG_HIDDEN, s_m.anzahl);
-    lv_label_set_text(s_leer, s_m.liest_ein ? "Karte wird gelesen" : !sys_sd_da() ? "Keine SD-Karte eingelegt" : "Keine Musik gefunden. MP3 und WAV\nkönnen überall auf der Karte liegen.");
+    lv_label_set_text(s_leer, s_m.liest_ein ? "Karte wird gelesen" : !sys_sd_da() ? "Keine lesbare SD-Karte. Sie muss mit\nFAT32 formatiert sein." : "Keine Musik gefunden. MP3 und WAV\nkönnen überall auf der Karte liegen.");
 }
 
 static void nachsehen(lv_timer_t *t)

@@ -45,3 +45,4 @@ void board_mikro_stopp(void);
 /* microSD unter pfad einbinden. Ohne Karte kommt ein Fehler zurück. */
 esp_err_t board_sd_einbinden(const char *pfad);
 void board_sd_aushaengen(void);
+bool board_sd_antwortet(void); /* false, wenn die Karte gezogen wurde */

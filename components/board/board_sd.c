@@ -40,3 +40,5 @@ void board_sd_aushaengen(void)
     esp_vfs_fat_sdcard_unmount(s_pfad, s_karte);
     s_karte = NULL;
 }
+
+bool board_sd_antwortet(void) { return s_karte && sdmmc_get_status(s_karte) == ESP_OK; }

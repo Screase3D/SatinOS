@@ -188,6 +188,23 @@ lv_obj_t *ui_schalter(lv_obj_t *eltern, int x, int mitte_y, bool an, lv_event_cb
     return o;
 }
 
+static void weiterreichen(lv_event_t *e) { lv_obj_send_event(lv_event_get_user_data(e), LV_EVENT_CLICKED, NULL); }
+
+void ui_zeile_reagiert(lv_obj_t *flaeche, lv_obj_t *element)
+{
+    lv_obj_set_style_bg_opa(flaeche, 20, LV_STATE_PRESSED);
+    ui_bei_tipp(flaeche, weiterreichen, element);
+}
+
+lv_obj_t *ui_schalterzeile(lv_obj_t *eltern, int x, int w, int mitte_y, const char *name, bool an, lv_event_cb_t geaendert, void *daten)
+{
+    lv_obj_t *grund = ui_flaeche(eltern, x - 12, mitte_y - 30, w + 24, 60, 0xFFFFFF, LV_OPA_TRANSP, 18);
+    ui_text(eltern, x, mitte_y, &ui_figtree_600_19, UI_FARBE_TEXT, name);
+    lv_obj_t *o = ui_schalter(eltern, x + w - 70, mitte_y, an, geaendert, daten);
+    ui_zeile_reagiert(grund, o);
+    return o;
+}
+
 static void auswahl_stellen(lv_obj_t *o, int aktiv)
 {
     for (int i = 0; i < (int)lv_obj_get_child_count(o); i++) {

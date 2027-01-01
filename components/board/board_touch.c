@@ -14,6 +14,7 @@
 #define PUNKTE 5
 #define ABHEBEN_MS 25   /* so lange darf der Kontakt aussetzen, ohne dass es als Loslassen zählt */
 #define STILL_MS 500    /* kommt so lange gar nichts mehr, ist das Loslassen verloren gegangen */
+#define LEERLAUF_MS 200 /* auch ohne Meldung nachsehen, falls eine verloren ging */
 #define SCHLANGE 32
 
 static const char *TAG = "touch";
@@ -119,7 +120,7 @@ static void abfragen(void *arg)
     uint8_t p[PUNKTE * 8];
     lesen(p); /* eine alte Messung aus der Zeit vor dem Start wegräumen */
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, !liegt ? portMAX_DELAY : pdMS_TO_TICKS(weg ? 5 : 30));
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(!liegt ? LEERLAUF_MS : weg ? 5 : 30));
         const int n = lesen(p);
         const uint32_t t = jetzt();
         if (n >= 0) letzte = t;
@@ -151,7 +152,7 @@ static void abfragen(void *arg)
 esp_err_t board_touch_start(esp_lcd_panel_io_handle_t io, esp_lcd_touch_handle_t touch)
 {
     s_io = io;
-    /* Kern 0 und über der Oberfläche, die auf Kern 1 zeichnet. Ohne Finger schläft der Task. */
+    /* Kern 0 und über der Oberfläche, die auf Kern 1 zeichnet. Ohne Finger sieht der Task nur fünfmal je Sekunde nach. */
     if (xTaskCreatePinnedToCore(abfragen, "touch", 3072, NULL, 10, &s_task, 0) != pdPASS) return ESP_ERR_NO_MEM;
     ESP_LOGI(TAG, "Abfrage läuft");
     return esp_lcd_touch_register_interrupt_callback(touch, gemeldet);

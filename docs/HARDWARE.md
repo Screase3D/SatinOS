@@ -142,7 +142,8 @@ DSI-Verbindung, im Ruhezustand kein Neuzeichnen. Seitdem läuft das Panel mit 60
 Flackertest unter Einstellungen > System, und wichtig ist, ob das Gerät gerade kalt eingeschaltet wurde.
 
 Touch-Genauigkeit, mit dem Finger auf Kreuze getippt: 18 Treffer auf alle 9 Ziele, im Mittel 5 px zu weit rechts und
-3 px zu tief, höchstens 19 px daneben. Für Tippflächen ab 44 px reicht das ohne Kalibrierung. Im Leerlauf
+3 px zu tief, höchstens 19 px daneben. Ohne Korrektur reichte das im Alltag nicht (Rückmeldung zu v0.2.0-beta.1), seit
+v0.3 wird der Versatz ausgeglichen und lässt sich nachkalibrieren. Im Leerlauf
 meldet der GT911 selten eine Berührung genau auf der äußersten Pixelreihe: einmal 803,0 kurz nach dem Start, einmal
 1023,481 in einem Leerlauf von 18 Minuten. Die Firmware übergeht deshalb Berührungen, die dort beginnen.
 

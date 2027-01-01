@@ -50,10 +50,8 @@ void ui_web_seite(lv_obj_t *s)
     sys_web_stand(&s_w);
     s_rest = NULL;
     lv_obj_t *l = ui_glas(s, UI_KARTE_LINKS), *r = ui_glas(s, UI_KARTE_RECHTS);
-    ui_text(l, 134, 126, &ui_figtree_600_19, UI_FARBE_TEXT, "Zugriff");
-    ui_schalter(l, 306, 126, s_w.an, schalten, NULL);
-    ui_text(l, 134, 190, &ui_figtree_600_19, UI_FARBE_TEXT, "Immer an");
-    ui_schalter(l, 306, 190, sys_wert("web_immer", 0), immer, NULL);
+    ui_schalterzeile(l, 134, 242, 126, "Zugriff", s_w.an, schalten, NULL);
+    ui_schalterzeile(l, 134, 242, 190, "Immer an", sys_wert("web_immer", 0), immer, NULL);
     lv_obj_t *t = ui_text(l, 134, 246, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE,
                           "Für PC, Tablet und Handy im selben Netz: Dateien und Musik aufspielen, Notizen tippen, den Bildschirm sehen und bedienen.\n\n"
                           "Die Übertragung ist nicht verschlüsselt. In fremden Netzen besser ausgeschaltet lassen.");

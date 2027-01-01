@@ -1,7 +1,7 @@
 # SatinOS: Übergabe
 
 Eigenes Betriebssystem für das Elecrow CrowPanel Advanced 9" (ESP32-P4, Platine V1.2, ohne Kamera, 1024 × 600).
-Stand: Etappe 1 läuft am Gerät, Etappe 2 (eigenständiges System, v0.2) ist gebaut und wartet auf den Test am Gerät. Was
+Stand: v0.2 (eigenständiges System) läuft am Gerät, v0.3 (Touch, Diagnose, Browserzugriff) wartet auf den Test am Gerät. Was
 fertig ist, steht in `docs/ETAPPEN.md`.
 
 Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahrung mit ESP32, 3D-Druck und Heimserver.
@@ -25,7 +25,8 @@ Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahru
 - Vorerst keine Integrationen mit fremden Diensten (Smarthome, Drucker und Ähnliches).
 - Immer auf Leistung und Speicher des ESP achten.
 - Alles immer auch nach `main` pushen. Releases dürfen ohne Rückfrage raus, der Nutzer ist der einzige Anwender.
-- **Keine** Apps für Würfel, Hexapod oder Drum-Pads.
+- **Keine** Apps für Würfel, Hexapod oder Drum-Pads. Auch keine Spiele und kein Malprogramm, auf Wichtiges konzentrieren.
+- Laufend an Bedienbarkeit und Aufbau der Oberfläche arbeiten. Regeln für Trefferflächen: `docs/ARCHITEKTUR.md`, Touch.
 - Updates per OTA aus den Releases dieses Repos.
 - Name: SatinOS. Repo öffentlich.
 

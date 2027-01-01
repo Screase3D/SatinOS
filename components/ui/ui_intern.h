@@ -65,6 +65,9 @@ lv_obj_t *ui_iconknopf(lv_obj_t *eltern, int mitte_x, int mitte_y, int groesse, 
 void ui_iconknopf_bild(lv_obj_t *knopf, const lv_image_dsc_t *icon);
 /* Schalter 70 x 44. Meldet LV_EVENT_VALUE_CHANGED, der Zustand steht in LV_STATE_CHECKED. */
 lv_obj_t *ui_schalter(lv_obj_t *eltern, int x, int mitte_y, bool an, lv_event_cb_t geaendert, void *daten);
+/* Name links, Schalter rechts, die ganze Breite reagiert */
+lv_obj_t *ui_schalterzeile(lv_obj_t *eltern, int x, int w, int mitte_y, const char *name, bool an, lv_event_cb_t geaendert, void *daten);
+void ui_zeile_reagiert(lv_obj_t *flaeche, lv_obj_t *element);
 void ui_schalter_stellen(lv_obj_t *schalter, bool an);
 bool ui_schalter_an(lv_event_t *e);
 lv_obj_t *ui_regler(lv_obj_t *eltern, int x, int mitte_y, int w, int von, int bis, int wert, lv_event_cb_t geaendert);

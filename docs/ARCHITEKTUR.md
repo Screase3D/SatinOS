@@ -79,15 +79,44 @@ Stolpersteine:
 - Bild vom Gerät holen: Mit `CONFIG_SATINOS_ENTWICKLUNG` schickt das Display auf das Zeichen `F` über J1 ein JPEG des
   sichtbaren Bilds. So lässt es sich direkt neben `design/screens` halten. In Releases ausschalten.
 
+## Touch
+
+- Der GT911 meldet sich über INT, ein eigener Task auf Kern 0 (`board_touch.c`) holt jede Messung sofort ab. Bis v0.2 las
+  der LVGL-Task selbst, kurze Tipper während eines Seitenaufbaus gingen dabei verloren.
+- Die Schlange zwischen Task und Oberfläche fasst Bewegungen zusammen, schluckt aber nie ein Auflegen oder Loslassen. Setzt
+  der Kontakt unter 25 ms aus, gilt der Finger als liegen geblieben. Ein zweiter Finger lenkt nicht ab.
+- Korrektur je Achse mit Faktor und Versatz. Ab Werk gilt der gemessene Versatz (5 px nach links, 3 px nach oben), die
+  Kalibrierung auf neun Kreuze rechnet eine Ausgleichsgerade.
+- `ui_finger.c`: Wer bis 24 px neben ein Element tippt, erwischt das nächste. Bis 8 px Verrutschen bleibt ein Tipp ein Tipp.
+  Was vor dem Zeichnen einer neuen Seite aufgelegt wurde, löst auf ihr nichts aus.
+- Regeln für neue Elemente: mindestens 52 px hoch, `ui_bei_tipp` benutzen, nicht auf `PRESSED` reagieren, wenn die Fläche in
+  einem Rollfeld liegt. Hat eine Zeile nur ein Bedienelement, reagiert die ganze Zeile.
+
+## Zugriff aus dem Browser
+
+- `sys_web.c` mit `esp_http_server`, die Seite liegt als eine Datei in `components/system/web`. Ausprobieren am PC:
+  `make web && bau/web` in `tools/simulator`.
+- Läuft nur, wenn eingeschaltet, und schaltet sich nach 30 Minuten Ruhe ab. Der Code steht nur am Display, nach fünf falschen
+  Versuchen ist eine Minute Pause. Danach gilt ein zufälliges Cookie, höchstens vier Browser zugleich.
+- Die Verbindung ist **nicht verschlüsselt** (HTTP). Wer im selben Netz mithört, sieht Code und Inhalte. Das steht auf der
+  Seite am Gerät. Erreichbar sind nur `/daten` und `/sd`, WLAN-Passwörter und PIN liegen woanders (NVS).
+- Das Bildschirmbild kommt aus dem Hardware-JPEG-Encoder, kurz nach dem Kopieren ist die Oberfläche wieder frei.
+
+## Diagnose
+
+- `sys_protokoll.c` schreibt das Log in einen Ring im PSRAM mit. Die letzten 3000 Byte liegen zusätzlich in einem Bereich, der
+  einen Neustart übersteht. Nach einem Absturz kommt daraus und aus dem Coredump `/daten/absturz.txt`.
+- „Bericht speichern“ legt alles in eine Textdatei. Sie enthält WLAN-Namen und Adressen aus dem Log, also nicht ins Repo damit.
+
 ## Ton
 
 - Ein Task auf Kern 0 mischt Töne und Musik und schreibt sie auf I2S. Ohne Ton ist die Ausgabe ganz aus.
-- Wecker klingeln mindestens mit 40 % Lautstärke, auch wenn das Gerät stumm ist.
+- Wecker haben eine eigene Lautstärke (ab Werk 70 %), auch wenn das Gerät stumm ist. Der Timer klingelt mindestens mit 40 %.
 - Aufnahmen sind WAV mit 16 kHz, mono. Intern bleibt immer ein halbes Megabyte frei.
 
 ## Sicherheit
 
-- Die PIN sperrt die Oberfläche nach jedem Ruhemodus. Gespeichert ist nur ein gesalzener Streuwert. Die Daten selbst sind
+- Die PIN sperrt die Oberfläche nach jedem Ruhemodus, auf Wunsch erst nach 5 bis 30 Minuten. Gespeichert ist nur ein gesalzener Streuwert. Die Daten selbst sind
   **nicht verschlüsselt**, das steht auch so in den Einstellungen.
 
 ## WLAN

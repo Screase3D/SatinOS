@@ -30,7 +30,8 @@ zur vorherigen zurück. Strom ziehen während des Ladens schadet nicht.
 ## 2. Eigenständiges System (v0.2)
 
 Vom Nutzer vorgezogen: erst das OS, der PC kommt danach. Alles hier ist gebaut und im Simulator (`tools/simulator`) bedient
-und angesehen. **Am Gerät lief davon noch nichts.** Ein Haken kommt erst nach der Rückmeldung vom Gerät.
+und angesehen. v0.2.0-beta.1 läuft am Gerät, Rückmeldung des Nutzers: „funktioniert schon sehr gut“, aber der Touch reagierte
+manchmal nicht oder ungenau (siehe Etappe 3). Einzelne Punkte sind noch nicht rückgemeldet, deshalb ohne Haken.
 
 - [ ] Ruhemodus mit Termin und Wecker, eigene Helligkeit, Display ganz aus, Nachtruhe
 - [ ] Startbildschirm, App-Übersicht, Schnellzugriff, Mitteilungen mit Einblendung
@@ -56,7 +57,16 @@ Am Gerät zuerst prüfen, weil im Simulator nicht zu sehen:
 
 ## 3. Rund ums System
 
-- [ ] Ersteinrichtung, App-Wechsler, Fotos mit Diashow, Lesen, Dateien per Browser aufs Gerät bringen
+Mit v0.3.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
+
+- [ ] Touch: eigene Abfrage, Werkskorrektur, Kalibrierung, Fangbereich (`docs/ARCHITEKTUR.md`, Abschnitt Touch)
+- [ ] Gerätetest, Protokoll, Absturzbericht, Stiftleiste J7 schalten und messen
+- [ ] Zugriff aus dem Browser: Dateien, Notizen, Bildschirm, Bericht
+- [ ] Abenddimmung, Wecker mit eigener Lautstärke, gespeicherte und verborgene Netze
+
+Noch nicht gebaut:
+
+- [ ] Ersteinrichtung, Suche über alles, Terminal (SSH), serieller Monitor, Startseite nach Wunsch
 - [ ] Akkustand, sobald das Protokoll des Ladecontrollers geklärt ist
 
 ## 4. Messung Bildübertragung
@@ -77,7 +87,6 @@ Das größte technische Risiko, deshalb vor der Oberfläche dafür.
 ## 6. Gaming und weitere Cyberdeck-Tools
 
 - [ ] Spielübersicht mit echten Werten, Pult mit Profilen, Boss-Timer, Lautstärke je Programm
-- [ ] Terminal (SSH), serieller Monitor
 
 ## Zurückgestellt
 

@@ -104,7 +104,7 @@ int main(int argc, char **argv)
     tipp("Umbenennen"); tasten("x"); tipp("Fertig"); PRUEFE("umbenannt", da("lies.txtx")); tipp("Musik"); PRUEFE("Ordner", da("Album") && da("lied.mp3") && da("3,0 MB")); tipp("Zurück"); PRUEFE("zurück", da("lies.txtx"));
 
     /* Tools */
-ui_oeffnen(UI_TOOLS); laufen(200, 50); bild("tools"); tipp("System"); laufen(40000, 100); bild("system"); tippen(134, 42); PRUEFE("zurück zur Übersicht", da("Gerätetest"));
+ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(40000, 100); bild("system"); tippen(134, 42); PRUEFE("zurück zur Übersicht", da("Gerätetest"));
     tipp("WLAN-Analyse"); laufen(900, 50); bild("funk"); tippen(54, 302); tipp("Netzwerk"); tipp("Starten"); tipp("Suchen"); laufen(900, 50); bild("netz"); tipp("192.0.2.3"); laufen(400, 50); bild("geraet"); PRUEFE("Dienste", da("22 SSH, 80 HTTP, 443 HTTPS")); tippen(134, 42); tipp("I2C"); bild("i2c"); tippen(134, 42);
     /* Diagnose */
     tipp("Gerätetest"); laufen(200, 50); tipp("Alles prüfen"); laufen(300, 50); tipp("Mikrofon prüfen"); laufen(300, 50); bild("test_mikro"); tipp("In Ordnung"); laufen(200, 50);
@@ -113,7 +113,7 @@ ui_oeffnen(UI_TOOLS); laufen(200, 50); bild("tools"); tipp("System"); laufen(400
     tipp("Berührung prüfen"); laufen(100, 50); for (int r = 0; r < 5; r++) { ziehen(10, 30 + r * 60, 1014, 30 + r * 60); } bild("raster"); PRUEFE("halb ausgemalt", da("80")); for (int r = 5; r < 10; r++) ziehen(10, 30 + r * 60, 1014, 30 + r * 60); laufen(200, 50); bild("test"); PRUEFE("Raster voll", da("alle 160 Felder") && da("als Problem gemeldet")); tippen(134, 42);
     tipp("Protokoll"); laufen(200, 50); bild("protokoll"); PRUEFE("ohne Farbcodes", da("I (512) satinos: bereit")); tipp("Letzter Absturz"); laufen(200, 50); PRUEFE("Absturz", da("taskLVGL")); tipp("Absturz löschen"); PRUEFE("gelöscht", da("Bisher kein Absturz.")); tipp("Bericht speichern"); PRUEFE("Bericht", da("Gespeichert: Bericht 1.txt")); laufen(3000, 100); tippen(134, 42);
     tipp("Anschlüsse"); laufen(200, 50); tipp("PWM"); bild("pins"); tipp("GPIO 49"); tipp("Spannung"); laufen(300, 50); bild("pins_messen"); PRUEFE("Spannung", da("1,65 V")); tipp("Ausgang"); tippen(940, 350); PRUEFE("High", da("High")); tipp("Alle freigeben"); PRUEFE("frei", !da("High")); tippen(134, 42);
-    tipp("Im Browser"); laufen(200, 50); bild("web_aus"); tippen(341, 126); laufen(600, 50); bild("web"); PRUEFE("Code", da("123 456")); tippen(54, 302); PRUEFE("Leiste führt zur Übersicht", da("Anschlüsse"));
+    tipp("Im Browser"); laufen(200, 50); bild("web_aus"); tipp("Immer an"); PRUEFE("Zeile schaltet Web", sys_wert("web_immer", 0) == 1); tipp("Immer an"); tippen(341, 126); laufen(600, 50); bild("web"); PRUEFE("Code", da("123 456")); tippen(54, 302); PRUEFE("Leiste führt zur Übersicht", da("Anschlüsse"));
     /* Touch: daneben, verrutscht, geschoben, kurz, kalibriert */
     ui_oeffnen(UI_RUHEMODUS); ui_oeffnen(UI_KALENDER); laufen(200, 50); tippen(600, 97 - 20); laufen(50, 10); tipp("Neuer Termin"); laufen(100, 20);
     ui_oeffnen(UI_APPS); laufen(200, 50); tippen(54, 500); PRUEFE("Fangbereich", ui_offen() == UI_EINSTELLUNGEN || ui_offen() == UI_SCHNELLZUGRIFF);

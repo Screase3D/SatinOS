@@ -3,6 +3,17 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.3.0-beta.1
+
+- Touch trifft genauer: Versatz ausgeglichen, größere Flächen, kein verlorener Tipp mehr beim Seitenwechsel
+- Touch kalibrieren und auf tote Stellen prüfen, unter Einstellungen > Bedienung
+- Zugriff vom PC oder Handy im Browser: Dateien, Notizen, Bildschirm ansehen und bedienen
+- Tools als Übersicht, neu dabei: Gerätetest, Protokoll mit Absturzbericht, Pins schalten und messen
+- Einstellungen neu sortiert, große Zeilen, die ganze Zeile reagiert
+- Abends von selbst dunkler, Wecker mit eigener Lautstärke, langsam lauter, Schlummern 5 bis 30 Minuten
+- Gespeicherte und verborgene WLAN-Netze, Tastatur QWERTZ oder QWERTY, PIN erst nach einigen Minuten Ruhe
+- Wegziehen vom Knopf bricht ab, beim Scrollen verstellt sich nichts mehr
+
 ## 0.2.0-beta.1
 
 - Zehn Apps: Uhr, Kalender, Aufgaben, Notizen, Rechner, Musik, Rekorder, Dateien, Tools, Mitteilungen

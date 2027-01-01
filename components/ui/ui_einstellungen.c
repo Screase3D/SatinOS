@@ -66,12 +66,7 @@ static lv_obj_t *wert(int mitte, const char *text)
 }
 
 /* Bei einem einzigen Bedienelement nimmt die ganze Zeile den Finger an */
-static void weiterreichen(lv_event_t *e) { lv_obj_send_event(lv_event_get_user_data(e), LV_EVENT_CLICKED, NULL); }
-static void ganze_zeile(lv_obj_t *element)
-{
-    lv_obj_set_style_bg_opa(s_grund, 20, LV_STATE_PRESSED);
-    ui_bei_tipp(s_grund, weiterreichen, element);
-}
+static void ganze_zeile(lv_obj_t *element) { ui_zeile_reagiert(s_grund, element); }
 
 static void aktion(int mitte, const char *text, lv_event_cb_t tipp)
 {

@@ -118,11 +118,9 @@ lv_obj_t *ui_updates(void)
     ui_text(o, 674, 111, &ui_figtree_600_18, UI_FARBE_TEXT, "Kanal");
     ui_auswahl(o, 674, 132, 309, kanaele, 2, sys_wert("beta", 0), kanal);
     ui_flaeche(o, 674, 191, 309, 1, 0xFFFFFF, 26, 0);
-    ui_text(o, 674, 231, &ui_figtree_600_18, UI_FARBE_TEXT, "Täglich suchen");
-    ui_schalter(o, 913, 231, sys_wert("taeglich", 1), merken, "taeglich");
+    ui_schalterzeile(o, 674, 309, 231, "Täglich suchen", sys_wert("taeglich", 1), merken, "taeglich");
     ui_flaeche(o, 674, 270, 309, 1, 0xFFFFFF, 26, 0);
-    ui_text(o, 674, 310, &ui_figtree_600_18, UI_FARBE_TEXT, "Nachts installieren");
-    ui_schalter(o, 913, 310, sys_wert("nachts", 0), merken, "nachts");
+    ui_schalterzeile(o, 674, 309, 310, "Nachts installieren", sys_wert("nachts", 0), merken, "nachts");
 
     lv_obj_t *u = ui_glas(s, 649, 374, 359, 210, 30);
     char v[32], z[160];

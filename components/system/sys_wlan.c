@@ -206,6 +206,13 @@ static void suche_auswerten(void)
     s_stand.suche_nr++;
     int bestes = -1;
     for (int i = 0; i < s_anzahl && bestes < 0; i++) bestes = bekannt_finden(s_netze[i].name);
+    if (bestes < 0 && s_auswahl) {
+        /* Verborgene Netze zeigt keine Suche. Deshalb reihum ein bekanntes Netz auf Verdacht versuchen. */
+        static unsigned reihum;
+        int alle = 0;
+        while (alle < MAX_BEKANNT && s_bekannt[alle].name[0]) alle++;
+        if (alle) bestes = reihum++ % alle;
+    }
     if (bestes >= 0) s_ziel = s_auswahl ? s_bekannt[bestes] : s_ziel;
     const int gefunden = s_anzahl;
     freigeben();

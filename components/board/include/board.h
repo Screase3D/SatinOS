@@ -1,6 +1,8 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include "esp_err.h"
 
 #define BOARD_LCD_WIDTH  1024
@@ -21,3 +23,25 @@ void board_lvgl_unlock(void);
 
 /* Zuletzt fertig gezeichnetes Bild, RGB565. Nur unter der LVGL-Sperre lesen. */
 const void *board_framebuffer(void);
+
+/* Bild und Touch um 180 Grad drehen */
+esp_err_t board_drehen(bool kopfueber);
+/* Chiptemperatur in Grad, NAN wenn der Fühler nicht antwortet */
+float board_temperatur(void);
+/* Fragt alle Adressen am I2C-Bus ab. Liefert die Anzahl der Treffer. */
+int board_i2c_suchen(uint8_t *adressen, int platz);
+
+/* Lautsprecher: 16 Bit, Stereo. Die Abtastrate darf zwischen zwei Aufrufen wechseln. Nur aus einem Task benutzen. */
+esp_err_t board_ton_start(int hz);
+esp_err_t board_ton_schreiben(const int16_t *stereo, int anzahl);
+void board_ton_stopp(void); /* schaltet auch den Verstärker ab */
+
+/* Mikrofon: 16 kHz, 16 Bit, mono */
+#define BOARD_MIKRO_HZ 16000
+esp_err_t board_mikro_start(void);
+int board_mikro_lesen(int16_t *ziel, int anzahl);
+void board_mikro_stopp(void);
+
+/* microSD unter pfad einbinden. Ohne Karte kommt ein Fehler zurück. */
+esp_err_t board_sd_einbinden(const char *pfad);
+void board_sd_aushaengen(void);

@@ -13,11 +13,13 @@
 #include "esp_https_ota.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_rom_crc.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "sys_meldung.h"
 #include "sys_werte.h"
 #include "sys_wlan.h"
 
@@ -209,7 +211,15 @@ static void suchen(void)
         fehler("Keine passende Datei im Release");
         return;
     }
-    zustand(sys_update_vergleichen(s_stand.version, sys_update_version()) > 0 ? SYS_UPDATE_VERFUEGBAR : SYS_UPDATE_AKTUELL);
+    const bool neuer = sys_update_vergleichen(s_stand.version, sys_update_version()) > 0;
+    zustand(neuer ? SYS_UPDATE_VERFUEGBAR : SYS_UPDATE_AKTUELL);
+    static char gemeldet[32];
+    if (neuer && strcmp(gemeldet, s_stand.version)) {
+        char z[120];
+        snprintf(z, sizeof z, "Version %s lässt sich unter Updates installieren.", s_stand.version);
+        sys_melden(SYS_MELDUNG_UPDATE, "Update verfügbar", z);
+        strlcpy(gemeldet, s_stand.version, sizeof gemeldet);
+    }
     ESP_LOGI(TAG, "gefunden %s, installiert %s", s_stand.version, sys_update_version());
 }
 
@@ -352,6 +362,18 @@ static void probezeit(void)
 static void aufgabe(void *arg)
 {
     probezeit();
+    char v[32], z[120];
+    sys_wert_text("lief", v, sizeof v);
+    if (strcmp(v, sys_update_version())) {
+        sys_wert_text_setzen("lief", sys_update_version());
+        snprintf(z, sizeof z, "Jetzt läuft Version %s.", sys_update_version());
+        if (v[0]) sys_melden(SYS_MELDUNG_UPDATE, "SatinOS aktualisiert", z);
+    }
+    if (sys_update_gescheitert(v, sizeof v) && sys_wert("gescheitert", 0) != (int)esp_rom_crc32_le(0, (const uint8_t *)v, strlen(v))) {
+        sys_wert_setzen("gescheitert", esp_rom_crc32_le(0, (const uint8_t *)v, strlen(v)));
+        snprintf(z, sizeof z, "Version %s ist nicht gestartet, deshalb läuft wieder %s.", v, sys_update_version());
+        sys_melden(SYS_MELDUNG_UPDATE, "Update zurückgenommen", z);
+    }
     int gesucht_am = -1;
     for (;;) {
         uint32_t was = 0;

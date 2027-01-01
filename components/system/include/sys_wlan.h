@@ -47,3 +47,13 @@ void sys_wlan_verbinden(const char *name, const char *passwort);
 void sys_wlan_vergessen(const char *name);
 void sys_wlan_schalten(bool an);
 bool sys_wlan_hat_bekannte(void);
+
+/* Jeder einzelne Zugangspunkt der letzten Suche, für die Funkanalyse. Stärkster zuerst. */
+typedef struct {
+    char name[33];          /* leer, wenn versteckt */
+    int8_t rssi;
+    uint8_t kanal;
+    bool breit;             /* belegt 40 MHz */
+    const char *schutz;
+} sys_wlan_punkt_t;
+int sys_wlan_punkte(sys_wlan_punkt_t *ziel, int platz);

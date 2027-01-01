@@ -1,9 +1,12 @@
 #include "board.h"
 #include "board_pins.h"
 
+#include <math.h>
+
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/ledc.h"
+#include "driver/temperature_sensor.h"
 #include "esp_check.h"
 #include "esp_lcd_ek79007.h"
 #include "esp_lcd_mipi_dsi.h"
@@ -207,4 +210,34 @@ const void *board_framebuffer(void)
     esp_lcd_dpi_panel_get_frame_buffer(s_panel, 2, &a, &b);
     /* LVGL zeichnet als Nächstes in den aktiven Puffer, der andere ist zu sehen */
     return lv_display_get_buf_active(s_display)->data == a ? b : a;
+}
+
+esp_err_t board_drehen(bool kopfueber)
+{
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_mirror(s_panel, kopfueber, kopfueber), TAG, "Drehen");
+    if (!s_touch) return ESP_OK;
+    ESP_RETURN_ON_ERROR(esp_lcd_touch_set_mirror_x(s_touch, kopfueber), TAG, "Touch drehen");
+    return esp_lcd_touch_set_mirror_y(s_touch, kopfueber);
+}
+
+float board_temperatur(void)
+{
+    static temperature_sensor_handle_t fuehler;
+    static bool versucht;
+    if (!versucht) {
+        versucht = true;
+        const temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 100);
+        if (temperature_sensor_install(&cfg, &fuehler) != ESP_OK || temperature_sensor_enable(fuehler) != ESP_OK) fuehler = NULL;
+    }
+    float grad;
+    return fuehler && temperature_sensor_get_celsius(fuehler, &grad) == ESP_OK ? grad : NAN;
+}
+
+int board_i2c_suchen(uint8_t *adressen, int platz)
+{
+    int n = 0;
+    for (int a = 0x08; a < 0x78 && n < platz && s_i2c; a++) {
+        if (i2c_master_probe(s_i2c, a, 20) == ESP_OK) adressen[n++] = a;
+    }
+    return n;
 }

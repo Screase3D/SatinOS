@@ -51,3 +51,11 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 # Hängt sich etwas auf, startet das Gerät neu. In der Probezeit nach einem Update läuft dann wieder die alte Version.
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
 CONFIG_ESP_TASK_WDT_PANIC=y
+
+# SD-Karte: lange Dateinamen mit Umlauten
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_CODEPAGE_850=y
+CONFIG_FATFS_API_ENCODING_UTF_8=y
+
+# Auslastung je Kern für den Systemmonitor
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y

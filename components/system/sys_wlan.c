@@ -14,10 +14,12 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "nvs.h"
+#include "sys_werte.h"
 #include "sys_zeit.h"
 
 #define MAX_NETZE   24
 #define MAX_BEKANNT 8
+#define MAX_PUNKTE  40
 #define FUNK_FRIST_MS 15000
 
 static const char *TAG = "wlan";
@@ -40,6 +42,8 @@ static SemaphoreHandle_t s_sperre; /* schützt alles, was andere Tasks lesen */
 static sys_wlan_stand_t s_stand;
 static sys_wlan_netz_t s_netze[MAX_NETZE];
 static int s_anzahl;
+static sys_wlan_punkt_t s_punkte[MAX_PUNKTE];
+static int s_punkt_anzahl;
 static bekannt_t s_bekannt[MAX_BEKANNT]; /* zuletzt benutztes zuerst */
 
 /* Nur vom WLAN-Task benutzt */
@@ -158,13 +162,32 @@ static int nach_staerke(const void *a, const void *b)
     return ((const sys_wlan_netz_t *)b)->rssi - ((const sys_wlan_netz_t *)a)->rssi;
 }
 
+static const char *schutz(wifi_auth_mode_t m)
+{
+    switch (m) {
+    case WIFI_AUTH_OPEN: return "offen";
+    case WIFI_AUTH_WEP: return "WEP";
+    case WIFI_AUTH_WPA_PSK: return "WPA";
+    case WIFI_AUTH_WPA2_PSK: case WIFI_AUTH_WPA_WPA2_PSK: return "WPA2";
+    case WIFI_AUTH_WPA3_PSK: return "WPA3";
+    case WIFI_AUTH_WPA2_WPA3_PSK: return "WPA2/3";
+    default: return "andere";
+    }
+}
+
 static void suche_auswerten(void)
 {
-    uint16_t n = 40;
+    uint16_t n = MAX_PUNKTE;
     wifi_ap_record_t *r = calloc(n, sizeof *r);
     if (!r || esp_wifi_scan_get_ap_records(&n, r) != ESP_OK) n = 0;
     sperren();
     s_anzahl = 0;
+    s_punkt_anzahl = n; /* der Treiber liefert schon nach Stärke sortiert */
+    for (int i = 0; i < n; i++) {
+        s_punkte[i] = (sys_wlan_punkt_t){ .rssi = r[i].rssi, .kanal = r[i].primary, .breit = r[i].second != WIFI_SECOND_CHAN_NONE,
+                                          .schutz = schutz(r[i].authmode) };
+        strlcpy(s_punkte[i].name, (const char *)r[i].ssid, sizeof s_punkte[i].name);
+    }
     for (int i = 0; i < n; i++) {
         const char *name = (const char *)r[i].ssid;
         if (!name[0]) continue;
@@ -360,7 +383,9 @@ static esp_err_t funk_starten(void)
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return err;
     s_netif = esp_netif_create_default_wifi_sta();
     if (!s_netif) return ESP_ERR_NO_MEM;
-    esp_netif_set_hostname(s_netif, "satinos");
+    char name[33];
+    sys_wert_text("name", name, sizeof name);
+    esp_netif_set_hostname(s_netif, name[0] ? name : "satinos");
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, ereignis, NULL);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, ereignis, NULL);
     const wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
@@ -445,6 +470,15 @@ int sys_wlan_netze(sys_wlan_netz_t *ziel, int platz)
     const int n = s_anzahl < platz ? s_anzahl : platz;
     memcpy(ziel, s_netze, n * sizeof *ziel);
     for (int i = 0; i < n; i++) ziel[i].bekannt = bekannt_finden(ziel[i].name) >= 0;
+    freigeben();
+    return n;
+}
+
+int sys_wlan_punkte(sys_wlan_punkt_t *ziel, int platz)
+{
+    sperren();
+    const int n = s_punkt_anzahl < platz ? s_punkt_anzahl : platz;
+    memcpy(ziel, s_punkte, n * sizeof *ziel);
     freigeben();
     return n;
 }

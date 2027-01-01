@@ -5,6 +5,9 @@
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "sys_entwicklung.h"
+#include "sys_meldung.h"
+#include "sys_speicher.h"
+#include "sys_ton.h"
 #include "sys_update.h"
 #include "sys_werte.h"
 #include "sys_wlan.h"
@@ -31,6 +34,7 @@ void app_main(void)
     abort();
 #endif
     einstellungen_oeffnen();
+    sys_meldung_start();
     sys_zeit_start();
     esp_err_t err = board_init();
     if (err != ESP_OK) {
@@ -39,6 +43,8 @@ void app_main(void)
         return;
     }
     sys_entwicklung_start();
+    sys_speicher_start();
+    sys_ton_start();
     sys_wlan_start();
     sys_update_start(board_touch_ok());
     err = ui_starten();

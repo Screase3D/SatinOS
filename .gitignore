@@ -1,0 +1,14 @@
+# ESP-IDF
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+
+# Nie ins Repo: Zugangsdaten, Signaturschlüssel, Sicherungen
+*.pem
+*.key
+secrets*
+backup/
+*.bin
+
+.vscode/

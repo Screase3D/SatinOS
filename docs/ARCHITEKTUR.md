@@ -1,0 +1,88 @@
+# Architektur
+
+Vorschlag aus der Entwurfsphase. Was davon fest entschieden ist, steht in `CLAUDE.md`.
+
+## Aufbau
+
+```
+components/board     Pins, Display, Touch, Licht, Ton, SD, Akku
+components/ui        Design-Werte, Karten, Leiste, Tastatur, Hintergründe
+components/system    Einstellungen (NVS), WLAN, Uhrzeit, Mitteilungen, App-Verwaltung, Updates
+apps/<name>          Je App ein Ordner mit einheitlicher Schnittstelle: starten, pausieren, beenden
+companion/           Windows-Programm
+main/                Nur der Start
+```
+
+Basis: ESP-IDF 5.5.x und LVGL 9. Pins stehen an genau einer Stelle, in `components/board`.
+
+## Flash
+
+| Bereich | Größe | Inhalt |
+|---|---|---|
+| Bootloader | bis 0x10000 | Partitionstabelle liegt bei `0x10000` |
+| nvs | 48 KB | Einstellungen, Zugangsdaten |
+| ota_0, ota_1 | je 6 MB | Zwei Firmware-Plätze |
+| assets | 3,75 MB | Schriften, Hintergründe, Töne |
+| coredump | 128 KB | Absturzbericht |
+
+Auf die SD-Karte kommen Fotos, Musik und Mitschnitte. Das System muss auch ohne Karte starten.
+
+Die Aufteilung lässt sich später **nur per USB** ändern. Sie muss also vor der ersten OTA-Version stimmen.
+
+## Updates von GitHub
+
+1. Ein Tag `v*` startet GitHub Actions. Der Lauf baut, signiert und legt das Image als Release-Datei ab.
+2. Das Display fragt `https://api.github.com/repos/Screase3D/SatinOS/releases/latest`. Dieser Weg liefert nur stabile
+   Releases. Der Beta-Kanal liest `/releases` und nimmt auch Vorabversionen.
+3. Es lädt das Image in den freien Platz, prüft die Signatur und startet neu.
+4. Die neue Version testet sich selbst: Display, Touch, WLAN. Erst danach meldet sie sich als gültig. Sonst startet der
+   Bootloader wieder die alte.
+
+Stolpersteine:
+
+- GitHub verlangt einen `User-Agent` und leitet den Download auf eine sehr lange Adresse um. Die HTTP-Puffer von
+  `esp_https_ota` auf 4096 Byte stellen.
+- Zertifikate über das Bündel von ESP-IDF prüfen (`esp_crt_bundle`), nicht ein einzelnes fest eintragen.
+- Ohne Anmeldung sind 60 API-Anfragen pro Stunde erlaubt. Einmal täglich suchen reicht.
+- Dateiname mit Chip-Generation, zum Beispiel `satinos-crowpanel9-p4rev1.bin`, damit nie das falsche Image geladen wird.
+- Nötige Optionen: `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`, `CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT`.
+  Der Signaturschlüssel liegt als GitHub-Secret und als eigene Sicherung offline. Geht er verloren, hilft nur noch USB.
+  Kein Hardware-Secure-Boot: Das brennt Sicherungen im Chip und ist endgültig.
+
+## Grafik
+
+- Echtes Weichzeichnen in Echtzeit ist zu teuer. Jeder Hintergrund liegt deshalb zweimal im PSRAM, scharf und
+  weichgezeichnet (je rund 1,2 MB). Karten zeigen den passenden Ausschnitt der weichen Fassung, dann Füllung und Rand.
+- Dreh- und Kopierarbeit an die Grafikeinheit (PPA) und DMA2D geben, JPEG mit dem Hardware-Decoder öffnen.
+- Ziel: 30 Bilder pro Sekunde bei Übergängen, Reaktion auf Tippen unter 100 ms. Messen, nicht schätzen.
+- Schriften vorgerendert, große Ziffern nur mit den nötigen Zeichen.
+
+## Verbindung zum PC
+
+| Aufgabe | Ansatz |
+|---|---|
+| Bild zum Display | Windows-Programm nimmt Monitor, Fenster oder Ausschnitt auf und schickt JPEG-Bilder. Das Display öffnet sie mit dem Hardware-Decoder |
+| Weg | USB zuerst (J16, High Speed), danach WLAN. Dasselbe Bildformat für beide |
+| Echter Zusatzmonitor | Windows braucht dafür einen virtuellen Monitor, zum Beispiel [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (bietet signierte Pakete). Das eigene Programm überträgt dessen Bild |
+| Touch und Tasten an den PC | USB-HID, kein Treiber nötig |
+| Spielwerte | [Pixel-Monitor](https://github.com/Screase3D/Pixel-Monitor) liest GPU- und CPU-Werte schon aus und taugt als Vorlage |
+
+> [!WARNING]
+> **Den fertigen Windows-Treiber aus Espressifs Beispiel `usb_extend_screen` nicht installieren.** Espressif warnt selbst
+> davor: Das Paket trägt fremde Test-Zertifikate als vertrauenswürdig ein und schaltet die automatische Aktualisierung
+> der Stammzertifikate ab ([Warnung und Hilfe zum Entfernen](https://github.com/espressif/esp-iot-solution/blob/master/examples/usb/device/usb_extend_screen/windows_driver/README.md)).
+> Der Firmware-Teil des Beispiels ist davon nicht betroffen und als Vorlage gut: Bild, Touch und Ton über ein Kabel,
+> laut Espressif 1024 × 600 mit 60 Bildern pro Sekunde auf dem P4.
+
+Zum Vergleich per WLAN: [esp32-video-stream](https://github.com/dmatking/esp32-video-stream) nennt 30 Bilder pro Sekunde
+auf einem P4-Board mit 1024 × 600.
+
+Das Pult sendet normale Tastendrücke. Makros mit mehreren Aktionen können Anti-Cheat-Systeme auslösen, deshalb je Profil
+abschaltbar machen.
+
+## Zum Nachlesen
+
+- [esp-brookesia](https://github.com/espressif/esp-brookesia): Oberfläche mit App-Verwaltung, Elecrows Werksfirmware baut
+  darauf auf
+- [ESP32_P4_Launcher](https://github.com/giltal/ESP32_P4_Launcher): startet Programme von der SD-Karte
+- [OTA-Doku für den ESP32-P4](https://docs.espressif.com/projects/esp-idf/en/v5.5.4/esp32p4/api-reference/system/ota.html)

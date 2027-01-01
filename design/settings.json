@@ -1,0 +1,389 @@
+[
+ {
+  "bereich": "WLAN",
+  "eintraege": [
+   {
+    "typ": "schalter",
+    "name": "WLAN",
+    "hinweis": "verbunden mit Heimnetz",
+    "standard": true
+   },
+   {
+    "typ": "schalter",
+    "name": "Automatisch verbinden",
+    "hinweis": "bekannte Netze zuerst",
+    "standard": true
+   },
+   {
+    "typ": "auswahl",
+    "name": "IP-Adresse",
+    "optionen": [
+     "DHCP",
+     "Fest"
+    ],
+    "standard": "DHCP"
+   },
+   {
+    "typ": "schalter",
+    "name": "Zugangspunkt",
+    "hinweis": "Display spannt ein eigenes WLAN auf",
+    "standard": false
+   },
+   {
+    "typ": "aktion",
+    "name": "Netz hinzufügen",
+    "knopf": "Öffnen"
+   }
+  ]
+ },
+ {
+  "bereich": "Bluetooth",
+  "eintraege": [
+   {
+    "typ": "schalter",
+    "name": "Bluetooth",
+    "hinweis": "nur Bluetooth LE",
+    "standard": true
+   },
+   {
+    "typ": "schalter",
+    "name": "Sichtbar",
+    "hinweis": "für neue Geräte, 2 Minuten",
+    "standard": false
+   },
+   {
+    "typ": "aktion",
+    "name": "Controller koppeln",
+    "knopf": "Suchen"
+   },
+   {
+    "typ": "aktion",
+    "name": "Tastatur koppeln",
+    "knopf": "Suchen"
+   }
+  ]
+ },
+ {
+  "bereich": "Anzeige",
+  "eintraege": [
+   {
+    "typ": "regler",
+    "name": "Helligkeit",
+    "standard": 60,
+    "bereich": [
+     0,
+     100
+    ]
+   },
+   {
+    "typ": "auswahl",
+    "name": "Ausschalten nach",
+    "optionen": [
+     "1 Min",
+     "5 Min",
+     "Nie"
+    ],
+    "standard": "5 Min"
+   },
+   {
+    "typ": "auswahl",
+    "name": "Schriftgröße",
+    "optionen": [
+     "Klein",
+     "Normal",
+     "Groß"
+    ],
+    "standard": "Normal"
+   },
+   {
+    "typ": "auswahl",
+    "name": "Drehung",
+    "optionen": [
+     "0°",
+     "180°"
+    ],
+    "standard": "0°"
+   },
+   {
+    "typ": "schalter",
+    "name": "Nachtmodus",
+    "hinweis": "ab 22 Uhr wärmer und dunkler",
+    "standard": true
+   }
+  ]
+ },
+ {
+  "bereich": "Ton und Sprache",
+  "eintraege": [
+   {
+    "typ": "regler",
+    "name": "Lautstärke",
+    "standard": 45,
+    "bereich": [
+     0,
+     100
+    ]
+   },
+   {
+    "typ": "schalter",
+    "name": "Tastentöne",
+    "hinweis": "kurzes Klicken beim Tippen",
+    "standard": false
+   },
+   {
+    "typ": "schalter",
+    "name": "Aktivierungswort",
+    "hinweis": "Mikrofon hört lokal zu",
+    "standard": true
+   },
+   {
+    "typ": "auswahl",
+    "name": "Assistent",
+    "optionen": [
+     "Lokal",
+     "Heimserver",
+     "Aus"
+    ],
+    "standard": "Heimserver"
+   },
+   {
+    "typ": "schalter",
+    "name": "Ansagen",
+    "hinweis": "Druck fertig, Backup fehlgeschlagen",
+    "standard": true
+   }
+  ]
+ },
+ {
+  "bereich": "Mitteilungen",
+  "eintraege": [
+   {
+    "typ": "schalter",
+    "name": "Nicht stören",
+    "hinweis": "nur Alarme kommen durch",
+    "standard": false
+   },
+   {
+    "typ": "auswahl",
+    "name": "Nachtruhe",
+    "optionen": [
+     "Aus",
+     "22 bis 7",
+     "Eigene"
+    ],
+    "standard": "22 bis 7"
+   },
+   {
+    "typ": "schalter",
+    "name": "Drucker",
+    "hinweis": "fertig, Fehler, Filament leer",
+    "standard": true
+   },
+   {
+    "typ": "schalter",
+    "name": "Homelab",
+    "hinweis": "Ausfälle und Backups",
+    "standard": true
+   },
+   {
+    "typ": "schalter",
+    "name": "PC",
+    "hinweis": "Chat und Anrufe",
+    "standard": true
+   }
+  ]
+ },
+ {
+  "bereich": "Akku",
+  "eintraege": [
+   {
+    "typ": "auswahl",
+    "name": "Leistung",
+    "optionen": [
+     "Sparen",
+     "Normal",
+     "Voll"
+    ],
+    "standard": "Normal"
+   },
+   {
+    "typ": "schalter",
+    "name": "Helligkeit begrenzen",
+    "hinweis": "im Akkubetrieb unter 7 Watt bleiben",
+    "standard": true
+   },
+   {
+    "typ": "schalter",
+    "name": "Bei 15 % abdunkeln",
+    "hinweis": "und Funk reduzieren",
+    "standard": true
+   },
+   {
+    "typ": "auswahl",
+    "name": "Ausschalten bei",
+    "optionen": [
+     "5 %",
+     "10 %"
+    ],
+    "standard": "5 %"
+   },
+   {
+    "typ": "aktion",
+    "name": "Verlauf",
+    "hinweis": "Verbrauch der letzten 24 Stunden",
+    "knopf": "Ansehen"
+   }
+  ]
+ },
+ {
+  "bereich": "Übertragung",
+  "eintraege": [
+   {
+    "typ": "schalter",
+    "name": "Bei USB verbinden",
+    "hinweis": "Zusatzmonitor startet von selbst",
+    "standard": true
+   },
+   {
+    "typ": "auswahl",
+    "name": "Bildqualität",
+    "optionen": [
+     "Flüssig",
+     "Mittel",
+     "Scharf"
+    ],
+    "standard": "Flüssig"
+   },
+   {
+    "typ": "schalter",
+    "name": "Touch an den PC",
+    "hinweis": "Finger steuert Windows",
+    "standard": true
+   },
+   {
+    "typ": "schalter",
+    "name": "Ton übertragen",
+    "hinweis": "PC-Ton über das Display",
+    "standard": false
+   },
+   {
+    "typ": "aktion",
+    "name": "Gekoppelte Geräte",
+    "hinweis": "3 Geräte",
+    "knopf": "Verwalten"
+   }
+  ]
+ },
+ {
+  "bereich": "Sicherheit",
+  "eintraege": [
+   {
+    "typ": "schalter",
+    "name": "PIN-Sperre",
+    "hinweis": "nach dem Ruhemodus",
+    "standard": true
+   },
+   {
+    "typ": "auswahl",
+    "name": "Sperren nach",
+    "optionen": [
+     "Sofort",
+     "5 Min",
+     "1 Std"
+    ],
+    "standard": "5 Min"
+   },
+   {
+    "typ": "schalter",
+    "name": "Zugangsdaten verschlüsseln",
+    "hinweis": "SSH, WLAN und API-Schlüssel",
+    "standard": true
+   },
+   {
+    "typ": "schalter",
+    "name": "Weboberfläche",
+    "hinweis": "Einrichtung im Browser, mit Passwort",
+    "standard": true
+   },
+   {
+    "typ": "aktion",
+    "name": "Zugangsdaten",
+    "hinweis": "7 gespeichert",
+    "knopf": "Verwalten"
+   }
+  ]
+ },
+ {
+  "bereich": "Speicher",
+  "eintraege": [
+   {
+    "typ": "info",
+    "name": "Interner Speicher",
+    "hinweis": "Apps und Einstellungen",
+    "beispiel": "9,2 von 16 MB"
+   },
+   {
+    "typ": "info",
+    "name": "SD-Karte",
+    "hinweis": "Fotos, Musik, Apps",
+    "beispiel": "11 von 29 GB"
+   },
+   {
+    "typ": "info",
+    "name": "Arbeitsspeicher",
+    "hinweis": "4 Apps offen",
+    "beispiel": "19,4 von 32 MB"
+   },
+   {
+    "typ": "aktion",
+    "name": "Sicherung",
+    "hinweis": "Einstellungen auf die SD-Karte",
+    "knopf": "Sichern"
+   },
+   {
+    "typ": "aktion",
+    "name": "Zwischenspeicher",
+    "hinweis": "84 MB",
+    "knopf": "Leeren"
+   }
+  ]
+ },
+ {
+  "bereich": "System",
+  "eintraege": [
+   {
+    "typ": "info",
+    "name": "Version",
+    "hinweis": "stabiler Kanal",
+    "beispiel": "0.3.2"
+   },
+   {
+    "typ": "info",
+    "name": "Platine",
+    "hinweis": "ESP32-P4 mit ESP32-C6",
+    "beispiel": "V1.2"
+   },
+   {
+    "typ": "schalter",
+    "name": "Entwicklermodus",
+    "hinweis": "Protokoll, Messwerte und eigene Apps",
+    "standard": false
+   },
+   {
+    "typ": "auswahl",
+    "name": "Sprache",
+    "optionen": [
+     "Deutsch",
+     "English"
+    ],
+    "standard": "Deutsch"
+   },
+   {
+    "typ": "aktion",
+    "name": "Werkseinstellungen",
+    "hinweis": "löscht alle Daten",
+    "knopf": "Zurücksetzen"
+   }
+  ]
+ }
+]

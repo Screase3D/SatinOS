@@ -1,0 +1,11 @@
+# SatinOS: Aufteilung des 16-MB-Flash. Partitionstabelle liegt bei 0x10000
+# (CONFIG_PARTITION_TABLE_OFFSET=0x10000), damit der Bootloader Platz zum Wachsen hat.
+# Achtung: Diese Datei lässt sich später nur per USB ändern, nicht per OTA.
+# Name,     Type, SubType,  Offset,   Size
+nvs,        data, nvs,      0x11000,  0xC000
+otadata,    data, ota,      0x1D000,  0x2000
+phy_init,   data, phy,      0x1F000,  0x1000
+ota_0,      app,  ota_0,    0x20000,  0x600000
+ota_1,      app,  ota_1,    0x620000, 0x600000
+assets,     data, littlefs, 0xC20000, 0x3C0000
+coredump,   data, coredump, 0xFE0000, 0x20000

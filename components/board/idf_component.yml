@@ -1,0 +1,5 @@
+dependencies:
+  lvgl/lvgl: "~9.5.0"
+  espressif/esp_lvgl_port: "~2.8.0"
+  espressif/esp_lcd_ek79007: "~1.0.4"
+  espressif/esp_lcd_touch_gt911: "~1.2.2"

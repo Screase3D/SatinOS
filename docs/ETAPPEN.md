@@ -5,17 +5,18 @@ per OTA.
 
 ## 0. Gerät kennenlernen
 
-- [ ] Chip-Revision auslesen und in `docs/HARDWARE.md` eintragen
-- [ ] Werksfirmware sichern
-- [ ] ESP-IDF 5.5.x unter Windows einrichten, Hello World flashen, Log lesen
-- [ ] I2C-Scan auf GPIO 45/46: Welche Adressen antworten außer dem Touch? Entscheidet über die Akkuanzeige
-- [ ] Version der C6-Firmware auslesen
+- [x] Chip-Revision auslesen und in `docs/HARDWARE.md` eintragen
+- [x] Flash sichern (Werksfirmware war schon durch ein eigenes Projekt ersetzt)
+- [x] ESP-IDF 5.5.x unter Windows einrichten, Hello World flashen, Log lesen
+- [x] I2C-Scan auf GPIO 45/46: Welche Adressen antworten außer dem Touch? Entscheidet über die Akkuanzeige
+- [x] Version der C6-Firmware auslesen
+- [ ] Mit angestecktem Akku prüfen, was Adresse 0x2F liefert
 
 **Abnahme:** Die offenen Fragen in `docs/HARDWARE.md` sind beantwortet, Ergebnisse samt Log eingetragen.
 
 ## 1. Start, WLAN, Update (v0.1)
 
-- [ ] Display, Touch, Hintergrundlicht, LVGL
+- [x] Display, Touch, Hintergrundlicht, LVGL (am Gerät geprüft, Messwerte in `docs/HARDWARE.md`)
 - [ ] Hintergründe, Schriften, Leiste, Karten nach `design/`
 - [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus
 - [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System

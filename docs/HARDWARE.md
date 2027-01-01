@@ -1,6 +1,7 @@
 # Hardware: CrowPanel Advanced 9" ESP32-P4, Platine V1.2
 
-Ohne Kamera. Alle Angaben stammen aus Unterlagen und Quelltext, **noch nichts davon ist am eigenen Gerät gemessen**.
+Ohne Kamera. Die Angaben stammen aus Unterlagen und Quelltext. **Am eigenen Gerät gemessen ist nur, was im Abschnitt
+„Messwerte“ steht.**
 
 Quellen, in dieser Reihenfolge maßgeblich:
 
@@ -10,6 +11,60 @@ Quellen, in dieser Reihenfolge maßgeblich:
    Beispiele unter `example/V1.2/idf-code`
 3. Schaltplan V1.2 und Treiberhandbuch im selben Repo unter `Eagle_SCH&PCB/1.2` (das Handbuch ist laut Kopfzeile
    KI-erstellt)
+
+## Messwerte vom eigenen Gerät
+
+Stand 01.01.2027, **ohne Akku**.
+
+| Messung | Ergebnis |
+|---|---|
+| Chip-Revision | **v1.3**, also unter v3.0. Quarz 40 MHz, Takt mit ESP-IDF-Standard 360 MHz |
+| Flash | 16 MB, ID `0xBA4018`, 80 MHz DIO |
+| PSRAM | 32 MB, 200 MHz, Speichertest beim Start ok |
+| Sicherheit | Secure Boot und Flash-Verschlüsselung aus, alle Schlüsselblöcke leer |
+| I2C GPIO 45/46 | **0x2F** und der Touch (0x5D oder 0x14), siehe unten |
+| Touch | GT911, Firmware `0x1060`, meldet 1024 × 600. Beide Adressen über INT beim Reset wählbar |
+| C6-Firmware | `esp_hosted` **2.12.3** (direkt abgefragt), Verbindung über SDIO mit 4 Bit und 40 MHz |
+| Vorgefundene Firmware | nicht die Werksfirmware, sondern ein eigenes Projekt (`weihnachten`, ESP-IDF v5.5.5) |
+
+Entwicklungsumgebung: ESP-IDF v5.5.4 unter `C:\Espressif`, eingerichtet mit dem ESP-IDF Installation Manager (`eim`).
+
+### I2C-Scan
+
+```
+LDO4 aus, Pull-up: SDA=0 SCL=1
+LDO4 auf 3300 mV: ESP_OK
+LDO4 an, Pull-up: SDA=0 SCL=1
+Scan vor Touch-Reset: 0x08 0x2F 0x5D  (3 Treffer, 0 Busfehler)
+Scan nach Reset, INT low: 0x2F 0x5D  (2 Treffer, 0 Busfehler)
+Touch 0x5D: ESP_OK, Kennung '911', Firmware 0x1060, Aufloesung 1024x600
+Scan nach Reset, INT high: 0x14 0x2F  (2 Treffer, 0 Busfehler)
+Touch 0x14: ESP_OK, Kennung '911', Firmware 0x1060, Aufloesung 1024x600
+```
+
+- **LDO-Kanal 4 auf 3,3 V einschalten, bevor der Bus benutzt wird.** Er speist laut Schaltplan `VDDPST_5`, die
+  Versorgung von GPIO 45/46 und microSD. Ohne ihn: 0 Treffer, 112 Busfehler. Mit ihm: 0 Busfehler.
+- **0x2F** antwortete in jedem Durchlauf. Nach Ausschluss ist das vermutlich der Akku-Controller STC8H1K08, belegt ist
+  das nicht.
+- **0x08** kam nur im allerersten Scan vor und danach nie wieder. Es ist die erste abgefragte Adresse, und SDA lag da
+  noch auf low. Wahrscheinlich ein Fehltreffer.
+
+### C6-Abfrage
+
+```
+transport: Identified slave [esp32c6]
+transport: Features supported are: WLAN, HCI over SDIO, BLE only
+transport: Version mismatch: Host [2.7.0] < Co-proc [2.12.0] ==> Upgrade host to avoid compatibility issues
+C6-Firmware (esp_hosted): 2.12.3
+```
+
+### Flashen und Lesen
+
+J1 (CH340K) bevorzugen: automatischer Reset und 921600 Baud funktionieren ohne Akku, rund 620 kbit/s beim Lesen.
+
+Über J16 meldet sich der P4 im Download-Modus als `303A:0012`. Die Verbindung brach dort mehrfach ab, die Ursache ist
+offen. Nötig waren `--before no-reset` und der Stub. Unter Windows `PYTHONUTF8=1` setzen, wenn die Ausgabe von esptool
+umgeleitet wird.
 
 ## Vor dem ersten Flashen
 
@@ -25,13 +80,16 @@ esptool --chip esp32p4 --port COMx chip-id
 | unter v3.0 | `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` und `CONFIG_ESP32P4_REV_MIN_100=y` |
 | ab v3.0 | Option nicht setzen |
 
-Elecrows V1.2-Beispiele und crowpanel-ha laufen auf Chips unter v3.0. Das ist ein Hinweis, kein Beweis fürs eigene Gerät.
+Am eigenen Gerät gemessen: v1.3. Es gilt also die erste Zeile.
 
 **2. Werksfirmware sichern.** Dauert einige Minuten und macht jeden Fehlversuch umkehrbar. Die Datei gehört nicht ins Repo.
 
 ```
 esptool --chip esp32p4 --port COMx read-flash 0 0x1000000 werksfirmware.bin
 ```
+
+Elecrow bietet die originale Werksfirmware für V1.1 bis V1.3 im eigenen Repo unter `factory_firmware` an. Noch nicht
+ausprobiert.
 
 ## Anschlüsse
 
@@ -51,7 +109,7 @@ Mit angestecktem Akku läuft die Platine weiter. Der automatische Reset beim Fla
 |---|---|
 | Display-Hintergrundlicht | 31 (PWM 30 kHz, 11 Bit), 29 Versorgungsschalter |
 | Display-Reset | 41 |
-| Touch GT911 (I2C, 400 kHz) | SDA 45, SCL 46, RST 40, INT 42, Adresse 0x5D oder 0x14 |
+| Touch GT911 (I2C, 400 kHz) | SDA 45, SCL 46, RST 40, INT 42, Adresse 0x5D oder 0x14. Braucht LDO-Kanal 4 mit 3,3 V |
 | WLAN-Chip ESP32-C6 (SDIO, 4 Bit) | CLK 18, CMD 19, D0 bis D3 = 17, 16, 15, 14, EN 32 |
 | Lautsprecher NS4168 (I2S) | LRCK 21, BCLK 22, DATA 23, Verstärker 30 (**low = an**) |
 | Mikrofon (PDM) | CLK 24, DATA 26, GPIO 20 auf low halten |
@@ -74,6 +132,12 @@ Panel EK79007, 1024 × 600, RGB565, MIPI-DSI mit 2 Lanes zu 900 Mbit/s. Die DSI-
 | vertikal | 23 | 10 | 12 |
 
 Pixeltakt 51 MHz. Daraus ergeben sich rechnerisch rund 56 Bilder pro Sekunde als Obergrenze für jede Animation.
+Gemessen mit LVGL und zwei vollen Bildpuffern im PSRAM: 55,9 Bilder pro Sekunde bei einem kleinen bewegten Balken. Das
+ist kein Wert für großflächige Übergänge. Rand, Farben, Bewegung und Helligkeitsregelung am Testbild per Auge geprüft.
+
+Touch-Genauigkeit, mit dem Finger auf Kreuze getippt: 18 Treffer auf alle 9 Ziele, im Mittel 5 px zu weit rechts und
+3 px zu tief, höchstens 19 px daneben. Für Tippflächen ab 44 px reicht das ohne Kalibrierung. Einmal erschien kurz nach
+dem Start eine ungeklärte Berührung bei 803,0.
 
 ## Speicher
 
@@ -90,10 +154,10 @@ esp_wifi_remote 0.16.1.
 
 | Thema | Stand |
 |---|---|
-| **Akkustand** | Die Spannung misst ein eigener Controller (STC8H1K08), nicht der P4. Er hängt laut Schaltplan am selben I2C-Bus wie der Touch, aber Protokoll und Adresse sind nicht dokumentiert. Ob sich eine Prozentanzeige auslesen lässt, zeigt erst ein I2C-Scan. Ausweichlösung: Spannungsteiler an einen freien ADC-Pin |
+| **Akkustand** | Die Spannung misst ein eigener Controller (STC8H1K08), nicht der P4. Er hängt laut Schaltplan am selben I2C-Bus wie der Touch, aber Protokoll und Adresse sind nicht dokumentiert. Im Scan antwortet 0x2F, vermutlich dieser Controller. **Offen:** Protokoll und ob er eine Spannung liefert. Dafür mit angestecktem Akku messen. Ausweichlösung: Spannungsteiler an einen freien ADC-Pin |
 | GPIO 29 | Im Schaltplan ist der zugehörige Transistor Q11 als nicht bestückt markiert und mit R184 überbrückt. crowpanel-ha schaltet den Pin trotzdem (high = an). Mitschalten schadet nicht |
 | Display-Reset | Elecrow lässt GPIO 41 ungenutzt, crowpanel-ha benutzt ihn. Beides soll funktionieren |
-| C6-Firmware | Die Werksversion reicht crowpanel-ha. Elecrow bietet eine neuere (2.12.3) an. Vor einem Wechsel prüfen, ob sie zur verwendeten `esp_hosted`-Version passt |
+| C6-Firmware | Auf dem Gerät läuft 2.12.3, also bereits die neuere Version von Elecrow. Elecrows Beispiele nutzen `esp_hosted` 2.7.0, das sich verbindet, aber vor der Abweichung warnt. Für SatinOS eine `esp_hosted`-Version ab 2.12 wählen und damit prüfen. |
 | Audio-Codecs ES8311, ES7210 | Im Schaltplan vorhanden, ihre I2S-Leitungen laut crowpanel-ha aber über unbestückte Widerstände getrennt. Nicht verwenden |
 
 ## Grenzen des Boards

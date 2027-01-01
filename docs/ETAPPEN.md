@@ -22,11 +22,11 @@ per OTA.
 - [ ] Startbildschirm mit echter Uhrzeit, Ruhemodus (Uhrzeit über das Netz läuft am Gerät, Ruhemodus fehlt)
 - [ ] Einstellungen: WLAN (mit Bildschirmtastatur), Anzeige, System (läuft am Gerät, auch das
   Verbinden und die automatische Anmeldung nach einem Neustart)
-- [ ] GitHub Actions baut und signiert bei jedem Tag (das Bauen läuft auf GitHub, Signieren
-  und Veröffentlichen sind noch nicht gelaufen)
-- [ ] Update suchen, laden, installieren, zurückkehren (Selbsttest und Rückkehr nach
-  Absturz und nach Neustart in der Probezeit am Gerät geprüft, dafür per USB eingespielt. Die Suche
-  erreicht GitHub, das Laden über das Netz ist offen)
+- [x] GitHub Actions baut und signiert bei jedem Tag (erstes Release: v0.1.0-beta.1)
+- [ ] Update suchen, laden, installieren, zurückkehren (v0.1.0-beta.1 kam am 2027-01-01 per
+  OTA aufs Gerät. Selbsttest und Rückkehr nach Absturz und nach Neustart in der Probezeit am Gerät geprüft, dafür per USB
+  eingespielt. Offen: kaputte Version per OTA, Strom ziehen beim Laden, Knopf „Zur vorherigen Version“, nachts
+  installieren)
 
 **Abnahme:** v0.1.1 kommt per OTA an. Eine absichtlich kaputte Testversion startet nicht, und das Display kehrt von selbst
 zur vorherigen zurück. Strom ziehen während des Ladens schadet nicht.

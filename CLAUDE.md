@@ -55,6 +55,12 @@ Zusatzmonitor, Reihenfolge der Etappen ab Etappe 2, Lizenz (noch keine gewählt)
 GitHub Actions baut jeden Push (`.github/workflows/firmware.yml`). Sitzungen in der Cloud pushen ihren Zweig und lesen dort das
 Ergebnis. Versionen herausgeben: `docs/RELEASE.md`. Ein grüner Lauf heißt nur „baut“, nicht „am Gerät getestet“.
 
+- Aus der Cloud ist das Gerät nicht erreichbar. Getestet wird mit einer Beta-Version, die der Nutzer am Display über
+  Einstellungen > Updates (Kanal Beta) installiert. Was er zurückmeldet, zählt als Messwert.
+- Releases sind öffentlich: nur nach ausdrücklichem Ja des Nutzers auslösen.
+- Commits mit GitHub-noreply-Adresse anlegen, nie mit einer echten E-Mail-Adresse.
+- `dependencies.lock` und die Version der Komponentenverwaltung in `firmware.yml` gehören zusammen (derzeit 2.5.3).
+
 ## Bauen unter Windows
 
 Repo in einen kurzen Pfad ohne Leerzeichen klonen, zum Beispiel `C:\dev\SatinOS`.

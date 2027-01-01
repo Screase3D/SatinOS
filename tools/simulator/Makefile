@@ -8,7 +8,7 @@ L := -DLV_CONF_SKIP -DLV_USE_QRCODE=1 -DLV_COLOR_DEPTH=16 -DLV_USE_STDLIB_MALLOC
 W := -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
 I := -Iinc -I$(R)/components/ui/include -I$(R)/components/ui/assets -I$(R)/components/ui -I$(R)/components/board/include -I$(R)/components/system/include
 Q := $(filter-out %flackertest.c,$(wildcard $(R)/components/ui/*.c)) $(wildcard $(R)/components/ui/assets/*.c) \
-     $(R)/components/system/sys_meldung.c $(R)/components/system/sys_datei.c attrappen.c sim.c
+     $(R)/components/system/sys_meldung.c $(R)/components/system/sys_datei.c $(R)/components/system/sys_vt.c attrappen.c sim.c
 O := $(patsubst %.c,bau/o/%.o,$(notdir $(Q)))
 VPATH := $(R)/components/ui:$(R)/components/ui/assets:$(R)/components/system:.
 export ASAN_OPTIONS := detect_leaks=0
@@ -35,6 +35,18 @@ bau/web: web/web.c $(R)/components/system/sys_web.c $(R)/components/system/sys_d
 	@mkdir -p bau fs/daten fs/sd
 	printf '.global _binary_index_html_start\n_binary_index_html_start:\n.incbin "$(R)/components/system/web/index.html"\n.byte 0\n.section .note.GNU-stack,"",%%progbits\n' > bau/index.S
 	gcc $(S) $(W) -no-pie -Iweb/inc -Iinc -I$(R)/components/board/include -I$(R)/components/system/include web/web.c $(R)/components/system/sys_datei.c bau/index.S -o $@ -lpthread
+
+# Terminal gegen einen echten sshd, siehe ssh/test.sh. MBEDTLS zeigt auf ein gebautes mbedTLS 3.6.
+MBEDTLS ?= bau/mbedtls
+MBEDTLS_LIB ?= $(MBEDTLS)/library
+ssh: bau/ssh
+	ssh/test.sh bau/ssh
+SSH2 := $(filter-out %/mbedtls.c %/blowfish.c,$(wildcard $(R)/components/libssh2/src/*.c))
+bau/ssh: ssh/ssh.c $(wildcard ssh/inc/*.h ssh/inc/freertos/*.h) $(addprefix $(R)/components/system/,sys_terminal.c sys_server.c sys_vt.c) $(SSH2)
+	@mkdir -p bau/ssh2
+	cd bau/ssh2 && gcc -g -O1 -fsanitize=address -w -DHAVE_CONFIG_H -I$(abspath $(R)/components/libssh2/include) -I$(abspath $(R)/components/libssh2/src) -I$(abspath $(MBEDTLS))/include -c $(abspath $(SSH2))
+	gcc $(S) $(W) -Issh/inc -Iinc -I$(R)/components/board/include -I$(R)/components/system/include -I$(R)/components/libssh2/include -I$(MBEDTLS)/include \
+	    ssh/ssh.c $(addprefix $(R)/components/system/,sys_terminal.c sys_server.c sys_vt.c) bau/ssh2/*.o -o $@ $(MBEDTLS_LIB)/libmbedcrypto.a -lpthread
 
 bilder: oberflaeche
 	$(PYTHON) png.py
@@ -66,4 +78,4 @@ bau/lv/%.o: $(LVGL)/%.c
 	@gcc -O2 -g $(L) -I$(LVGL) -w -c $< -o $@
 
 -include $(wildcard bau/o/*.d)
-.PHONY: pruefen streng oberflaeche ton web bilder
+.PHONY: pruefen streng oberflaeche ton web ssh bilder

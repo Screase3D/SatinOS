@@ -124,7 +124,7 @@ void ui_liste_zeigen(lv_obj_t *liste, int nr);     /* hinrollen */
 
 typedef enum {
     UI_START, UI_APPS, UI_MITTEILUNGEN, UI_UHR, UI_TOOLS, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF, UI_LEISTE, /* Knöpfe der Leiste */
-    UI_KALENDER = UI_LEISTE, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_UPDATES,
+    UI_KALENDER = UI_LEISTE, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_UPDATES, UI_TERMINAL,
     UI_RUHEMODUS, UI_SPERRE, UI_BEREICHE
 } ui_bereich_t;
 
@@ -158,6 +158,7 @@ lv_obj_t *ui_musik(void);
 lv_obj_t *ui_rekorder(void);
 lv_obj_t *ui_dateien(void);
 lv_obj_t *ui_updates(void);
+lv_obj_t *ui_terminal(void);
 lv_obj_t *ui_ruhemodus(void);
 void ui_flackertest(void); /* nur mit CONFIG_SATINOS_ENTWICKLUNG */
 void ui_einstellungen_bereich(const char *name); /* welcher Bereich beim Öffnen gewählt ist */
@@ -182,13 +183,15 @@ void ui_pin_waehlen(void);     /* neue PIN zweimal eingeben */
 /* Bildschirmtastatur auf y 292 bis 584. taste bekommt das Zeichen, "\b" für Löschen und "\n" für die Taste rechts unten. */
 typedef void (*ui_taste_cb_t)(const char *zeichen);
 void ui_tastatur(lv_obj_t *seite, const char *letzte, ui_taste_cb_t taste);
+/* Dieselbe mit flacheren Tasten, darüber bleibt von y 300 bis 346 Platz. Liefert die Tafel. */
+lv_obj_t *ui_tastatur_terminal(lv_obj_t *seite, ui_taste_cb_t taste);
 /* Text von außen, als hätte ihn jemand getippt. Ohne offene Tastatur passiert nichts. */
 void ui_tastatur_text(const char *text);
 void ui_tastatur_gross(bool an); /* nächster Buchstabe groß */
 
 typedef struct {
     const char *titel, *hinweis, *vorgabe, *knopf;
-    int mindestens, hoechstens; /* Zeichen, höchstens 64 */
+    int mindestens, hoechstens; /* Zeichen, höchstens 128 */
     bool geheim;
     ui_bereich_t leiste;
     /* Bekommt den Text, bei Abbruch NULL. Danach zeigt es selbst eine Seite. */
@@ -238,3 +241,9 @@ void ui_protokoll_seite(lv_obj_t *s);
 void ui_pins_seite(lv_obj_t *s);
 void ui_web_seite(lv_obj_t *s);
 void ui_web_start(void);
+
+/* ---- Terminal (ui_terminal.c, ui_server.c) ---- */
+
+void ui_server_seite(lv_obj_t *s);      /* Auswahl, wohin */
+void ui_server_verbinden(void);         /* noch einmal zum zuletzt gewählten Ziel */
+void ui_befehle(void);                  /* gespeicherte Befehle zum Antippen */

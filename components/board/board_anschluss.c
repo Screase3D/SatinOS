@@ -116,6 +116,10 @@ bool board_pin_geeicht(void) { return s_eichung != NULL; }
 /* ---- UART ---- */
 
 static const struct { uart_port_t port; int tx, rx; } BUCHSE[] = { { UART_NUM_1, PIN_J2_TX, PIN_J2_RX }, { UART_NUM_3, PIN_J10_TX, PIN_J10_RX } };
+#define TEXT_(x) #x
+#define TEXT(x) TEXT_(x)
+const char *const BOARD_BUCHSEN[2] = { "J2: TX an GPIO " TEXT(PIN_J2_TX) ", RX an GPIO " TEXT(PIN_J2_RX),
+                                       "J10: TX an GPIO " TEXT(PIN_J10_TX) ", RX an GPIO " TEXT(PIN_J10_RX) };
 static int s_offen = -1;
 
 esp_err_t board_seriell_start(int buchse, int baud)

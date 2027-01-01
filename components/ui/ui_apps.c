@@ -13,10 +13,11 @@ static const ui_app_t APPS[UI_BEREICHE] = {
     [UI_TOOLS] = { "Tools", &ui_icon_tools, &ui_icon_tools_g, UI_AKZENT_TOOLS },
     [UI_MITTEILUNGEN] = { "Mitteilungen", &ui_icon_bell, &ui_icon_bell_g, 0xB79BFF },
     [UI_UPDATES] = { "Updates", &ui_icon_neu, &ui_icon_neu_g, UI_AKZENT_TOOLS },
+    [UI_TERMINAL] = { "Terminal", &ui_icon_terminal, &ui_icon_terminal_g, 0xB4C2CC },
     [UI_EINSTELLUNGEN] = { "Einstellungen", &ui_icon_gear, &ui_icon_gear_g, 0xB4C2CC },
 };
 static const uint8_t ORDNUNG[] = { UI_UHR, UI_KALENDER, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN,
-                                   UI_TOOLS, UI_MITTEILUNGEN, UI_UPDATES, UI_EINSTELLUNGEN };
+                                   UI_TERMINAL, UI_TOOLS, UI_MITTEILUNGEN, UI_EINSTELLUNGEN };
 
 const ui_app_t *ui_app(ui_bereich_t b) { return b < UI_BEREICHE && APPS[b].name ? &APPS[b] : NULL; }
 

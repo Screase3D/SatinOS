@@ -75,6 +75,7 @@ bool board_pin_misst(int i);
 bool board_pin_geeicht(void);
 
 /* UART-Buchsen: 0 ist J2, 1 ist J10. 8 Datenbits, keine Parität, 1 Stoppbit. Nur eine zur Zeit. */
+extern const char *const BOARD_BUCHSEN[2]; /* Name und Pins */
 esp_err_t board_seriell_start(int buchse, int baud);
 int board_seriell_lesen(void *ziel, int platz, int ms);
 int board_seriell_schreiben(const void *daten, int anzahl);

@@ -52,7 +52,7 @@ SCHRIFTEN = [
 
 # Feste Breite für das Terminal: Zeichen genau 10 px breit, mit Rahmen- und Blockzeichen
 MONO = TEXT + [c for c in range(0x2500, 0x2580)] + [c for c in range(0x2580, 0x25A0)] + \
-       [ord(c) for c in "←↑→↓✓✔✗✘●○■□▪▶◀▲▼◆…•λπ│⋮"]
+       [ord(c) for c in "←↑→↓√×❯⚠●○■□▪▶◀▲▼◆…•λπ│⋮"]
 MONO_BREITE = 10
 SCHRIFTEN.append(("ui_mono_16", "JetBrainsMono", 400, 16, MONO, 0))
 
@@ -84,6 +84,7 @@ EIGENE = {
     "sanduhr": "M6.500 3.500h11M6.500 20.500h11M7.500 3.500c0 5 3.500 6 4.500 8.500 1-2.500 4.500-3.500 4.500-8.500M7.500 20.500c0-5 3.500-6 4.500-8.500 1 2.500 4.500 3.500 4.500 8.500",
     "punkt": "M12 11.500h.01M12 12h.01",
     "terminal": "M3.500 5h17v14h-17zM7 9.500l3 2.500-3 2.500M12.500 14.500h4.500",
+    "tools": "M3.500 8.500h17V19h-17zM8.500 8.500V5h7v3.500M3.500 13H10M14 13h6.500M10 11.500h4v3.500h-4z",
     "pins": "M5 4h14v16H5zM9.500 8h.01M14.500 8h.01M9.500 12h.01M14.500 12h.01M9.500 16h.01M14.500 16h.01",
     "test": "M3 12.500h4l2.500-7 4.500 13 2.500-6H21",
     "qr": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500H14zM20 14v6h-3",

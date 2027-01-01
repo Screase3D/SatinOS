@@ -3,6 +3,7 @@ size_t __sanitizer_get_current_allocated_bytes(void);
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "attrappen.h"
 #include "sys_werte.h"
 #include "sys_meldung.h"
@@ -53,8 +54,30 @@ int main(int argc, char **argv)
     laufen(1500, 50); bild("start_ohne_uhr"); PRUEFE("Absturz gemeldet", enth(lv_layer_top(), "Nach einem Fehler")); laufen(6500, 50); sys_meldungen_gelesen();
     s_jetzt = um(2027, 1, 1, 13, 52, 0); laufen(2000, 50);
     PRUEFE("Uhr gestellt", da("13:52") && da("Freitag, 1. Januar"));
-    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "updates" };
-    for (int i = 0; i < 15; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
+    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "updates", "server_leer" };
+    for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
+
+    /* Terminal */
+    ui_oeffnen(UI_TERMINAL); laufen(100, 20); tipp("J10"); laufen(50, 10); PRUEFE("Buchse gemerkt", sys_wert("buchse", 0) == 1 && da("GPIO 34"));
+    tipp("Neuer Server"); laufen(50, 10); web_text("pi@heimserver"); PRUEFE("Text aus dem Browser", da("pi@heimserver")); tipp("Weiter"); laufen(50, 10); bild("server"); PRUEFE("Server angelegt", sys_server_anzahl() == 1 && da("heimserver") && da("pi"));
+    tipp("Neuer Server"); laufen(50, 10); web_text("192.0.2.5:2222"); tipp("Weiter"); laufen(50, 10); tasten("root"); tipp("Speichern"); laufen(50, 10); { sys_server_t v; sys_server(1, &v); PRUEFE("Port erkannt", v.port == 2222 && !strcmp(v.benutzer, "root")); }
+    tipp("Name"); laufen(50, 10); for (int i = 0; i < 12; i++) tipp("Löschen"); tasten("router"); tipp("Speichern"); laufen(50, 10); PRUEFE("umbenannt", da("router"));
+    tipp("Schlüssel"); laufen(50, 10); tipp("Anzeigen"); laufen(50, 10); tipp("Schlüssel anlegen"); laufen(50, 10); bild("schluessel"); PRUEFE("Schlüssel", da("ecdsa-sha2")); tipp("Zeile als Datei speichern"); laufen(50, 10); tippen(134, 42); laufen(3000, 50); bild("server_schluessel");
+    tipp("Löschen"); laufen(50, 10); tipp("Löschen"); laufen(50, 10); PRUEFE("gelöscht", sys_server_anzahl() == 1);
+    tipp("Verbinden"); laufen(50, 10); tasten("geheim"); tipp("Verbinden"); laufen(100, 20); bild("term_verbindet"); PRUEFE("verbindet", da("Verbindet mit heimserver"));
+    s_term.zustand = SYS_TERM_FRAGT; laufen(100, 20); bild("term_fragt"); s_term.geaendert = true; s_term.zustand = SYS_TERM_VERBINDET; laufen(100, 20); s_term.zustand = SYS_TERM_FRAGT; laufen(100, 20); bild("term_geaendert"); tipp("Neuem Schlüssel vertrauen"); laufen(100, 20); PRUEFE("läuft", s_term.zustand == SYS_TERM_LAEUFT && !da("Vorsicht"));
+    term_zeigt("Linux heimserver 6.12.9 aarch64\r\n\r\nLetzte Anmeldung: Fr 1. Jan 13:40\r\n\033[1;32mpi@heimserver\033[0m:\033[1;34m~\033[0m $ ls\r\n\033[1;34mBackup\033[0m  \033[1;34mBilder\033[0m  compose.yml  \033[1;31malt.tar.gz\033[0m  \033[30;42mtmp\033[0m  漢字 größe\r\n\033[1;32mpi@heimserver\033[0m:\033[1;34m~\033[0m $ "); laufen(100, 20); bild("term");
+    tipp("l"); tipp("s"); tipp("Enter"); PRUEFE("Tasten", !strcmp(s_gesendet, "ls\r")); s_gesendet[0] = 0; tipp("Strg"); bild("term_strg"); tipp("c"); tipp("c"); tipp("Alt"); tipp("x"); tipp("Esc"); tipp("Tab"); tipp("Löschen"); PRUEFE("Strg, Alt, Esc", !strcmp(s_gesendet, "\003c\033x\033\t\177")); s_gesendet[0] = 0;
+    tippen(970 - 74 * 0, 323); tippen(897, 323); PRUEFE("Pfeile", !strcmp(s_gesendet, "\033[C\033[A"));
+    for (int i = 1; i <= 60; i++) { char z[40]; snprintf(z, sizeof z, "Zeile %d\r\n", i); term_zeigt(z); } laufen(100, 20); ziehen(400, 60, 400, 240); bild("term_verlauf"); term_zeigt("neu\r\n"); laufen(100, 20); tipp("a"); laufen(50, 10);
+    tippen(966, 114); laufen(100, 20); { s_gezeichnet = 0; laufen(3000, 33); printf("        Terminal im Leerlauf: %ld Pixel/s\n", s_gezeichnet / 3); }
+    { FILE *f = fopen("vt/htop.bin", "rb"); char *b = calloc(1, 200000); if (f) { b[fread(b, 1, 199999, f)] = 0; fclose(f); } term_zeigt("\033[?1049h\033[H"); term_zeigt("\033[1;30;46m  PID USER      PR  NI    VIRT    RES  %CPU  %MEM     ZEIT+ BEFEHL              \033[0m\r\n"); for (int i = 0; i < 20; i++) { char z[120]; snprintf(z, sizeof z, "\033[%dm%5d pi        20   0  %6d %6d  %4.1f   %3.1f   0:0%d.12 prozess-%d\033[0m\r\n", i == 3 ? 7 : 0, 100 + i * 37, 9000 + i * 71, 3000 + i * 13, 20.0 / (i + 1), 3.0 / (i + 1), i % 10, i); term_zeigt(z); } term_zeigt("┌─────┬─────┐\r\n│ ✓ ✗ ❯ ⚠ ⠋ │ 85% │\r\n└─────┴─────┘ ▁▂▃▄▅▆▇█"); free(b); } laufen(100, 20); bild("term_gross");
+    s_gesendet[0] = 0; ziehen(400, 300, 400, 240); PRUEFE("Wischen schickt Pfeile", strstr(s_gesendet, "\033[B") != NULL); term_zeigt("\033[?1000;1006h"); laufen(100, 20); s_gesendet[0] = 0; tippen(126 + 55, 26 + 45); PRUEFE("Mausklick", !strcmp(s_gesendet, "\033[<0;6;3M\033[<0;6;3m")); term_zeigt("\033[?1049l\033[?1000l"); laufen(100, 20);
+    ui_oeffnen(UI_START); laufen(300, 50); PRUEFE("läuft weiter", s_term.zustand == SYS_TERM_LAEUFT); ui_oeffnen(UI_TERMINAL); laufen(100, 20); tippen(400, 300); laufen(100, 20); PRUEFE("Tippen holt die Tastatur", da("Enter"));
+    tippen(966, 178); laufen(100, 20); bild("befehle"); PRUEFE("Befehle", da("df -h")); tipp("Neuer Befehl"); laufen(50, 10); tasten("top"); tipp("Speichern"); laufen(50, 10); s_gesendet[0] = 0; tipp("df -h"); laufen(50, 10); PRUEFE("Befehl geschickt", !strcmp(s_gesendet, "df -h\r"));
+    tippen(966, 242); laufen(100, 20); PRUEFE("Verlauf gespeichert", !access("fs/sd/SatinOS/Terminal 1.txt", 0)); laufen(3000, 50);
+    strcpy(s_term.meldung, "Verbindung verloren"); s_term.zustand = SYS_TERM_ENDE; laufen(100, 20); bild("term_ende"); tipp("Neu verbinden"); laufen(50, 10); tasten("geheim"); tipp("Verbinden"); s_term.zustand = SYS_TERM_LAEUFT; laufen(100, 20); tippen(966, 50); laufen(50, 10); bild("term_trennen"); tipp("Trennen"); laufen(200, 20); PRUEFE("zurück zur Auswahl", da("Neuer Server"));
+    { ui_oeffnen(UI_START); laufen(500, 50); size_t vor = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 20; i++) { ui_oeffnen(UI_TERMINAL); laufen(60, 20); ui_befehle(); laufen(60, 20); ui_oeffnen(UI_START); laufen(60, 20); } laufen(500, 50); size_t nach = __sanitizer_get_current_allocated_bytes(); printf("        Terminal: %zd Byte mehr\n", nach - vor); PRUEFE("Terminal ohne Leck", nach < vor + 4000); }
 
     /* Aufgaben */
     ui_oeffnen(UI_AUFGABEN); laufen(100, 20); tipp("Neue Aufgabe"); laufen(50, 10); tasten("Milch holen"); bild("eingabe"); tipp("Fertig");

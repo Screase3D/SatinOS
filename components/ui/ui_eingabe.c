@@ -6,7 +6,7 @@
 #include "ui_intern.h"
 
 #define TASTEN 41
-#define MAX_TEXT 64
+#define MAX_TEXT 128
 
 enum { T_GROSS, T_LOESCHEN, T_EBENE, T_LEER, T_FERTIG, T_ZEICHEN };
 
@@ -20,6 +20,7 @@ static const char *const ZEICHEN[3][4] = {
 static struct {
     int ebene, anzahl;
     bool gross, qwerty, von_selbst;
+    int hoehe;
     lv_obj_t *tafel;
     ui_taste_cb_t taste;
     struct { lv_obj_t *o; uint8_t art, reihe, stelle; } tasten[TASTEN];
@@ -117,7 +118,7 @@ static void taste(lv_event_t *e)
 static void taste_anlegen(lv_obj_t *p, float *x, int y, float w, int art, int reihe, int stelle, const char *text)
 {
     const int i = s_t.anzahl++, links = lroundf(*x), rechts = lroundf(*x + w);
-    lv_obj_t *o = ui_knopf(p, links, y, rechts - links, 60, art == T_FERTIG ? UI_AKZENT_SYSTEM : 0,
+    lv_obj_t *o = ui_knopf(p, links, y, rechts - links, s_t.hoehe, art == T_FERTIG ? UI_AKZENT_SYSTEM : 0,
                            art == T_ZEICHEN ? &ui_figtree_600_22 : &ui_figtree_600_18, text, NULL, NULL);
     lv_obj_set_style_radius(o, 17, 0);
     lv_obj_set_style_border_width(o, 0, 0);
@@ -154,29 +155,45 @@ void ui_tastatur_text(const char *t)
     }
 }
 
+static void anlegen(lv_obj_t *p, const char *letzte, ui_taste_cb_t cb, const int y[4], int hoehe);
+
 void ui_tastatur(lv_obj_t *s, const char *letzte, ui_taste_cb_t cb)
+{
+    anlegen(ui_glas(s, 112, 292, 896, 292, 30), letzte, cb, (const int[]){ 305, 374, 443, 511 }, 60);
+}
+
+lv_obj_t *ui_tastatur_terminal(lv_obj_t *s, ui_taste_cb_t cb)
+{
+    lv_obj_t *p = ui_glas(s, 112, 292, 896, 292, 30);
+    anlegen(p, "Enter", cb, (const int[]){ 352, 410, 468, 526 }, 52);
+    s_t.von_selbst = false;
+    return p;
+}
+
+static void anlegen(lv_obj_t *p, const char *letzte, ui_taste_cb_t cb, const int y[4], int hoehe)
 {
     memset(&s_t, 0, sizeof s_t);
     s_t.taste = cb;
     s_t.qwerty = sys_wert("qwerty", 0);
     s_t.von_selbst = sys_wert("auto_gross", 1);
-    lv_obj_t *p = s_t.tafel = ui_glas(s, 112, 292, 896, 292, 30);
+    s_t.hoehe = hoehe;
+    s_t.tafel = p;
     lv_obj_add_event_cb(p, tastatur_weg, LV_EVENT_DELETE, NULL);
     const float eins = (870 - 80) / 11.0f, drei = (870 - 72) / 11.1f, vier = (870 - 32) / 10.1f;
     for (int r = 0; r < 2; r++) {
         float x = 125;
-        for (int i = 0; i < 11; i++) taste_anlegen(p, &x, 305 + r * 69, eins, T_ZEICHEN, r, i, "");
+        for (int i = 0; i < 11; i++) taste_anlegen(p, &x, y[r], eins, T_ZEICHEN, r, i, "");
     }
     float x = 125;
-    taste_anlegen(p, &x, 443, drei * 1.55f, T_GROSS, 0, 0, "Groß");
-    for (int i = 0; i < 8; i++) taste_anlegen(p, &x, 443, drei, T_ZEICHEN, 2, i, "");
-    taste_anlegen(p, &x, 443, drei * 1.55f, T_LOESCHEN, 0, 0, "Löschen");
+    taste_anlegen(p, &x, y[2], drei * 1.55f, T_GROSS, 0, 0, "Groß");
+    for (int i = 0; i < 8; i++) taste_anlegen(p, &x, y[2], drei, T_ZEICHEN, 2, i, "");
+    taste_anlegen(p, &x, y[2], drei * 1.55f, T_LOESCHEN, 0, 0, "Löschen");
     x = 125;
-    taste_anlegen(p, &x, 511, vier * 1.55f, T_EBENE, 0, 0, "123");
-    taste_anlegen(p, &x, 511, vier, T_ZEICHEN, 3, 0, "");
-    taste_anlegen(p, &x, 511, vier * 5, T_LEER, 0, 0, "Leerzeichen");
-    taste_anlegen(p, &x, 511, vier, T_ZEICHEN, 3, 1, "");
-    taste_anlegen(p, &x, 511, vier * 1.55f, T_FERTIG, 0, 0, letzte);
+    taste_anlegen(p, &x, y[3], vier * 1.55f, T_EBENE, 0, 0, "123");
+    taste_anlegen(p, &x, y[3], vier, T_ZEICHEN, 3, 0, "");
+    taste_anlegen(p, &x, y[3], vier * 5, T_LEER, 0, 0, "Leerzeichen");
+    taste_anlegen(p, &x, y[3], vier, T_ZEICHEN, 3, 1, "");
+    taste_anlegen(p, &x, y[3], vier * 1.55f, T_FERTIG, 0, 0, letzte);
     tasten_beschriften();
 }
 

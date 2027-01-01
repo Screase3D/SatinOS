@@ -1,0 +1,6 @@
+#pragma once
+#include <stdio.h>
+#define ESP_LOGI(t, f, ...) fprintf(stderr, "I %s: " f "\n", t, ##__VA_ARGS__)
+#define ESP_LOGW ESP_LOGI
+#define ESP_LOGE ESP_LOGI
+#define esp_err_to_name(e) ((e) ? "Fehler" : "ok")

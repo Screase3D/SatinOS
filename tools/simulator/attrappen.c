@@ -87,3 +87,26 @@ const uint8_t BOARD_PINS[BOARD_PIN_ANZAHL] = { 2, 3, 4, 5, 25, 49, 50, 51, 52, 5
 esp_err_t board_pin_setzen(int i, board_pin_t a, int w) { s_pi[i].a = a; s_pi[i].w = w; return 0; } board_pin_t board_pin_art(int i) { return s_pi[i].a; } int board_pin_lesen(int i) { return s_pi[i].a == BOARD_PIN_FREI ? -1 : s_pi[i].a == BOARD_PIN_MESSEN ? 1653 : s_pi[i].w; } bool board_pin_misst(int i) { return BOARD_PINS[i] >= 49; } bool board_pin_geeicht(void) { return true; }
 static bool s_wan; static sys_web_bedienung_t s_wb; void sys_web_schalten(bool an) { s_wan = an; } void sys_web_abmelden(void) {} void sys_web_bedienung(const sys_web_bedienung_t *b) { s_wb = *b; } void web_text(const char *t) { s_wb.text(t); }
 void sys_web_stand(sys_web_stand_t *z) { *z = (sys_web_stand_t){ .an = s_wan, .laeuft = s_wan, .adresse = "http://192.0.2.10", .code = "123456", .angemeldet = 1, .rest_min = 30 }; }
+
+/* Terminal: der echte Emulator, aber niemand am anderen Ende */
+const char *const BOARD_BUCHSEN[2] = { "J2: TX an GPIO 47, RX an GPIO 48", "J10: TX an GPIO 34, RX an GPIO 33" };
+sys_term_stand_t s_term; char s_gesendet[4000]; static vt_t *s_vt; static int s_tsp = 80, s_tze = 24;
+static sys_server_t s_srv[SYS_SERVER_MAX]; static int s_srvn; static char s_zeile[SYS_SCHLUESSEL_ZEILE];
+int sys_server_anzahl(void) { return s_srvn; } bool sys_server(int i, sys_server_t *z) { if (i < 0 || i >= s_srvn) return false; *z = s_srv[i]; return true; }
+bool sys_server_setzen(int i, const sys_server_t *s) { if (i > s_srvn || i >= SYS_SERVER_MAX) return false; s_srv[i] = *s; if (i == s_srvn) s_srvn++; return true; }
+void sys_server_loeschen(int i) { memmove(&s_srv[i], &s_srv[i + 1], (s_srvn-- - i - 1) * sizeof *s_srv); }
+void sys_schluessel_zeile(char *z, size_t n) { strlcpy(z, s_zeile, n); } bool sys_schluessel_neu(void) { strcpy(s_zeile, "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEXAMPLEONLYexampleonlyEXAMPLEONLYexampleonlyEXAMPLEONLYexampleonlyEXAMPLEONLYexampleonlyEXAM= satinos"); return true; }
+void sys_abdruck_text(const uint8_t a[32], char z[52]) { strcpy(z, "SHA256:BeispielBeispielBeispielBeispielBeispielBei"); }
+static void antwort(void *e, const char *t, size_t n) { sys_term_senden(t, n); }
+static bool anfang(bool ser, int nr, const char *n) { vt_weg(s_vt); s_vt = vt_neu(s_tsp, s_tze, 200, antwort, NULL); s_term = (sys_term_stand_t){ .zustand = SYS_TERM_VERBINDET, .seriell = ser, .nr = nr }; strlcpy(s_term.name, n, 40); s_gesendet[0] = 0; return true; }
+bool sys_term_ssh(int i, const char *p) { printf("        ssh %s@%s:%d %s\n", s_srv[i].benutzer, s_srv[i].adresse, s_srv[i].port, p ? p : "(gespeichert)"); return anfang(false, i, s_srv[i].name); }
+bool sys_term_seriell(int b, int baud, sys_zeilenende_t e) { (void)e; char n[40]; snprintf(n, 40, "Buchse %d, %d Baud", b, baud); anfang(true, b, n); s_term.zustand = SYS_TERM_LAEUFT; return true; }
+void sys_term_vertrauen(bool ja) { s_term.zustand = ja ? SYS_TERM_LAEUFT : SYS_TERM_ENDE; if (!ja) strcpy(s_term.meldung, "Abgebrochen"); }
+void sys_term_trennen(void) { if (s_term.zustand && s_term.zustand != SYS_TERM_ENDE) { s_term.zustand = SYS_TERM_ENDE; strcpy(s_term.meldung, "Getrennt"); } }
+void sys_term_schliessen(void) { if (s_term.zustand != SYS_TERM_ENDE) return; vt_weg(s_vt); s_vt = NULL; s_term.zustand = SYS_TERM_AUS; }
+void sys_term_stand(sys_term_stand_t *z) { *z = s_term; } void term_zeigt(const char *t) { vt_schreiben(s_vt, t, strlen(t)); }
+void sys_term_senden(const char *t, size_t n) { const size_t l = strlen(s_gesendet); if (s_term.zustand == SYS_TERM_LAEUFT && l + n < sizeof s_gesendet) { memcpy(s_gesendet + l, t, n); s_gesendet[l + n] = 0; } }
+void sys_term_taste(vt_taste_t t, bool a, bool s) { char z[16]; sys_term_senden(z, vt_taste(s_vt, t, a, s, z)); }
+bool sys_term_maus(int k, int x, int y, bool d) { char z[32]; const int n = vt_maus(s_vt, k, x, y, d, z); sys_term_senden(z, n); return n; }
+void sys_term_groesse(int x, int y) { s_tsp = x; s_tze = y; if (s_vt) vt_groesse(s_vt, x, y); }
+const vt_t *sys_term_sperren(void) { return s_vt; } void sys_term_freigeben(void) {}

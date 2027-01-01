@@ -28,6 +28,7 @@ lv_obj_t *ui_apps(void)
     lv_obj_t *s = ui_seite_beginnen();
     ui_leiste(s, UI_APPS);
     ui_kopf(s, "Apps");
+    ui_suchknopf(s);
     lv_obj_t *k = ui_glas(s, UI_KARTE_GANZ);
     for (int i = 0; i < (int)sizeof ORDNUNG; i++) {
         const ui_app_t *a = &APPS[ORDNUNG[i]];

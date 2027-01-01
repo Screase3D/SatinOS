@@ -124,7 +124,7 @@ void ui_liste_zeigen(lv_obj_t *liste, int nr);     /* hinrollen */
 
 typedef enum {
     UI_START, UI_APPS, UI_MITTEILUNGEN, UI_UHR, UI_TOOLS, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF, UI_LEISTE, /* Knöpfe der Leiste */
-    UI_KALENDER = UI_LEISTE, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_UPDATES, UI_TERMINAL,
+    UI_KALENDER = UI_LEISTE, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_UPDATES, UI_TERMINAL, UI_SUCHE,
     UI_RUHEMODUS, UI_SPERRE, UI_BEREICHE
 } ui_bereich_t;
 
@@ -159,9 +159,11 @@ lv_obj_t *ui_rekorder(void);
 lv_obj_t *ui_dateien(void);
 lv_obj_t *ui_updates(void);
 lv_obj_t *ui_terminal(void);
+lv_obj_t *ui_suche(void);
 lv_obj_t *ui_ruhemodus(void);
 void ui_flackertest(void); /* nur mit CONFIG_SATINOS_ENTWICKLUNG */
 void ui_einstellungen_bereich(const char *name); /* welcher Bereich beim Öffnen gewählt ist */
+void ui_einrichten(bool an);   /* Ersteinrichtung, Schritt für Schritt auf der Seite der Einstellungen */
 
 /* ---- Licht, Ruhemodus, Sperre (ui_ruhemodus.c, ui_sperre.c) ---- */
 
@@ -247,3 +249,17 @@ void ui_web_start(void);
 void ui_server_seite(lv_obj_t *s);      /* Auswahl, wohin */
 void ui_server_verbinden(void);         /* noch einmal zum zuletzt gewählten Ziel */
 void ui_befehle(void);                  /* gespeicherte Befehle zum Antippen */
+
+/* ---- Suche (ui_suche.c). Jeder Bereich liefert seine Einträge und öffnet sie. ---- */
+
+void ui_suchknopf(lv_obj_t *seite);     /* Lupe im Kopf */
+typedef struct { const char *name, *bereich, *auch; } ui_einstellung_t; /* auch: andere Wörter dafür */
+const ui_einstellung_t *ui_einstellung(int i); /* NULL nach der letzten */
+void ui_einstellung_oeffnen(int i);
+const ui_werkzeug_t *ui_werkzeug_nr(int i);
+bool ui_termin(int i, ui_eintrag_t *ziel);
+void ui_termin_oeffnen(int i);
+bool ui_aufgabe(int i, ui_eintrag_t *ziel);
+void ui_notiz_oeffnen(int nummer);      /* die des Dateinamens */
+void ui_server_waehlen(int i);
+void ui_datei_oeffnen(bool sd, const char *pfad, bool ordner); /* pfad ab der Wurzel, mit / am Anfang */

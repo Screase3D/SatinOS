@@ -142,11 +142,13 @@ static void fuellen(int nr, ui_eintrag_t *z)
     z->aktiv = s_nr[nr] == s_offen;
 }
 
-static void getippt(int nr, ui_teil_t teil)
+void ui_notiz_oeffnen(int nr)
 {
-    s_offen = s_nr[nr];
+    s_offen = nr;
     ui_oeffnen(UI_NOTIZEN);
 }
+
+static void getippt(int nr, ui_teil_t teil) { ui_notiz_oeffnen(s_nr[nr]); }
 
 static void neue(lv_event_t *e)
 {

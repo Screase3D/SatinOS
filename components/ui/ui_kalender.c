@@ -392,6 +392,27 @@ static void eintrag(int nr, ui_eintrag_t *z)
     z->aktiv = s_heute[nr] == s_index;
 }
 
+bool ui_termin(int i, ui_eintrag_t *z)
+{
+    if (i >= s_anzahl) return false;
+    const termin_t *e = &s_termine[i];
+    strlcpy(z->titel, e->titel, sizeof z->titel);
+    snprintf(z->rechts, sizeof z->rechts, "%s%d. %s %d", e->wdh ? "seit " : "", e->tag, UI_MONATE[e->monat - 1], e->jahr);
+    return true;
+}
+
+void ui_termin_oeffnen(int i)
+{
+    if (i < s_anzahl) {
+        s_index = i;
+        s_entwurf = s_termine[i];
+        s_tag = (tag_t){ s_entwurf.jahr, s_entwurf.monat, s_entwurf.tag };
+        s_jahr = s_tag.j;
+        s_monat = s_tag.m;
+    }
+    ui_oeffnen(UI_KALENDER);
+}
+
 lv_obj_t *ui_kalender(void)
 {
     ui_zeit_t z;

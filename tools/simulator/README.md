@@ -13,6 +13,10 @@ python3 png.py bogen.png start uhr musik tools
 `make web && bau/web` startet den Browserzugriff aus `sys_web.c` auf http://127.0.0.1:8088 (Code 123456, Dateien in `fs/`).
 Nach einer Änderung der LVGL-Schalter im Makefile einmal `rm -rf bau`.
 
+`make bau/ssh && ssh/test.sh bau/ssh` verbindet den echten SSH-Teil aus `sys_terminal.c` mit einem sshd und einem dropbear auf
+diesem Rechner. Das Skript braucht root, legt dafür den Benutzer `satintest` an und löscht ihn danach. mbedTLS 3.6 kommt
+über `MBEDTLS=` (Quellen) und `MBEDTLS_LIB=` (gebaute Bibliothek).
+
 Gebraucht werden gcc, make, python3 mit numpy, pillow und lameenc (erzeugt die Test-MP3s).
 
 Ersetzt sind durch Attrappen (`attrappen.c`): WLAN, Netzwerk, Ton, Updates, Zeitzonen, PIN-Speicher, Einstellungen im

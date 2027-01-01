@@ -341,6 +341,12 @@ static void fuellen(int nr, ui_eintrag_t *z)
     }
 }
 
+void ui_server_waehlen(int i)
+{
+    s_wahl = i + 1;
+    seite();
+}
+
 static void gewaehlt(int nr, ui_teil_t teil)
 {
     s_wahl = nr;

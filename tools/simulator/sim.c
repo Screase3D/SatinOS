@@ -50,12 +50,31 @@ int main(int argc, char **argv)
     lv_display_set_buffers(d, s_px, NULL, sizeof s_px, LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(d, flush);
     sys_meldung_start(); sys_melden(SYS_MELDUNG_SYSTEM, "Nach einem Fehler neu gestartet", "x");
+    s_wl.zustand = SYS_WLAN_STARTET;
     PRUEFE("Start", ui_starten() == ESP_OK);
     laufen(1500, 50); bild("start_ohne_uhr"); PRUEFE("Absturz gemeldet", enth(lv_layer_top(), "Nach einem Fehler")); laufen(6500, 50); sys_meldungen_gelesen();
+
+    /* Ersteinrichtung */
+    PRUEFE("Ersteinrichtung beim ersten Start", da("Willkommen bei SatinOS")); bild("ein_0"); tipp("Weiter"); laufen(300, 50); PRUEFE("Funkchip startet noch", da("Funkchip startet")); s_wl.zustand = SYS_WLAN_GETRENNT; laufen(700, 50); bild("ein_1"); PRUEFE("Netze stehen da", da("Neu suchen"));
+    s_wl.zustand = SYS_WLAN_VERBUNDEN; laufen(700, 50); tipp("Weiter"); laufen(300, 50); bild("ein_2"); PRUEFE("Zeit", da("Zeitzone")); tipp("Weiter"); laufen(300, 50); bild("ein_3"); tippen(900, 129); laufen(300, 50); tipp("Abbrechen"); laufen(300, 50); PRUEFE("zurück aus der Kalibrierung", da("Ersteinrichtung") && da("Tastatur"));
+    tipp("Weiter"); laufen(300, 50); bild("ein_4"); tippen(541 + 184, 190); laufen(300, 50); PRUEFE("Design bleibt im Ablauf", da("Ersteinrichtung") && sys_wert("hintergrund", 0) == 1); tippen(541, 190); laufen(300, 50);
+    tipp("Weiter"); laufen(300, 50); tipp("Weiter"); laufen(300, 50); bild("ein_6"); tipp("Los geht's"); laufen(300, 50); PRUEFE("fertig", sys_wert("eingerichtet", 0) == 1 && ui_offen() == UI_START);
     s_jetzt = um(2027, 1, 1, 13, 52, 0); laufen(2000, 50);
     PRUEFE("Uhr gestellt", da("13:52") && da("Freitag, 1. Januar"));
     static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "updates", "server_leer" };
     for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
+
+    /* Suche */
+    if (system("mkdir -p fs/daten/notizen fs/sd/Fotos && printf 'Einkauf\nMilch und Brötchen' > fs/daten/notizen/00007.txt && touch 'fs/sd/Fotos/Übersicht Küche.jpg'")) return 1;
+    for (int i = 0; ui_einstellung(i); i++) { const ui_einstellung_t *e = ui_einstellung(i); ui_einstellung_oeffnen(i); laufen(50, 25); if (!da(e->name)) { printf("FEHLER  Einstellung %s, %s\n", e->bereich, e->name); s_fehler++; } }
+    ui_einstellung_oeffnen(6); laufen(100, 25); ui_oeffnen(UI_APPS); laufen(100, 20); tippen(866, 42); laufen(300, 20); bild("suche_leer"); PRUEFE("Suche offen", ui_offen() == UI_SUCHE);
+    tasten("touch"); laufen(600, 20); bild("suche_touch"); tipp("Touch prüfen"); laufen(200, 20); bild("suche_ziel"); PRUEFE("Einstellung geöffnet", ui_offen() == UI_EINSTELLUNGEN && da("zeigt Stellen")); tippen(866, 42); laufen(300, 20);
+    web_text("BROTCHEN"); laufen(600, 20); PRUEFE("Notiz nach Inhalt", da("Einkauf") && da("Notiz")); tipp("Einkauf"); laufen(200, 20); PRUEFE("Notiz geöffnet", ui_offen() == UI_NOTIZEN && da("Milch")); ui_oeffnen(UI_APPS); laufen(50, 10); tippen(866, 42); laufen(300, 20);
+    web_text("ubersicht ku"); laufen(600, 20); PRUEFE("Datei", da("Übersicht Küche.jpg") && da("Fotos")); tipp("Übersicht Küche.jpg"); laufen(200, 20); PRUEFE("Datei geöffnet", ui_offen() == UI_DATEIEN && da("Übersicht Küche.jpg")); bild("suche_datei"); ui_oeffnen(UI_APPS); laufen(50, 10); tippen(866, 42); laufen(300, 20);
+    tasten("t"); laufen(600, 20); tipp("Suchen"); laufen(300, 20); bild("suche_gross"); tippen(500, 52); laufen(100, 20); PRUEFE("Tastatur wieder da", da("Leerzeichen")); tippen(964, 52); laufen(100, 20); tasten("wecker"); laufen(600, 20); tipp("Uhr"); laufen(100, 20); PRUEFE("App über anderes Wort", ui_offen() == UI_UHR);
+    { if (system("mkdir -p fs/sd/viel && cd fs/sd/viel && for i in $(seq 4000); do : > datei$i.txt; done")) return 1; ui_oeffnen(UI_SUCHE); laufen(8000, 20); web_text("datei"); laufen(600, 20); PRUEFE("viele Dateien", da("datei")); if (system("rm -r fs/sd/viel")) return 1; }
+    { ui_oeffnen(UI_START); laufen(500, 50); size_t vor = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 20; i++) { ui_oeffnen(UI_SUCHE); web_text("e"); laufen(60, 20); ui_oeffnen(UI_START); laufen(60, 20); } laufen(500, 50); size_t nach = __sanitizer_get_current_allocated_bytes(); printf("        Suche: %zd Byte mehr\n", nach - vor); PRUEFE("Suche ohne Leck", nach < vor + 4000); }
+    if (system("rm -r fs/daten/notizen fs/sd/Fotos")) return 1;
 
     /* Terminal */
     ui_oeffnen(UI_TERMINAL); laufen(100, 20); tipp("J10"); laufen(50, 10); PRUEFE("Buchse gemerkt", sys_wert("buchse", 0) == 1 && da("GPIO 34"));
@@ -71,7 +90,7 @@ int main(int argc, char **argv)
     tippen(970 - 74 * 0, 323); tippen(897, 323); PRUEFE("Pfeile", !strcmp(s_gesendet, "\033[C\033[A"));
     for (int i = 1; i <= 60; i++) { char z[40]; snprintf(z, sizeof z, "Zeile %d\r\n", i); term_zeigt(z); } laufen(100, 20); ziehen(400, 60, 400, 240); bild("term_verlauf"); term_zeigt("neu\r\n"); laufen(100, 20); tipp("a"); laufen(50, 10);
     tippen(966, 114); laufen(100, 20); { s_gezeichnet = 0; laufen(3000, 33); printf("        Terminal im Leerlauf: %ld Pixel/s\n", s_gezeichnet / 3); }
-    { FILE *f = fopen("vt/htop.bin", "rb"); char *b = calloc(1, 200000); if (f) { b[fread(b, 1, 199999, f)] = 0; fclose(f); } term_zeigt("\033[?1049h\033[H"); term_zeigt("\033[1;30;46m  PID USER      PR  NI    VIRT    RES  %CPU  %MEM     ZEIT+ BEFEHL              \033[0m\r\n"); for (int i = 0; i < 20; i++) { char z[120]; snprintf(z, sizeof z, "\033[%dm%5d pi        20   0  %6d %6d  %4.1f   %3.1f   0:0%d.12 prozess-%d\033[0m\r\n", i == 3 ? 7 : 0, 100 + i * 37, 9000 + i * 71, 3000 + i * 13, 20.0 / (i + 1), 3.0 / (i + 1), i % 10, i); term_zeigt(z); } term_zeigt("┌─────┬─────┐\r\n│ ✓ ✗ ❯ ⚠ ⠋ │ 85% │\r\n└─────┴─────┘ ▁▂▃▄▅▆▇█"); free(b); } laufen(100, 20); bild("term_gross");
+    { term_zeigt("\033[?1049h\033[H"); term_zeigt("\033[1;30;46m  PID USER      PR  NI    VIRT    RES  %CPU  %MEM     ZEIT+ BEFEHL              \033[0m\r\n"); for (int i = 0; i < 20; i++) { char z[120]; snprintf(z, sizeof z, "\033[%dm%5d pi        20   0  %6d %6d  %4.1f   %3.1f   0:0%d.12 prozess-%d\033[0m\r\n", i == 3 ? 7 : 0, 100 + i * 37, 9000 + i * 71, 3000 + i * 13, 20.0 / (i + 1), 3.0 / (i + 1), i % 10, i); term_zeigt(z); } term_zeigt("┌─────┬─────┐\r\n│ ✓ ✗ ❯ ⚠ ⠋ │ 85% │\r\n└─────┴─────┘ ▁▂▃▄▅▆▇█"); } laufen(100, 20); bild("term_gross");
     s_gesendet[0] = 0; ziehen(400, 300, 400, 240); PRUEFE("Wischen schickt Pfeile", strstr(s_gesendet, "\033[B") != NULL); term_zeigt("\033[?1000;1006h"); laufen(100, 20); s_gesendet[0] = 0; tippen(126 + 55, 26 + 45); PRUEFE("Mausklick", !strcmp(s_gesendet, "\033[<0;6;3M\033[<0;6;3m")); term_zeigt("\033[?1049l\033[?1000l"); laufen(100, 20);
     ui_oeffnen(UI_START); laufen(300, 50); PRUEFE("läuft weiter", s_term.zustand == SYS_TERM_LAEUFT); ui_oeffnen(UI_TERMINAL); laufen(100, 20); tippen(400, 300); laufen(100, 20); PRUEFE("Tippen holt die Tastatur", da("Enter"));
     tippen(966, 178); laufen(100, 20); bild("befehle"); PRUEFE("Befehle", da("df -h")); tipp("Neuer Befehl"); laufen(50, 10); tasten("top"); tipp("Speichern"); laufen(50, 10); s_gesendet[0] = 0; tipp("df -h"); laufen(50, 10); PRUEFE("Befehl geschickt", !strcmp(s_gesendet, "df -h\r"));

@@ -256,6 +256,21 @@ static void weg(lv_event_t *e)
     s_wahl = -1;
 }
 
+void ui_datei_oeffnen(bool sd, const char *pfad, bool ordner)
+{
+    const char *name = strrchr(pfad, '/');
+    s_sd = sd;
+    s_text = false;
+    s_wahl = -1;
+    strlcpy(s_pfad, pfad, sizeof s_pfad);
+    if (!ordner && name && name - pfad < (int)sizeof s_pfad) {
+        s_pfad[name - pfad] = 0;
+        einlesen();
+        for (int i = 0; i < s_anzahl; i++) if (!strcmp(s_d[i].name, name + 1)) s_wahl = i;
+    }
+    ui_oeffnen(UI_DATEIEN);
+}
+
 lv_obj_t *ui_dateien(void)
 {
     if (s_sd && !sys_sd_da()) s_sd = false, s_pfad[0] = 0, s_wahl = -1;

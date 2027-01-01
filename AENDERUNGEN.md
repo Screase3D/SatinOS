@@ -3,6 +3,16 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.4.0-beta.1
+
+- Neue App Terminal: per SSH auf Server, dazu serielle Konsole an den Buchsen J2 und J10
+- Suche über alles: Apps, Einstellungen, Notizen mit Inhalt, Termine, Aufgaben und Dateien (Lupe oben bei Apps)
+- Ersteinrichtung nach dem ersten Start, erneut unter Einstellungen > System
+- Enthält auch alles aus 0.3: genauerer Touch, Kalibrierung, Gerätetest, Zugriff im Browser
+- Terminal: Anmeldung mit Passwort oder eigenem Schlüssel, der Schlüssel des Servers wird geprüft und gemerkt
+- Terminal: Farben, Programme wie htop, nano und vim, 1000 Zeilen Verlauf, gespeicherte Befehle, Verlauf als Datei sichern
+- Tools hat ein eigenes Symbol, Updates stehen nur noch in den Einstellungen
+
 ## 0.3.0-beta.1
 
 - Touch trifft genauer: Versatz ausgeglichen, größere Flächen, kein verlorener Tipp mehr beim Seitenwechsel

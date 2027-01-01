@@ -30,6 +30,9 @@ static sys_wlan_stand_t s_wlan;
 static char s_netz[33];      /* Netz, für das gerade ein Passwort eingegeben wird */
 static uint32_t s_suche_nr;
 static int s_zeilen;
+static const char *s_sprung;  /* Zeile, die die Suche gefunden hat */
+static lv_obj_t *s_ziel;
+static int s_schritt = -1;    /* der Ersteinrichtung, -1 sonst */
 
 static void karte_fuellen(void);
 static void nachzeichnen(lv_timer_t *t) { if (ui_offen() == UI_EINSTELLUNGEN && s_bereich == B_WLAN && s_liste) ui_neu_zeichnen(); }
@@ -51,6 +54,10 @@ static int zeile(const char *name, const char *hinweis, lv_obj_t **hinweis_label
 {
     const int y = 88 + s_zeilen * ZEILE, mitte = y + ZEILE / 2;
     s_grund = ui_flaeche(s_feld, 428, y + 3, 566, ZEILE - 5, 0xFFFFFF, LV_OPA_TRANSP, 18);
+    if (s_sprung && !strcmp(s_sprung, name)) {
+        s_ziel = s_grund;
+        lv_obj_set_style_bg_opa(s_grund, 40, 0);
+    }
     if (s_zeilen++) ui_flaeche(s_feld, 441, y, 540, 1, 0xFFFFFF, 26, 0);
     ui_text(s_feld, 441, hinweis ? mitte - 12 : mitte, &ui_figtree_600_19, UI_FARBE_TEXT, name);
     if (hinweis) {
@@ -606,6 +613,7 @@ static void speicher_zeilen(void)
 #if CONFIG_SATINOS_ENTWICKLUNG
 static void flackertest(lv_event_t *e) { ui_flackertest(); }
 #endif
+static void einrichten(lv_event_t *e) { ui_einrichten(true); }
 static void neu_starten_ja(void) { esp_restart(); }
 static void neu_starten(lv_event_t *e) { ui_frage("Neu starten?", "Dauert ein paar Sekunden.", "Neu starten", neu_starten_ja); }
 static void werkszustand(lv_event_t *e)
@@ -647,11 +655,132 @@ static void system_zeilen(void)
     sys_info(&i);
     snprintf(z, sizeof z, "%d Std %d Min", (int)(i.laufzeit_s / 3600), (int)(i.laufzeit_s / 60 % 60));
     wert(zeile("Läuft seit", i.neustart, NULL), z);
+    aktion(zeile("Ersteinrichtung", "WLAN, Uhrzeit, Touch und Design der Reihe nach", NULL), "Starten", einrichten);
     aktion(zeile("Neu starten", NULL, NULL), "Neu starten", neu_starten);
     aktion(zeile("Werkseinstellungen", "löscht alle Daten auf dem Gerät", NULL), "Zurücksetzen", werkszustand);
 #if CONFIG_SATINOS_ENTWICKLUNG
     aktion(zeile("Flackertest", "sieben Schritte, je acht Sekunden", NULL), "Starten", flackertest);
 #endif
+}
+
+/* ---- Ersteinrichtung: dieselben Karten, nur der Reihe nach ---- */
+
+static const struct { const char *name; const lv_image_dsc_t *icon; uint8_t bereich; } SCHRITT[] = {
+    { "Willkommen", &ui_icon_home, B_SYSTEM }, { "WLAN", &ui_icon_wlan, B_WLAN }, { "Datum und Zeit", &ui_icon_timer, B_ZEIT },
+    { "Bedienung", &ui_icon_keys, B_BEDIENUNG }, { "Design", &ui_icon_design, B_DESIGN }, { "Sicherheit", &ui_icon_schloss, B_SICHERHEIT },
+    { "Fertig", &ui_icon_fahne, B_SYSTEM },
+};
+#define SCHRITTE (int)(sizeof SCHRITT / sizeof *SCHRITT)
+
+static bool funk_bereit(void)
+{
+    sys_wlan_stand(&s_wlan);
+    return s_wlan.zustand != SYS_WLAN_STARTET && s_wlan.zustand != SYS_WLAN_KEIN_FUNK && s_wlan.zustand != SYS_WLAN_AUS;
+}
+
+static void schritt_gehen(int i)
+{
+    s_schritt = i;
+    s_bereich = SCHRITT[i].bereich;
+    /* Ohne Verbindung gleich die Netze zeigen */
+    s_liste = s_bereich == B_WLAN && funk_bereit() && s_wlan.zustand != SYS_WLAN_VERBUNDEN;
+    if (s_liste) sys_wlan_suchen();
+}
+
+static void einrichtung_ende(lv_event_t *e)
+{
+    sys_wert_setzen("eingerichtet", 1);
+    ui_einrichten(false);
+    ui_oeffnen(UI_START);
+}
+
+static void weiter(lv_event_t *e)
+{
+    if (s_schritt == SCHRITTE - 1) {
+        einrichtung_ende(NULL);
+        return;
+    }
+    schritt_gehen(s_schritt + 1);
+    ui_neu_zeichnen();
+}
+
+void ui_einrichten(bool an)
+{
+    if (an) {
+        schritt_gehen(0);
+        ui_oeffnen(UI_EINSTELLUNGEN);
+    } else if (s_schritt >= 0) {
+        s_schritt = -1;
+        s_bereich = B_WLAN;
+        s_liste = false;
+    }
+}
+
+static void willkommen(void)
+{
+    ui_text(s_karte, 441, 136, &ui_sora_600_30, UI_FARBE_TEXT, "Willkommen bei SatinOS");
+    lv_obj_t *l = ui_text(s_karte, 441, 196, &ui_figtree_400_20, UI_FARBE_TEXT_LEISE,
+                          "In ein paar Schritten ist das Display eingerichtet: WLAN, Uhrzeit, Touch, Aussehen und auf Wunsch eine PIN. "
+                          "Jeder Schritt darf leer bleiben, alles lässt sich später in den Einstellungen ändern.\n\n"
+                          "Ohne WLAN fehlen nur Updates, die automatische Uhrzeit und alles, was selbst ins Netz muss. Der Rest läuft auf dem Gerät.");
+    lv_obj_set_width(l, 540);
+    lv_obj_set_style_text_line_space(l, 4, 0);
+    ui_knopf(s_karte, 441, 508, 540, 62, 0, &ui_figtree_600_19, "Einrichtung überspringen", einrichtung_ende, NULL);
+}
+
+static void geschafft(void)
+{
+    char ruhe[80];
+    const int n = sys_wert("ruhe_nach", 5);
+    if (n) snprintf(ruhe, sizeof ruhe, "Nach %d %s zeigt das Display nur die Uhr. Ein Tipp weckt es.", n, n == 1 ? "Minute" : "Minuten");
+    else strcpy(ruhe, "Ist abgeschaltet, das Display bleibt an.");
+    const struct { const lv_image_dsc_t *icon; const char *name, *text; } z[] = {
+        { &ui_icon_apps, "Apps", "Alle Programme, zweiter Knopf in der Leiste links." },
+        { &ui_icon_lupe, "Suche", "Lupe oben bei den Apps. Findet auch Einstellungen und Dateien." },
+        { &ui_icon_quick, "Schnellzugriff", "Ganz unten in der Leiste: Helligkeit, Lautstärke und mehr." },
+        { &ui_icon_mond, "Ruhemodus", ruhe },
+        { &ui_icon_welt, "Im Browser", "Unter Tools: das Display vom PC oder Handy aus bedienen." },
+    };
+    ui_text(s_karte, 441, 126, &ui_sora_600_30, UI_FARBE_TEXT, "Alles bereit");
+    for (int i = 0; i < 5; i++) {
+        const int m = 196 + i * 76;
+        ui_flaeche(s_karte, 441, m - 26, 52, 52, 0xFFFFFF, 26, 18);
+        ui_icon(s_karte, 467, m, z[i].icon, UI_AKZENT_SYSTEM);
+        ui_text(s_karte, 511, m - 12, &ui_figtree_600_19, UI_FARBE_TEXT, z[i].name);
+        ui_text_breite(s_karte, 511, 474, m + 13, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, z[i].text, LV_TEXT_ALIGN_LEFT);
+    }
+}
+
+/* ---- Was die Suche findet. Nur Zeilen, die immer da sind. ---- */
+
+static const ui_einstellung_t EINSTELLUNG[] = {
+    { "WLAN", "WLAN", "wifi netzwerk internet verbinden passwort ip-adresse empfang" }, { "Helligkeit", "Anzeige", "display licht bildschirm dunkel hell" },
+    { "Bild drehen", "Anzeige", "180 grad kopf ausrichtung" }, { "Abends dunkler", "Anzeige", "nacht helligkeit zeitplan" },
+    { "Beginnt nach", "Ruhemodus", "ruhemodus bildschirmschoner standby minuten" }, { "Helligkeit", "Ruhemodus", "ruhemodus dunkel" },
+    { "Display ganz aus", "Ruhemodus", "abschalten strom sparen" }, { "Termin und Wecker zeigen", "Ruhemodus", "uhr" },
+    { "Mitteilungen zeigen", "Ruhemodus", "wecken einblenden" }, { "Hintergrund", "Design", "hintergrundbild bild wallpaper" },
+    { "Akzentfarbe", "Design", "farbe aussehen thema" }, { "Lautstärke", "Ton", "laut leise stumm lautsprecher" },
+    { "Ton bei Mitteilungen", "Ton", "hinweis klang" }, { "Lautstärke", "Wecker", "wecker alarm laut" }, { "Langsam lauter", "Wecker", "alarm sanft" },
+    { "Schlummern", "Wecker", "snooze pause alarm" }, { "Ton des Timers", "Wecker", "melodie klang" }, { "Nicht stören", "Mitteilungen", "ruhe still lautlos" },
+    { "Nachtruhe", "Mitteilungen", "nacht still dunkel zeitplan" }, { "Touch kalibrieren", "Bedienung", "finger genau daneben kreuze" },
+    { "Touch prüfen", "Bedienung", "finger tote stellen test" }, { "Tastatur", "Bedienung", "qwertz qwerty belegung" },
+    { "Automatisch groß", "Bedienung", "großbuchstaben tastatur" }, { "Tastentöne", "Bedienung", "klicken ton" },
+    { "Automatisch", "Datum und Zeit", "uhrzeit datum internet ntp uhr stellen" }, { "Zeitzone", "Datum und Zeit", "sommerzeit uhrzeit land" },
+    { "PIN", "Sicherheit", "sperre code passwort schutz" }, { "Interner Speicher", "Speicher", "platz frei belegt" },
+    { "SD-Karte", "Speicher", "auswerfen sicherung wiederherstellen backup karte" }, { "Updates", "Updates", "version aktualisieren beta" },
+    { "Gerätename", "System", "hostname netzwerk name" }, { "Läuft seit", "System", "laufzeit neustart uptime" },
+    { "Ersteinrichtung", "System", "assistent willkommen" }, { "Neu starten", "System", "reboot neustart" },
+    { "Werkseinstellungen", "System", "zurücksetzen löschen reset" },
+};
+const ui_einstellung_t *ui_einstellung(int i) { return i < (int)(sizeof EINSTELLUNG / sizeof *EINSTELLUNG) ? &EINSTELLUNG[i] : NULL; }
+
+void ui_einstellung_oeffnen(int i)
+{
+    ui_einrichten(false);
+    ui_einstellungen_bereich(EINSTELLUNG[i].bereich);
+    s_sprung = EINSTELLUNG[i].name;
+    ui_oeffnen(s_bereich == B_UPDATES ? UI_UPDATES : UI_EINSTELLUNGEN);
+    s_sprung = NULL;
 }
 
 /* ---- Aufbau ---- */
@@ -665,19 +794,28 @@ static void karte_fuellen(void)
     s_zeilen = 0;
     sys_wlan_stand(&s_wlan);
     s_suche_nr = s_wlan.suche_nr;
-    for (int i = 0; i < BEREICHE; i++) {
-        const bool an = i == s_bereich;
+    for (int i = 0; i < (s_schritt < 0 ? BEREICHE : SCHRITTE); i++) {
+        const bool an = i == (s_schritt < 0 ? s_bereich : s_schritt);
         const lv_color_t f = lv_color_hex(an ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT);
         lv_obj_set_style_bg_opa(s_nav[i], an ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
         lv_obj_set_style_image_recolor(lv_obj_get_child(s_nav[i], 0), f, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(s_nav[i], 1), f, 0);
+    }
+    if (s_schritt == 0 || s_schritt == SCHRITTE - 1) {
+        if (s_schritt) geschafft();
+        else willkommen();
+        return;
     }
     if (s_bereich == B_WLAN && s_liste) {
         netzliste();
         return;
     }
     s_feld = ui_rollfeld(s_karte, 424, 86, 574, 496);
+    s_ziel = NULL;
     fuellen[s_bereich]();
+    if (!s_ziel) return;
+    lv_obj_update_layout(s_feld);
+    lv_obj_scroll_to_view(s_ziel, LV_ANIM_OFF);
 }
 
 static void nachsehen(lv_timer_t *t)
@@ -688,6 +826,7 @@ static void nachsehen(lv_timer_t *t)
     const bool anders = n.zustand != s_wlan.zustand || n.fehler != s_wlan.fehler || strcmp(n.name, s_wlan.name) ||
                         strcmp(n.ip, s_wlan.ip) || (!n.rssi != !s_wlan.rssi) ||
                         (s_liste && (n.suche_nr != s_suche_nr || n.sucht != s_wlan.sucht));
+    if (s_schritt >= 0 && s_wlan.zustand == SYS_WLAN_STARTET && n.zustand != SYS_WLAN_STARTET) schritt_gehen(s_schritt);
     if (anders) {
         karte_fuellen();
     } else if (s_hinweis && n.rssi != s_wlan.rssi) {
@@ -699,6 +838,11 @@ static void nachsehen(lv_timer_t *t)
 static void bereich_getippt(lv_event_t *e)
 {
     const int b = (intptr_t)lv_event_get_user_data(e);
+    if (s_schritt >= 0) {
+        schritt_gehen(b);
+        ui_neu_zeichnen();
+        return;
+    }
     if (b == B_UPDATES) {
         ui_oeffnen(UI_UPDATES);
         return;
@@ -712,20 +856,23 @@ lv_obj_t *ui_einstellungen(void)
 {
     lv_obj_t *s = ui_seite_beginnen();
     ui_leiste(s, UI_EINSTELLUNGEN);
-    ui_kopf(s, "Einstellungen");
-    lv_obj_t *nav = ui_rollfeld(ui_glas(s, UI_KARTE_LINKS), 116, 90, 278, 488);
-    for (int i = 0; i < BEREICHE; i++) {
+    const bool einrichtung = s_schritt >= 0;
+    ui_kopf(s, einrichtung ? "Ersteinrichtung" : "Einstellungen");
+    if (!einrichtung) ui_suchknopf(s);
+    lv_obj_t *links = ui_glas(s, UI_KARTE_LINKS), *nav = ui_rollfeld(links, 116, 90, 278, einrichtung ? 408 : 488);
+    if (einrichtung) ui_knopf(links, 126, 508, 258, 62, UI_AKZENT_SYSTEM, &ui_figtree_700_20, s_schritt == SCHRITTE - 1 ? "Los geht's" : "Weiter", weiter, NULL);
+    for (int i = 0; i < (einrichtung ? SCHRITTE : BEREICHE); i++) {
         const int y = 92 + i * 56, m = y + 26;
         s_nav[i] = ui_flaeche(nav, 122, y, 266, 52, UI_AKZENT_SYSTEM, LV_OPA_TRANSP, 18);
-        ui_icon(s_nav[i], 148, m, BEREICH[i].icon, UI_FARBE_TEXT);
-        ui_text(s_nav[i], 174, m, &ui_figtree_600_18, UI_FARBE_TEXT, BEREICH[i].name);
+        ui_icon(s_nav[i], 148, m, !einrichtung ? BEREICH[i].icon : i < s_schritt ? &ui_icon_haken : SCHRITT[i].icon, UI_FARBE_TEXT);
+        ui_text(s_nav[i], 174, m, &ui_figtree_600_18, UI_FARBE_TEXT, einrichtung ? SCHRITT[i].name : BEREICH[i].name);
         ui_bei_tipp(s_nav[i], bereich_getippt, (void *)(intptr_t)i);
     }
     s_karte = ui_glas(s, UI_KARTE_RECHTS);
     ui_seite_fertig(s);
     karte_fuellen();
     lv_obj_update_layout(nav);
-    lv_obj_scroll_to_view(s_nav[s_bereich], LV_ANIM_OFF);
+    lv_obj_scroll_to_view(s_nav[einrichtung ? s_schritt : s_bereich], LV_ANIM_OFF);
     ui_seite_takt(s, nachsehen, 300);
     return s;
 }

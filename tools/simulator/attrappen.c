@@ -110,3 +110,4 @@ void sys_term_taste(vt_taste_t t, bool a, bool s) { char z[16]; sys_term_senden(
 bool sys_term_maus(int k, int x, int y, bool d) { char z[32]; const int n = vt_maus(s_vt, k, x, y, d, z); sys_term_senden(z, n); return n; }
 void sys_term_groesse(int x, int y) { s_tsp = x; s_tze = y; if (s_vt) vt_groesse(s_vt, x, y); }
 const vt_t *sys_term_sperren(void) { return s_vt; } void sys_term_freigeben(void) {}
+bool sys_wlan_hat_bekannte(void) { return false; }

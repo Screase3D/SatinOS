@@ -102,6 +102,29 @@ Stolpersteine:
   Seite am Gerät. Erreichbar sind nur `/daten` und `/sd`, WLAN-Passwörter und PIN liegen woanders (NVS).
 - Das Bildschirmbild kommt aus dem Hardware-JPEG-Encoder, kurz nach dem Kopieren ist die Oberfläche wieder frei.
 
+## Terminal
+
+- `sys_vt.c` ist ein eigener Emulator für `xterm-256color` in reinem C, ohne LVGL und ohne FreeRTOS. Verglichen mit tmux:
+  vim, nano, less, top und verschachteltes tmux sehen gleich aus.
+- `sys_terminal.c` hält **eine** Sitzung in einem eigenen Task (Kern 0, 16 KB Stack, am PC gemessener Bedarf rund 9 KB). Sie
+  läuft weiter, wenn man die App verlässt. Verlauf: 1000 Zeilen im PSRAM.
+- `ui_terminal.c` vergleicht alle 33 ms Zeile für Zeile und zeichnet nur geänderte. Im Leerlauf zeichnet es nichts.
+- SSH kommt aus `components/libssh2` (1.11.1, BSD-Lizenz, siehe `COPYING`) mit mbedTLS. Abweichungen vom Original: eigene
+  `libssh2_config.h` und eine Zeile in `mbedtls.c`, ohne die private EC-Schlüssel aus dem Speicher abgelehnt werden.
+- mbedTLS kann kein ed25519 und kein curve25519. Der Server braucht deshalb einen ECDSA- oder RSA-Hostschlüssel und
+  `ecdh-sha2-nistp256` oder eine DH-Gruppe. Das ist bei OpenSSH und dropbear die Voreinstellung.
+- Der Schlüssel des Servers wird beim ersten Mal bestätigt und gemerkt. Ist er später ein anderer, warnt die Seite und
+  verbindet erst nach Zustimmung.
+- Serverliste, gespeicherte Passwörter und der eigene Schlüssel (ECDSA P-256) liegen **unverschlüsselt** im NVS, im Bereich
+  `ssh`. Über den Browserzugriff und in der Sicherung auf der SD-Karte sind sie nicht enthalten.
+- Gespeicherte Befehle stehen in `befehle.txt` im internen Speicher, eine Zeile je Befehl.
+
+## Suche
+
+`ui_suche.c` baut beim Öffnen ein Verzeichnis im PSRAM auf und gibt es beim Verlassen frei. Dateien und Notizen liest es in
+Häppchen von höchstens 6 ms, damit das Tippen nicht stockt. Grenzen: 3000 Einträge, 2 MB Text. Neue Einstellungszeilen
+gehören in die Tabelle `EINSTELLUNG` in `ui_einstellungen.c`. Der Simulator prüft, ob jeder Eintrag dort wirklich steht.
+
 ## Diagnose
 
 - `sys_protokoll.c` schreibt das Log in einen Ring im PSRAM mit. Die letzten 3000 Byte liegen zusätzlich in einem Bereich, der

@@ -8,6 +8,7 @@
 #include "sys_ton.h"
 #include "sys_werte.h"
 #include "ui.h"
+#include "sys_wlan.h"
 #include "ui_intern.h"
 
 static uint32_t s_gezeigt;
@@ -144,7 +145,9 @@ esp_err_t ui_starten(void)
     lv_obj_delete(ui_apps());
     lv_obj_delete(ui_einstellungen());
     lv_obj_delete(ui_startseite());
-    ui_oeffnen(UI_START);
+    /* Beim ersten Start hilft die Einrichtung. Wer schon ein WLAN gespeichert hat, braucht sie nicht. */
+    if (!sys_wert("eingerichtet", 0) && !sys_wlan_hat_bekannte()) ui_einrichten(true);
+    else ui_oeffnen(UI_START);
     lv_refr_now(NULL);
     lv_timer_create(takt, 1000, NULL);
     ui_web_start();

@@ -60,6 +60,14 @@ int ui_aufgaben_offen(ui_eintrag_t *ziel, int platz)
     return n;
 }
 
+bool ui_aufgabe(int i, ui_eintrag_t *z)
+{
+    if (i >= s_anzahl) return false;
+    strlcpy(z->titel, s_a[i].text, sizeof z->titel);
+    strcpy(z->rechts, s_a[i].fertig ? "Aufgabe, erledigt" : "Aufgabe");
+    return true;
+}
+
 void ui_aufgabe_erledigen(int nr)
 {
     for (int i = 0; i < s_anzahl; i++) {

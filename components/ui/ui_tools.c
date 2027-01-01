@@ -396,6 +396,8 @@ static const ui_werkzeug_t WERKZEUGE[] = {
 };
 #define ANZAHL (int)(sizeof WERKZEUGE / sizeof *WERKZEUGE)
 
+const ui_werkzeug_t *ui_werkzeug_nr(int i) { return i < ANZAHL ? &WERKZEUGE[i] : NULL; }
+
 lv_obj_t *ui_tools(void)
 {
     lv_obj_t *s = ui_seite_beginnen();

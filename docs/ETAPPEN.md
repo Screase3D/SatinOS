@@ -64,9 +64,18 @@ Mit v0.3.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
 - [ ] Zugriff aus dem Browser: Dateien, Notizen, Bildschirm, Bericht
 - [ ] Abenddimmung, Wecker mit eigener Lautstärke, gespeicherte und verborgene Netze
 
+Mit v0.4.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
+
+- [ ] Terminal: SSH (am PC gegen OpenSSH und dropbear geprüft), Anmeldung mit Passwort und Schlüssel, Kurzbefehle
+- [ ] Serielle Konsole an J2 und J10
+- [ ] Suche über alles, Ersteinrichtung
+
+Am Gerät zuerst prüfen: Dauer der Anmeldung per SSH, Tempo bei viel Ausgabe (`journalctl`), freier schneller Speicher
+während einer Sitzung, WLAN-Abriss mitten in der Sitzung, serielle Konsole an einem zweiten ESP32.
+
 Noch nicht gebaut:
 
-- [ ] Ersteinrichtung, Suche über alles, Terminal (SSH), serieller Monitor, Startseite nach Wunsch
+- [ ] Startseite nach Wunsch, eigener Hintergrund
 - [ ] Akkustand, sobald das Protokoll des Ladecontrollers geklärt ist
 
 ## 4. Messung Bildübertragung

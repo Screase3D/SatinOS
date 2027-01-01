@@ -61,6 +61,9 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           . "$IDF_PATH/export.sh" > /dev/null
+          # Der Container bringt 2.4.8 mit und bricht damit ab ("Missing required kconfig option after retry").
+          # Muss die Version sein, mit der dependencies.lock geschrieben wurde.
+          python -m pip install --quiet --disable-pip-version-check idf-component-manager==2.5.3
           if [ -n "$VERSION" ]; then
             export SATINOS_VERSION="v$VERSION"
             extra=";sdkconfig.release"

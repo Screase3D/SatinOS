@@ -23,3 +23,7 @@ bool sys_lader_holen(sys_bild_fehler_t *fehler, sys_bild_t *bild);
 void sys_lader_abbrechen(bool warten);
 /* Die Arbeit selbst, ohne Task */
 sys_bild_fehler_t sys_lader_arbeit(sys_auftrag_t *a, sys_bild_t *ergebnis);
+/* Legt das zuletzt geladene Bild verkleinert ab, wenn das Laden lange gedauert hat. Beim nächsten Mal geht es schnell. */
+void sys_lader_nacharbeit(const sys_auftrag_t *a);
+/* Wurzel der SD-Karte. Bilder von dort merkt sich der Lader unter SatinOS/.vorschau. NULL: keine Karte. */
+void sys_lader_vorrat(const char *wurzel);

@@ -29,6 +29,7 @@ typedef struct {
 typedef struct {
     int w, h;
     int echt_w, echt_h;    /* des Originals, schon aufrecht */
+    bool klein;            /* stammt aus dem Vorschaubild der Kamera, siehe Wunsch */
     void *punkte;          /* mit free() freigeben */
 } sys_bild_t;
 

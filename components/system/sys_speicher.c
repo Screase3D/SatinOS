@@ -41,6 +41,7 @@ bool sys_sd_suchen(void)
     if (s_sd && board_sd_antwortet()) return true;
     sys_sd_auswerfen();
     s_sd = board_sd_einbinden("/sd") == ESP_OK;
+    sys_lader_vorrat(s_sd ? "/sd" : NULL);
     return s_sd;
 }
 
@@ -48,6 +49,7 @@ void sys_sd_auswerfen(void)
 {
     if (s_sd) {
         /* Erst aushängen, wenn niemand mehr eine Datei offen hat */
+        sys_lader_vorrat(NULL);
         sys_lader_abbrechen(true);
         if (s_stand.was < SYS_SICHERN) s_stand.halt = true;
         for (int i = 0; s_stand.laeuft && s_stand.was < SYS_SICHERN && i < 300; i++) vTaskDelay(pdMS_TO_TICKS(10));

@@ -353,12 +353,13 @@ static lv_obj_t *uebersicht(void)
 
 /* ---- Vollbild: drei Blätter nebeneinander, das gezeigte und seine Nachbarn ---- */
 
-enum { LEER, DA, FEHLT };
+enum { LEER, GROB, DA, FEHLT }; /* GROB: schon etwas zu sehen, das scharfe Bild kommt noch */
 static struct { lv_obj_t *o, *bild, *text; sys_bild_t b; lv_image_dsc_t d; int nr; uint8_t stand; } s_blatt[3];
 static lv_obj_t *s_band, *s_tafeln, *s_titel, *s_zahl, *s_lupe, *s_nah;
 static sys_bild_t s_nah_b;
 static lv_image_dsc_t s_nah_d;
 static int s_bestellt = -1, s_nah_teiler;
+static bool s_ohne[3]; /* diese Datei hat kein Vorschaubild der Kamera */
 static bool s_schau, s_tafeln_zu;
 static uint32_t s_seit;
 static ui_bereich_t s_von = UI_BEREICHE; /* dorthin geht es zurück, UI_BEREICHE: zur Übersicht */
@@ -380,30 +381,73 @@ static void nah_weg(void)
 
 static bool nachbar(int nr) { return nr >= 0 && nr < s_s.anzahl; }
 
+/* Das kleine Bild k weich auf die Größe ziehen, in der das scharfe gleich erscheint. Eine Kachel zeigt nur das mittlere Quadrat. */
+static bool grob_ziehen(const sys_bild_t *k, bool kachel, sys_bild_t *z)
+{
+    const int ew = LV_MAX(k->echt_w, 1), eh = LV_MAX(k->echt_h, 1);
+    int w = 1024, h = eh * 1024 / ew;
+    if (h > 600) h = 600, w = ew * 600 / eh;
+    if (!k->klein && ew <= 1024 && eh <= 600) w = ew, h = eh; /* größer als das Original zeigt es auch das scharfe nicht */
+    w = LV_MAX(w, 16);
+    h = LV_MAX(h, 16);
+    if (kachel) w = h = LV_MIN(w, h);
+    *z = (sys_bild_t){ .w = w, .h = h, .echt_w = k->echt_w, .echt_h = k->echt_h, .punkte = malloc(w * h * 2) };
+    uint8_t *zeilen = malloc(w * 3 * 2), *oben = zeilen, *unten = zeilen + w * 3;
+    if (!z->punkte || !zeilen) {
+        free(z->punkte);
+        free(zeilen);
+        return false;
+    }
+    uint16_t *aus = z->punkte;
+    for (int y = 0, da = -2; y < h; y++) {
+        const int q = LV_MAX(0, (y * 2 + 1) * k->h * 128 / h - 128), y0 = q >> 8, gy = q & 255;
+        for (int n = da == y0 ? 2 : da + 1 == y0 ? 1 : 0; n < 2; n++) { /* eine oder beide Zeilen neu in die Breite ziehen */
+            if (!n || da + 1 == y0) { uint8_t *t = oben; oben = unten; unten = t; }
+            uint8_t *p = n ? unten : oben;
+            const uint16_t *e = (const uint16_t *)k->punkte + LV_MIN(y0 + n, k->h - 1) * k->w;
+            for (int x = 0; x < w; x++, p += 3) {
+                const int v = LV_MAX(0, (x * 2 + 1) * k->w * 128 / w - 128), x0 = v >> 8, g = v & 255, x1 = LV_MIN(x0 + 1, k->w - 1);
+                const int a = e[x0], b = e[x1];
+                p[0] = ((a >> 11) * (256 - g) + (b >> 11) * g) >> 5;
+                p[1] = ((a >> 5 & 63) * (256 - g) + (b >> 5 & 63) * g) >> 6;
+                p[2] = ((a & 31) * (256 - g) + (b & 31) * g) >> 5;
+            }
+        }
+        da = y0;
+        for (int i = 0; i < w * 3; i += 3) {
+            const int r = oben[i] * (256 - gy) + unten[i] * gy, g = oben[i + 1] * (256 - gy) + unten[i + 1] * gy, b = oben[i + 2] * (256 - gy) + unten[i + 2] * gy;
+            *aus++ = r >> 11 << 11 | g >> 10 << 5 | b >> 11;
+        }
+    }
+    free(zeilen);
+    return true;
+}
+
+static void blatt_stellen(int i);
 static void blatt_da(int nr, sys_bild_fehler_t f, sys_bild_t *b);
 static void blaetter_laden(void)
 {
     const int folge[] = { s_gross, s_gross + 1, s_gross - 1 };
     for (int k = 0; k < 3; k++) {
         const int nr = folge[k], i = (nr + 3) % 3;
-        if (!nachbar(nr) || s_blatt[i].nr != nr || s_blatt[i].stand != LEER) continue;
+        if (!nachbar(nr) || s_blatt[i].nr != nr || s_blatt[i].stand >= DA) continue;
         if (s_bestellt == nr) return;
         if (k && (!ui_bild_frei() || s_nah)) return; /* die Nachbarn haben Zeit */
         char p[SYS_PFAD];
         pfad(&s_s, nr, p, sizeof p);
         s_bestellt = nr;
-        ui_bild_holen(blatt_da, nr, p, 1024, 600, false, false);
+        ui_bild_holen(blatt_da, nr, p, 1024, 600, false, !s_ohne[i]);
         return;
     }
 }
 
 static void tafeln_stellen(void)
 {
-    char z[24];
+    char z[40];
     const int i = s_gross % 3;
     lv_obj_set_flag(s_tafeln, LV_OBJ_FLAG_HIDDEN, s_tafeln_zu);
     ui_text_setzen(s_titel, name(&s_s, s_gross));
-    snprintf(z, sizeof z, "%d von %d", s_gross + 1, s_s.anzahl);
+    snprintf(z, sizeof z, s_blatt[i].stand == GROB ? "lädt, %d von %d" : "%d von %d", s_gross + 1, s_s.anzahl);
     ui_text_setzen(s_zahl, z);
     /* Größer geht es nur, wenn die Datei mehr Punkte hat, als zu sehen sind */
     lv_obj_set_state(s_lupe, LV_STATE_DISABLED, s_blatt[i].stand != DA || s_blatt[i].b.echt_w <= s_blatt[i].b.w * 11 / 10);
@@ -411,7 +455,7 @@ static void tafeln_stellen(void)
 
 static void blatt_stellen(int i)
 {
-    const bool da = s_blatt[i].stand == DA;
+    const bool da = s_blatt[i].stand == DA || s_blatt[i].stand == GROB;
     lv_obj_set_flag(s_blatt[i].bild, LV_OBJ_FLAG_HIDDEN, !da);
     if (da) ui_bild_setzen(s_blatt[i].bild, &s_blatt[i].d, &s_blatt[i].b);
     if (da) ui_text_setzen(s_blatt[i].text, "");
@@ -430,7 +474,19 @@ static void blatt_da(int nr, sys_bild_fehler_t f, sys_bild_t *b)
         ui_seiten_vergessen();
         vorrat_weg();
         for (int k = 0; k < 3; k++) if (s_blatt[k].nr != s_gross) blatt_leeren(k), blatt_stellen(k);
+    } else if (f == SYS_BILD_OK && b->klein) { /* gleich noch einmal, dann das ganze Foto */
+        sys_bild_t g;
+        s_ohne[i] = true;
+        if (grob_ziehen(b, false, &g)) {
+            blatt_leeren(i);
+            s_blatt[i].b = g;
+            s_blatt[i].stand = GROB;
+            blatt_stellen(i);
+            if (nr == s_gross) tafeln_stellen();
+        }
+        free(b->punkte);
     } else {
+        blatt_leeren(i);
         s_blatt[i].b = *b;
         s_blatt[i].stand = f == SYS_BILD_OK ? DA : FEHLT;
         blatt_stellen(i);
@@ -447,6 +503,9 @@ static void blaetter_legen(void)
         if (s_blatt[i].nr != nr) {
             blatt_leeren(i);
             s_blatt[i].nr = nr;
+            s_ohne[i] = false;
+            const int v = nachbar(nr) ? vorrat(nr) : -1;
+            if (v >= 0 && grob_ziehen(&s_v[v].b, true, &s_blatt[i].b)) s_blatt[i].stand = GROB;
         }
         lv_obj_set_flag(s_blatt[i].o, LV_OBJ_FLAG_HIDDEN, !nachbar(nr));
         if (!nachbar(nr)) continue;
@@ -592,7 +651,7 @@ static void schau_takt(lv_timer_t *t)
     if (!s_schau) return;
     lv_display_trigger_activity(NULL); /* solange sie läuft, schläft das Display nicht ein */
     const int i = s_gross % 3;
-    if (s_blatt[i].stand == LEER || lv_tick_elaps(s_seit) < (s_blatt[i].stand == DA ? (uint32_t)wechsel_ms() : 1500)) return;
+    if (s_blatt[i].stand < DA || lv_tick_elaps(s_seit) < (s_blatt[i].stand == DA ? (uint32_t)wechsel_ms() : 1500)) return;
     gehe_zu((s_gross + 1) % s_s.anzahl);
 }
 
@@ -636,8 +695,8 @@ static lv_obj_t *vollbild(void)
     s_tafeln = ui_flaeche(s, 0, 0, 1024, 600, 0, LV_OPA_TRANSP, 0);
     lv_obj_t *o = tafel(16, 12, 992, 68), *u = tafel(132, 508, 760, 80);
     ui_iconknopf(o, 52, 46, 52, 0, &ui_icon_links, zurueck, NULL);
-    s_titel = ui_text_breite(o, 96, 700, 46, &ui_figtree_600_20, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_LEFT);
-    s_zahl = ui_text_rechts(o, 820, 160, 46, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "");
+    s_titel = ui_text_breite(o, 96, 640, 46, &ui_figtree_600_20, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_LEFT);
+    s_zahl = ui_text_rechts(o, 740, 240, 46, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "");
     ui_knopf(u, 144, 520, 170, 56, 0, &ui_figtree_600_18, "Diashow", diashow, NULL);
     s_lupe = ui_knopf(u, 324, 520, 170, 56, 0, &ui_figtree_600_18, "Vergrößern", naeher, NULL);
     ui_knopf(u, 504, 520, 196, 56, 0, &ui_figtree_600_18, "Als Hintergrund", hintergrund, NULL);

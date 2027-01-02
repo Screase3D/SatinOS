@@ -3,3 +3,5 @@ dependencies:
   espressif/esp_hosted: "~2.12.3"
   espressif/esp_wifi_remote: "~1.6.5"
   joltwallet/littlefs: "^1.20.0"
+  # USB-Buchse J16, Verbindung zum PC
+  espressif/esp_tinyusb: "^3.0.0"

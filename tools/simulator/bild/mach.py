@@ -111,6 +111,19 @@ for g, mind in ((95, 38), (60, 30)):
         z = np.asarray(Image.open(A / "neu.jpg").convert("RGB")).astype(np.float32)
         db = 10 * math.log10(65025 / float(((z - np.asarray(b)) ** 2).mean())); ok = not r and db > mind
         print("ok     " if ok else "FEHLER ", "geschrieben", groesse, g, f"{db:.1f} dB, {(A / 'neu.jpg').stat().st_size // 1024} KB"); fehler += not ok
+import shutil
+K = A / "karte"; shutil.rmtree(K, ignore_errors=True); K.mkdir(); shutil.copy(A / "handy.jpg", K)
+z = [l.split() for l in subprocess.run(["../bau/bild", "vorrat", K, K / "handy.jpg", A / "vorrat"], capture_output=True, text=True).stdout.split("\n") if l]
+ok = len(z) == 4 and all(l[:4] == ["800", "600", "4032", "3024"] for l in z)
+if ok:
+    b = [np.fromfile(A / f"vorrat{i}", np.uint16).reshape(600, 800) for i in range(4)]
+    b = [np.stack([(d >> 11) * 255 // 31, (d >> 5 & 63) * 255 // 63, (d & 31) * 255 // 31], -1) for d in b]
+    soll = flaeche(gr, 800, 600); db = [10 * math.log10(65025 / float(((soll - d) ** 2).mean())) for d in b]
+    zeiten = [float(l[4]) for l in z]
+    ok = min(db) > 29 and zeiten[1] < zeiten[0] / 3 and zeiten[2] > zeiten[1] * 2 and zeiten[3] > zeiten[1] * 2
+    print("ok     " if ok else "FEHLER ", "Vorrat: erst, dann, abgeschnitten, geändert", [f"{d:.1f} dB {t} ms" for d, t in zip(db, zeiten)], len(list((K / "SatinOS/.vorschau").iterdir())), "Dateien")
+else: print("FEHLER  Vorrat", z)
+fehler += not ok
 k = [str(A / n) for n in ("s2p0.jpg", "s2p1.jpg", "neustart.jpg", "lage6.jpg", "cmyk.jpg", "p.png", "palette4.png", "rgba.png", "b8.bmp")]
 r = subprocess.run(["../bau/bild", "kaputt", *k], capture_output=True, text=True); print(r.stdout.strip() or r.stderr[-2500:]); fehler += r.returncode != 0
 print(fehler, "Fehler"); sys.exit(fehler > 0)

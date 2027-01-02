@@ -25,6 +25,7 @@ static void lader(void *arg)
 {
     s_fehler = sys_lader_arbeit(&s_a, &s_bild);
     s_da = true; /* zuerst, sonst könnte der andere Kern dazwischen schon den nächsten Auftrag starten */
+    sys_lader_nacharbeit(&s_a);
     s_laeuft = false;
     vTaskDelete(NULL);
 }

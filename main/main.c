@@ -8,6 +8,7 @@
 #include "sdkconfig.h"
 #include "sys_entwicklung.h"
 #include "sys_meldung.h"
+#include "sys_pc.h"
 #include "sys_protokoll.h"
 #include "sys_speicher.h"
 #include "sys_ton.h"
@@ -61,6 +62,7 @@ void app_main(void)
     sys_ton_start();
     sys_wlan_start();
     sys_web_start();
+    sys_pc_start();
     sys_update_start(board_touch_ok());
     err = ui_starten();
     if (err != ESP_OK) {

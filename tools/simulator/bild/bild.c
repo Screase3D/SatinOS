@@ -1,10 +1,10 @@
-/* Prüft components/system/sys_bild.c am PC: bild laden DATEI W H FUELLEN RGB888 VORSCHAU ZIEL | bild schreiben ROH W H GUETE ZIEL | bild kaputt DATEIEN */
+/* Prüft components/system/sys_bild.c am PC: bild vorrat WURZEL FOTO ZIEL | bild laden DATEI W H FUELLEN RGB888 VORSCHAU ZIEL | bild schreiben ROH W H GUETE ZIEL | bild kaputt DATEIEN */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
-#include "sys_bild.h"
+#include "sys_lader.h"
 
 static uint8_t *s_roh;
 static int s_w;
@@ -27,6 +27,23 @@ int main(int n, char **a)
     } else if (!strcmp(a[1], "schreiben")) {
         long g; s_roh = (uint8_t *)lesen(a[2], &g); s_w = atoi(a[3]);
         return !sys_bild_schreiben(a[6], s_w, atoi(a[4]), atoi(a[5]), zeile, NULL);
+    } else if (!strcmp(a[1], "vorrat")) { /* zweimal laden, das zweite Mal ohne das Foto zu lesen. Danach ein geändertes und ein abgebrochenes. */
+        sys_auftrag_t t = { .art = SYS_BILD_LADEN, .wunsch = { .w = 1024, .h = 600 } };
+        sys_bild_t b[4];
+        double ms_[4];
+        char z[400], befehl[900];
+        snprintf(t.pfad, sizeof t.pfad, "%s", a[3]);
+        sys_lader_vorrat(a[2]);
+        for (int i = 0; i < 4; i++) {
+            if (i == 2) { snprintf(befehl, sizeof befehl, "for f in '%s'/SatinOS/.vorschau/*; do head -c -30 $f > $f~ && mv $f~ $f; done", a[2]); if (system(befehl)) return 3; }
+            if (i == 3) { snprintf(befehl, sizeof befehl, "touch -d '2020-01-01' '%s'", a[3]); if (system(befehl)) return 3; }
+            const double v = ms();
+            if (sys_lader_arbeit(&t, &b[i])) return 4;
+            ms_[i] = ms() - v;
+            sys_lader_nacharbeit(&t);
+            snprintf(z, sizeof z, "%s%d", a[4], i); FILE *o = fopen(z, "wb"); fwrite(b[i].punkte, 2, b[i].w * b[i].h, o); fclose(o); free(b[i].punkte);
+            printf("%d %d %d %d %.1f\n", b[i].w, b[i].h, b[i].echt_w, b[i].echt_h, ms_[i]);
+        }
     } else { /* beschädigte und abgebrochene Dateien dürfen nur einen Fehler geben */
         srand(1); int gut = 0, alle = 0;
         for (int i = 2; i < n; i++) {

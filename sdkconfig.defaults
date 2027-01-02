@@ -70,3 +70,13 @@ CONFIG_LWIP_MAX_SOCKETS=16
 
 # Adresse des Browserzugriffs als QR-Code
 CONFIG_LV_USE_QRCODE=y
+
+# Verbindung zum PC über J16: eine eigene Schnittstelle ohne Zwischenpuffer, sys_pc_usb.c nimmt die Daten direkt entgegen
+CONFIG_TINYUSB_VENDOR_COUNT=1
+CONFIG_TINYUSB_VENDOR_RX_BUFSIZE=0
+CONFIG_TINYUSB_VENDOR_TX_BUFSIZE=0
+CONFIG_TINYUSB_VENDOR_EPSIZE=8192
+
+# Empfang über WLAN: mit den 5,7 KB ab Werk wartet der PC ständig auf Bestätigungen
+CONFIG_LWIP_TCP_WND_DEFAULT=32768
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=32

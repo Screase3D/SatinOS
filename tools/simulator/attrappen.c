@@ -64,9 +64,9 @@ bool sys_speicher_arbeit(sys_arbeit_t w, char *l, const char *z) { if (w >= SYS_
 bool sys_wlan_passwort(const char *n, char z[65]) { strcpy(z, "ge;heim"); return true; }
 void sys_speicher_stand(sys_arbeit_stand_t *z) { *z = s_arb; } void sys_speicher_abbrechen(void) { s_arb.halt = true; }
 /* Lader: rechnet sofort, liefert aber erst beim nächsten Nachsehen. Die Zahl sagt, wie viele Aufträge liefen. */
-static bool s_lad_da; static sys_bild_t s_lad_b; static sys_bild_fehler_t s_lad_f; int s_lader_zahl; bool s_lader_eng;
-bool sys_lader_start(const sys_auftrag_t *a) { if (s_lad_da) return false; sys_auftrag_t k = *a; s_lader_zahl++; if (s_lader_eng) { s_lad_f = SYS_BILD_SPEICHER; s_lad_b = (sys_bild_t){ 0 }; s_lader_eng = false; } else s_lad_f = sys_lader_arbeit(&k, &s_lad_b); return s_lad_da = true; }
-bool sys_lader_holen(sys_bild_fehler_t *f, sys_bild_t *b) { if (!s_lad_da) return false; *f = s_lad_f; *b = s_lad_b; s_lad_da = false; return true; }
+static bool s_lad_da; static sys_bild_t s_lad_b; static sys_bild_fehler_t s_lad_f; int s_lader_zahl; bool s_lader_eng, s_lader_lahm;
+bool sys_lader_start(const sys_auftrag_t *a) { if (s_lad_da) return false; sys_auftrag_t k = *a; s_lader_zahl++; if (s_lader_eng) { s_lad_f = SYS_BILD_SPEICHER; s_lad_b = (sys_bild_t){ 0 }; s_lader_eng = false; } else { s_lad_f = sys_lader_arbeit(&k, &s_lad_b); sys_lader_nacharbeit(&k); } return s_lad_da = true; }
+bool sys_lader_holen(sys_bild_fehler_t *f, sys_bild_t *b) { if (!s_lad_da || s_lader_lahm) return false; *f = s_lad_f; *b = s_lad_b; s_lad_da = false; return true; }
 void sys_lader_abbrechen(bool w) { if (s_lad_da && s_lad_f == SYS_BILD_OK && s_lad_b.punkte) { free(s_lad_b.punkte); s_lad_b = (sys_bild_t){ 0 }; s_lad_f = SYS_BILD_ABGEBROCHEN; } }
 void sys_werkszustand(void) {}
 int s_laut_ = 45; void sys_ton(sys_ton_t t) { s_ton_zuletzt = t; } void sys_ton_stopp(void) { s_ton_stopps++; } int sys_ton_laut(void) { return s_laut_; } void sys_ton_laut_setzen(int p) { s_laut_ = p; }

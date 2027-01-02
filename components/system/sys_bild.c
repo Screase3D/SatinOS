@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
 #include "miniz.h" /* auf dem P4 im ROM */
 
@@ -19,7 +21,7 @@
 
 /* ---- Datei ---- */
 
-#define PUFFER (16 * 1024)
+#define PUFFER (32 * 1024)
 typedef struct { FILE *f; uint8_t *p; int pos, voll; long rest; } leser_t;
 
 static bool nachladen(leser_t *l)
@@ -132,13 +134,19 @@ static sys_bild_fehler_t senke_start(senke_t *s, int qw, int qh)
     return SYS_BILD_OK;
 }
 
-static void ablegen(senke_t *s, int j, const uint8_t *p)
+static inline uint16_t punkt565(int x, int y, const uint8_t *p)
 {
     static const uint8_t bayer[8][8] = {
         { 0, 32, 8, 40, 2, 34, 10, 42 },   { 48, 16, 56, 24, 50, 18, 58, 26 }, { 12, 44, 4, 36, 14, 46, 6, 38 },
         { 60, 28, 52, 20, 62, 30, 54, 22 }, { 3, 35, 11, 43, 1, 33, 9, 41 },    { 51, 19, 59, 27, 49, 17, 57, 25 },
         { 15, 47, 7, 39, 13, 45, 5, 37 },  { 63, 31, 55, 23, 61, 29, 53, 21 },
     };
+    const int d = bayer[y & 7][x & 7], r = KLEIN(255, p[0] + (d >> 3)), g = KLEIN(255, p[1] + (d >> 4)), b = KLEIN(255, p[2] + (d >> 3));
+    return (r >> 3) << 11 | (g >> 2) << 5 | b >> 3;
+}
+
+static void ablegen(senke_t *s, int j, const uint8_t *p)
+{
     const sys_bild_t *z = s->ziel;
     const int letzte_x = s->zw - 1, letzte_y = s->zh - 1;
     /* Stelle von Punkt 0 dieser Zeile und der Schritt zum nächsten */
@@ -159,12 +167,8 @@ static void ablegen(senke_t *s, int j, const uint8_t *p)
     for (int i = 0; i < s->zw; i++, p += 3, x += dx, y += dy) {
         if (x < 0 || y < 0 || x >= z->w || y >= z->h) continue;
         const size_t n = (size_t)y * z->w + x;
-        if (s->wunsch->rgb888) {
-            memcpy((uint8_t *)z->punkte + n * 3, p, 3);
-        } else {
-            const int d = bayer[y & 7][x & 7], r = KLEIN(255, p[0] + (d >> 3)), g = KLEIN(255, p[1] + (d >> 4)), b = KLEIN(255, p[2] + (d >> 3));
-            ((uint16_t *)z->punkte)[n] = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3;
-        }
+        if (s->wunsch->rgb888) memcpy((uint8_t *)z->punkte + n * 3, p, 3);
+        else ((uint16_t *)z->punkte)[n] = punkt565(x, y, p);
     }
 }
 
@@ -848,7 +852,7 @@ static sys_bild_fehler_t jpeg(leser_t *l, senke_t *s, bool innen)
             if (klein && s->wunsch->vorschau) {
                 const long weiter = hier + laenge, ende = ftell(l->f) + l->rest;
                 if (springen(l, hier + stelle_, klein) && jpeg(l, s, true) == SYS_BILD_OK) {
-                    fertig = true;
+                    fertig = s->ziel->klein = true;
                     break;
                 }
                 free(s->ziel->punkte);
@@ -1278,9 +1282,117 @@ static void mit_pause(int y, uint8_t *z, void *daten)
     if (!(y & 7) && b->wunsch->weiter) b->wunsch->weiter(b->wunsch->daten);
 }
 
+/* ---- Vorrat: Was lange geladen hat, liegt danach klein auf der Karte ----
+ *
+ * Ein Handyfoto hat 4 MB, das Bild in Displaygröße rund 150 KB. Der Dateiname ist ein Platz aus einer festen Zahl, der
+ * Ordner kann also nicht beliebig wachsen. Wozu der Inhalt gehört, steht hinter dem JPEG. Ändert sich das Foto, passt der
+ * Schlüssel nicht mehr und der Platz wird neu beschrieben. */
+
+#define VORRAT_PLAETZE 2048
+#ifndef VORRAT_AB_MS
+#define VORRAT_AB_MS 250
+#endif
+typedef struct { char marke[4]; int32_t echt_w, echt_h, frei; uint64_t schluessel; } zettel_t;
+static char s_wurzel[64];
+static sys_bild_t s_rest; /* als RGB888, wartet auf sys_lader_nacharbeit */
+static uint64_t s_rest_schluessel;
+
+void sys_lader_vorrat(const char *wurzel) { snprintf(s_wurzel, sizeof s_wurzel, "%s", wurzel ? wurzel : ""); }
+
+static uint64_t schluessel(const sys_auftrag_t *a)
+{
+    const size_t n = strlen(s_wurzel);
+    struct stat s;
+    if (!n || a->wunsch.rgb888 || strncmp(a->pfad, s_wurzel, n) || stat(a->pfad, &s)) return 0;
+    const int64_t z[] = { s.st_size, s.st_mtime, a->wunsch.w, a->wunsch.h, a->wunsch.fuellen };
+    uint64_t h = 14695981039346656037u;
+    for (const char *p = a->pfad + n; *p; p++) h = (h ^ (uint8_t)*p) * 1099511628211u;
+    for (size_t i = 0; i < sizeof z; i++) h = (h ^ ((const uint8_t *)z)[i]) * 1099511628211u;
+    return h ? h : 1;
+}
+
+static void vorratsdatei(uint64_t k, char *z, size_t n) { snprintf(z, n, "%s/SatinOS/.vorschau/%03x.jpg", s_wurzel, (unsigned)(k >> 20) % VORRAT_PLAETZE); }
+
+static bool aus_vorrat(uint64_t k, const sys_bild_wunsch_t *u, sys_bild_t *z)
+{
+    char p[120];
+    zettel_t t;
+    vorratsdatei(k, p, sizeof p);
+    FILE *f = fopen(p, "rb");
+    const bool da = f && !fseek(f, -(long)sizeof t, SEEK_END) && fread(&t, sizeof t, 1, f) == 1 && !memcmp(t.marke, "SaV1", 4) && t.schluessel == k;
+    if (f) fclose(f);
+    if (!da || sys_bild_laden(p, u, z) != SYS_BILD_OK) return false;
+    z->echt_w = t.echt_w;
+    z->echt_h = t.echt_h;
+    return true;
+}
+
+static int64_t uhr_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
+
+static sys_bild_fehler_t laden(const sys_auftrag_t *a, sys_bild_t *z)
+{
+    const uint64_t k = schluessel(a);
+    if (!k) return sys_bild_laden(a->pfad, &a->wunsch, z);
+    if (aus_vorrat(k, &a->wunsch, z)) return SYS_BILD_OK;
+    const int64_t los = uhr_ms();
+    sys_bild_wunsch_t u = a->wunsch;
+    u.rgb888 = true;
+    sys_bild_fehler_t f = sys_bild_laden(a->pfad, &u, z);
+    uint16_t *aus = f == SYS_BILD_OK ? malloc((size_t)z->w * z->h * 2) : NULL;
+    if (f != SYS_BILD_SPEICHER && (f != SYS_BILD_OK || aus)) {
+        if (f != SYS_BILD_OK) return f;
+        const uint8_t *p = z->punkte;
+        for (int y = 0, i = 0; y < z->h; y++) for (int x = 0; x < z->w; x++, i++, p += 3) aus[i] = punkt565(x, y, p);
+        if (!z->klein && uhr_ms() - los >= VORRAT_AB_MS) {
+            s_rest = *z;
+            s_rest_schluessel = k;
+        } else {
+            free(z->punkte);
+        }
+        z->punkte = aus;
+        return f;
+    }
+    free(z->punkte); /* für beides reicht der Speicher nicht */
+    return sys_bild_laden(a->pfad, &a->wunsch, z);
+}
+
+static void restzeile(int y, uint8_t *z, void *daten)
+{
+    const sys_bild_t *b = daten;
+    memcpy(z, (const uint8_t *)b->punkte + (size_t)y * b->w * 3, b->w * 3);
+}
+
+void sys_lader_nacharbeit(const sys_auftrag_t *a)
+{
+    if (!s_rest.punkte) return;
+    char p[120];
+    bahn_t bahn = { restzeile, &s_rest, &a->wunsch };
+    const zettel_t t = { .marke = "SaV1", .echt_w = s_rest.echt_w, .echt_h = s_rest.echt_h, .schluessel = s_rest_schluessel };
+    if (s_wurzel[0]) {
+        snprintf(p, sizeof p, "%s/SatinOS", s_wurzel);
+        mkdir(p, 0775);
+        snprintf(p, sizeof p, "%s/SatinOS/.vorschau", s_wurzel);
+        mkdir(p, 0775);
+        vorratsdatei(s_rest_schluessel, p, sizeof p);
+        /* Der Zettel kommt zuletzt: Bricht das Schreiben ab, gilt die Datei nicht */
+        FILE *f = sys_bild_schreiben(p, s_rest.w, s_rest.h, 88, mit_pause, &bahn) ? fopen(p, "ab") : NULL;
+        if (f) {
+            fwrite(&t, sizeof t, 1, f);
+            fclose(f);
+        }
+    }
+    free(s_rest.punkte);
+    s_rest.punkte = NULL;
+}
+
 sys_bild_fehler_t sys_lader_arbeit(sys_auftrag_t *a, sys_bild_t *z)
 {
-    if (a->art == SYS_BILD_LADEN) return sys_bild_laden(a->pfad, &a->wunsch, z);
+    if (a->art == SYS_BILD_LADEN) return laden(a, z);
     sys_bild_fehler_t f = SYS_BILD_OK;
     sys_bild_t b = { .w = a->wunsch.w, .h = a->wunsch.h, .punkte = a->punkte };
     bahn_t bahn = { fotozeile, &b, &a->wunsch };

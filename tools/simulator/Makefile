@@ -41,7 +41,7 @@ bau/datei: bild/datei.c $(R)/components/system/sys_datei.c $(R)/components/syste
 	gcc -std=gnu17 $(S) $(W) -I$(R)/components/system/include bild/datei.c $(R)/components/system/sys_datei.c -o $@
 bau/bild: bild/bild.c $(R)/components/system/sys_bild.c $(R)/components/system/include/sys_bild.h | $(MINIZ)
 	@mkdir -p bau
-	gcc -std=gnu17 $(S) -O2 $(W) -Iinc -I$(MINIZ) -I$(R)/components/system/include bild/bild.c $(R)/components/system/sys_bild.c $(MINIZ)/miniz_tinfl.c -o $@ -lm
+	gcc -std=gnu17 $(S) -O2 $(W) -DVORRAT_AB_MS=0 -Iinc -I$(MINIZ) -I$(R)/components/system/include bild/bild.c $(R)/components/system/sys_bild.c $(MINIZ)/miniz_tinfl.c -o $@ -lm
 
 # Browserzugriff zum Ausprobieren: make web && bau/web, dann http://127.0.0.1:8088 (Code 123456)
 web: bau/web

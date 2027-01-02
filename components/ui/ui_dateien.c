@@ -27,7 +27,10 @@ static int s_ordnung;
 static const char *wurzel(void) { return s_sd ? sys_pfad_sd() : sys_pfad_daten(); }
 static bool ganz(char *z, size_t n, const char *name)
 {
-    return snprintf(z, n, "%s%s%s%s", wurzel(), s_pfad, name ? "/" : "", name ? name : "") < (int)n;
+    strlcpy(z, wurzel(), n);
+    size_t l = strlcat(z, s_pfad, n);
+    if (name) strlcat(z, "/", n), l = strlcat(z, name, n);
+    return l < n;
 }
 static void neu(void) { ui_neu_zeichnen(); }
 

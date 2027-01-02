@@ -22,6 +22,7 @@ Stand 01.01.2027, **ohne Akku**.
 | Flash | 16 MB, ID `0xBA4018`, 80 MHz DIO |
 | PSRAM | 32 MB, 200 MHz, Speichertest beim Start ok |
 | Sicherheit | Secure Boot und Flash-Verschlüsselung aus, alle Schlüsselblöcke leer |
+| Leistungsaufnahme | **1,4 W** bei niedrigster, **4,2 W** bei voller Helligkeit, gemessen vom Nutzer an der Anzeige einer Powerbank (USB) |
 | I2C GPIO 45/46 | **0x2F** und der Touch (0x5D oder 0x14), siehe unten |
 | Touch | GT911, Firmware `0x1060`, meldet 1024 × 600. Beide Adressen über INT beim Reset wählbar |
 | C6-Firmware | `esp_hosted` **2.12.3** (direkt abgefragt), Verbindung über SDIO mit 4 Bit und 40 MHz |
@@ -102,6 +103,20 @@ ausprobiert.
 | J5 | microSD |
 
 Mit angestecktem Akku läuft die Platine weiter. Der automatische Reset beim Flashen greift dann nicht, also RESET drücken.
+
+## Akku und Laden
+
+Aus Schaltplan und Platinendatei V1.2 (Netzliste) gelesen, **nicht gemessen**. Ob die Bauteile so bestückt sind, ist offen.
+
+- **Laderegler TP4059 (U2)**, R16 = 2 kΩ: rund 500 mA. Kein Temperaturfühler. Kein Pin des P4 führt dorthin, die Firmware kann das Laden
+  also nicht abschalten.
+- **Mit USB** sperrt Q3 den Akku, das Gerät läuft allein über USB. Der Akku wird dabei nicht ständig entladen und geladen.
+- **R17 (5,1 kΩ) liegt zwischen Ladeeingang und Akku, am Laderegler vorbei.** Mit USB fließen deshalb auch nach Ladeende rechnerisch
+  rund 0,1 mA in den vollen Akku. Ein Akku ohne eigene Schutzschaltung gehört hier nicht dran, für monatelangen Betrieb an USB
+  besser abstecken.
+- **Ohne USB** zieht die Platine auch bei ausgeschaltetem SW1 Strom: SW1 trennt nur `VDD5V` hinter Q5. Davor hängen R17 und R18
+  (rund 0,26 mA), der Spannungsteiler (0,03 mA) und dauerhaft der Controller STC8H1K08 samt Spannungsregler IC8. Dessen Verbrauch hängt von seiner
+  unbekannten Firmware ab. Messen: Amperemeter in die Akkuleitung, SW1 aus, USB ab.
 
 ## Pins
 

@@ -27,12 +27,12 @@ jobs:
       - shell: pwsh
         run: |
           Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string a, string b); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);[DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
-          function wer { $h = [W.U]::FindWindowW('SatinOS-Fenster', $null); $p = [uint32]0; [void][W.U]::GetWindowThreadProcessId($h, [ref]$p); "$h Prozess $p" }
+          function wer { $h = [W.U]::FindWindowW('SatinOS-Fenster', [NullString]::Value); $p = [uint32]0; [void][W.U]::GetWindowThreadProcessId($h, [ref]$p); "$h Prozess $p" }
           (Get-Item SatinOS.exe).VersionInfo.ProductVersion
           Start-Process .\SatinOS.exe
           Start-Sleep 15
           wer; Get-ChildItem SatinOS*
-          $h = [W.U]::FindWindowW('SatinOS-Fenster', $null); $k = [W.U]::GetDpiForWindow($h) / 96
+          $h = [W.U]::FindWindowW('SatinOS-Fenster', [NullString]::Value); $k = [W.U]::GetDpiForWindow($h) / 96
           $l = [IntPtr]([int](450 * $k) * 65536 + [int](610 * $k))
           [void][W.U]::PostMessageW($h, 0x201, [IntPtr]1, $l); Start-Sleep -Milliseconds 300; [void][W.U]::PostMessageW($h, 0x202, [IntPtr]0, $l)
           Start-Sleep 25

@@ -134,6 +134,32 @@ dort selbst auf die veröffentlichte 0.7.0-beta.1 aktualisiert.
 
 - [ ] Spielübersicht mit echten Werten, Pult mit Profilen, Boss-Timer, Lautstärke je Programm
 
+## 7. Bevor die Beta endet
+
+Vom Nutzer am 02.01.2027 gewünscht. „Ansatz“ ist beim Lesen des Codes aufgefallen und noch **nicht geprüft**.
+
+- [ ] **Fotos:** Foto und Vorschau sind eckig und liegen auf abgerundetem Glas. Ansatz: Bilder mit demselben Radius beschneiden, die Fläche
+  ganz füllen, kein Glasrand
+- [ ] **Aufnahme leise und undeutlich.** Ansatz: `aufnahme()` verstärkt fest um 4 und schreibt im selben Task auf die Karte. Stockt sie, fehlen
+  Stücke. Also Lesen und Schreiben trennen, Gleichanteil und Rumpeln filtern, Pegel automatisch regeln
+- [ ] **Ton manchmal abgehackt.** Ansatz: Lesen, Dekodieren und Ausgeben laufen in einem Task, der DMA-Puffer hat Standardgröße (rund 33 ms bei
+  44,1 kHz). Also größerer Puffer und Vorrat im PSRAM. Erst klären, ob es bei Musik, Tönen oder beidem auftritt
+- [ ] **Lautstärke getrennt** für Musik, Mitteilungen, Wecker und Tippen. Bisher gibt es nur `laut`
+- [ ] **Touch:** Empfindlichkeit und Trefferflächen weiter verbessern
+- [ ] **Akku:** Was liefert 0x2F mit angestecktem Akku? Danach Ladestand, Warnung und Energiesparen bei Akkubetrieb
+- [ ] **Ausschalten und Tiefschlaf.** Der Touch-Interrupt liegt auf GPIO 42, aus dem Tiefschlaf wecken beim P4 aber nur GPIO 0 bis 15.
+  Ein Fingertipp reicht dort also nicht. Vorher klären, womit das Gerät sonst aufwacht (Uhrzeit, RESET) und was die Platine im Schlaf noch zieht. Ganz stromlos
+  macht nur der Schalter
+- [ ] Weitere notwendige Apps, Funktionen fürs System und für die Windows-Verbindung
+
+Vorschläge dazu, noch nicht bestätigt:
+
+- System: Energieprofile, Absturzbericht nach einem Neustart
+- Apps: Einheitenrechner, Passwortgenerator
+- PC: Zwischenablage und Dateien austauschen, Medientitel mit Steuerung, Lautstärke je Programm, eigene Knöpfe mit Profilen, nur ein Fenster
+  zeigen, PC sperren oder per Netzwerk wecken
+- Vor der ersten Version ohne Beta: Dauerlauf über mehrere Tage mit Blick auf freien Speicher, offene Haken oben am Gerät abnehmen
+
 ## Zurückgestellt
 
 Alles, was fremde Dienste oder Freigaben braucht: Smarthome, Drucker, MQTT, Nachrichten, Wetter, Assistent.

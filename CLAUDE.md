@@ -1,7 +1,7 @@
 # SatinOS: Übergabe
 
 Eigenes Betriebssystem für das Elecrow CrowPanel Advanced 9" (ESP32-P4, Platine V1.2, ohne Kamera, 1024 × 600).
-Stand: v0.7 (PC bedienen, Zusatzmonitor, schnelleres Bild) läuft am Gerät, rückgemeldet ist bisher nur der Zusatzmonitor. Was fertig ist, steht in `docs/ETAPPEN.md`.
+Stand: v0.7 (PC bedienen, Zusatzmonitor, schnelleres Bild) läuft am Gerät, rückgemeldet ist bisher nur der Zusatzmonitor. Was fertig ist, steht in `docs/ETAPPEN.md`. Als Nächstes dran: dort Abschnitt 7.
 
 Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahrung mit ESP32, 3D-Druck und Heimserver.
 

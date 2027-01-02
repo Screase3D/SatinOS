@@ -11,6 +11,7 @@ typedef struct {
     bool usb_an, wlan_an;       /* Einstellungen */
     bool usb_da;                /* ein PC hat das Kabel erkannt, das Programm muss dafür nicht laufen */
     bool verbunden, ueber_usb;
+    int seit_s;                 /* so lange schon verbunden */
     char name[33], programm[16]; /* Name des PCs, Version des Programms */
     int monitore;
     char monitor[SYS_PC_MONITORE][40];

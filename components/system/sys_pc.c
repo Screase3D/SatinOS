@@ -27,6 +27,7 @@ enum { A_ICH = 1, A_GEZEIGT, A_WUNSCH, A_LEBE, A_FINGER, A_BEFEHL }; /* zum PC *
 
 static const char *TAG = "pc";
 static SemaphoreHandle_t s_m, s_sendet, s_lesen, s_arbeit; /* s_lesen: der Empfang, wird immer zuerst genommen */
+static int64_t s_seit; /* Beginn der Verbindung, unter s_m */
 static sys_pc_stand_t s_stand = { .laut = -1, .stumm = -1, .mikro_stumm = -1 };
 static sys_pc_wunsch_t s_wunsch = { .bilder = 30 };
 static _Atomic pc_weg_t s_weg;
@@ -169,6 +170,7 @@ static void hallo(char *t)
     s_stand.verbunden = true;
     s_stand.ueber_usb = s_weg == PC_USB;
     if (neu) {
+        s_seit = esp_timer_get_time();
         s_stand.laut = s_stand.stumm = s_stand.mikro_stumm = -1;
         memset(s_werte.cpu_verlauf, 255, sizeof s_werte.cpu_verlauf);
         memset(s_werte.gpu_verlauf, 255, sizeof s_werte.gpu_verlauf);
@@ -490,6 +492,7 @@ void sys_pc_stand(sys_pc_stand_t *z)
 {
     sperren();
     *z = s_stand;
+    z->seit_s = (esp_timer_get_time() - s_seit) / 1000000;
     freigeben();
     z->usb_da = pc_usb_da();
     pc_netz_frage(z->zahl, z->zahl_name);

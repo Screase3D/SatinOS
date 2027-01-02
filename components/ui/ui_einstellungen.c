@@ -328,6 +328,10 @@ static void pc_bilder(lv_event_t *e)
     static const uint8_t ZAHL[] = { 15, 30, 60 };
     sys_wert_setzen("pc_bilder", ZAHL[(intptr_t)lv_event_get_param(e)]); /* gilt ab der nächsten Übertragung */
 }
+static void pc_auf(lv_event_t *e) { sys_wert_setzen("pc_auf", (intptr_t)lv_event_get_param(e)); }
+static void pc_wach(lv_event_t *e) { sys_wert_setzen("pc_wach", ui_schalter_an(e)); }
+static const uint8_t HEISS[] = { 0, 75, 80, 85, 90 };
+static void pc_heiss(lv_event_t *e) { sys_wert_setzen("pc_heiss", HEISS[(intptr_t)lv_event_get_param(e)]); }
 static void pcs_weg(void)
 {
     sys_pc_vergessen();
@@ -345,6 +349,12 @@ static void pc_zeilen(void)
     ganze_zeile(ui_schalter(s_feld, RECHTS - 70, zeile("Über WLAN", "verschlüsselt, jeder PC fragt einmal", NULL), p.wlan_an, pc_netz, NULL));
     const int b = sys_wert("pc_bilder", 30);
     ui_auswahl_rechts(s_feld, RECHTS, zeile("Bilder je Sekunde", "höchstens, weniger schont das WLAN", NULL), zahlen, 3, b < 30 ? 0 : b < 60 ? 1 : 2, pc_bilder);
+    static const char *const auf[] = { "Nichts", "Werte", "Bildschirm" }, *const grad[] = { "Aus", "75", "80", "85", "90" };
+    ui_auswahl_rechts(s_feld, RECHTS, zeile("Beim Verbinden öffnen", "vom Start oder Ruhemodus aus", NULL), auf, 3, LV_CLAMP(0, sys_wert("pc_auf", 0), 2), pc_auf);
+    ganze_zeile(ui_schalter(s_feld, RECHTS - 70, zeile("Messwerte bleiben an", "kein Ruhemodus, solange sie offen sind", NULL), sys_wert("pc_wach", 1), pc_wach, NULL));
+    int h = 0;
+    for (int i = 0; i < 5; i++) if (HEISS[i] == sys_wert("pc_heiss", 0)) h = i;
+    ui_auswahl_rechts(s_feld, RECHTS, zeile("Grafikkarte zu heiß", "Mitteilung ab so viel °C", NULL), grad, 5, h, pc_heiss);
     const int n = sys_pc_gekoppelte(namen);
     for (int i = 0, l = 0; i < n; i++) l += snprintf(z + l, sizeof z - l, i ? ", %s" : "%s", namen[i]);
     const int m = zeile("Gekoppelte PCs", z, NULL);
@@ -1046,7 +1056,7 @@ static const ui_einstellung_t EINSTELLUNG[] = {
     { "Gerätename", "System", "hostname netzwerk name" }, { "Läuft seit", "System", "laufzeit neustart uptime" },
     { "Ersteinrichtung", "System", "assistent willkommen" }, { "Neu starten", "System", "reboot neustart" },
     { "Werkseinstellungen", "System", "zurücksetzen löschen reset" }, { "USB-Kabel", "PC", "windows computer verbinden" },
-    { "Über WLAN", "PC", "windows computer koppeln funk" }, { "Bilder je Sekunde", "PC", "windows bildschirm übertragen fps flüssig" }, { "Gekoppelte PCs", "PC", "windows vergessen trennen" },
+    { "Über WLAN", "PC", "windows computer koppeln funk" }, { "Bilder je Sekunde", "PC", "windows bildschirm übertragen fps flüssig" }, { "Beim Verbinden öffnen", "PC", "windows automatisch starten" }, { "Messwerte bleiben an", "PC", "timeout wach ruhemodus" }, { "Grafikkarte zu heiß", "PC", "gpu temperatur warnung" }, { "Gekoppelte PCs", "PC", "windows vergessen trennen" },
 };
 const ui_einstellung_t *ui_einstellung(int i) { return i < (int)(sizeof EINSTELLUNG / sizeof *EINSTELLUNG) ? &EINSTELLUNG[i] : NULL; }
 

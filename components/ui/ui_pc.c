@@ -6,6 +6,7 @@
 
 #include "board.h"
 #include "sys_bild.h"
+#include "sys_meldung.h"
 #include "sys_pc.h"
 #include "sys_werte.h"
 #include "ui_intern.h"
@@ -131,11 +132,11 @@ static void werte_stellen(void)
     rate(z, sizeof z, v[SYS_PC_SENDEN]), ui_text_setzen(s_kl[2].dazu, z);
     rate(z, sizeof z, v[SYS_PC_LESEN]), ui_text_setzen(s_kl[3].wert, z);
     rate(z, sizeof z, v[SYS_PC_SCHREIBEN]), ui_text_setzen(s_kl[3].dazu, z);
-    const int m = isnan(v[SYS_PC_LAUFZEIT]) ? -1 : v[SYS_PC_LAUFZEIT];
-    if (m >= 1440) snprintf(t, sizeof t, ", läuft seit %d Tg %d Std", m / 1440, m / 60 % 24);
-    else if (m >= 0) snprintf(t, sizeof t, ", läuft seit %d Std %d Min", m / 60, m % 60);
-    else t[0] = 0;
-    snprintf(z, sizeof z, "Über %s verbunden%s", s_st.ueber_usb ? "USB" : "WLAN", t);
+    /* Die Laufzeit von Windows taugt hier nicht: Nach dem normalen Herunterfahren zählt sie einfach weiter (Schnellstart) */
+    const int m = s_st.seit_s / 60;
+    if (m >= 60) snprintf(t, sizeof t, "%d Std %d Min", m / 60, m % 60);
+    else snprintf(t, sizeof t, "%d Min", m);
+    snprintf(z, sizeof z, "Seit %s über %s verbunden", t, s_st.ueber_usb ? "USB" : "WLAN");
     ui_text_setzen(s_unten, z);
     lv_obj_add_flag(s_warte, LV_OBJ_FLAG_HIDDEN);
     free(w);
@@ -146,7 +147,11 @@ static void takt(lv_timer_t *t)
     sys_pc_stand_t n;
     sys_pc_stand(&n);
     if (n.verbunden != s_st.verbunden || strcmp(n.name, s_st.name) || n.usb_an != s_st.usb_an || n.wlan_an != s_st.wlan_an || n.usb_da != s_st.usb_da || n.ueber_usb != s_st.ueber_usb) ui_neu_zeichnen();
-    else if (s_st.verbunden) werte_stellen();
+    else if (s_st.verbunden) {
+        s_st = n;
+        werte_stellen();
+        if (sys_wert("pc_wach", 1)) lv_display_trigger_activity(NULL); /* zum Hinschauen gedacht, nicht zum Tippen */
+    }
 }
 
 static void kurven_weg(lv_event_t *e) { free(lv_event_get_user_data(e)); }
@@ -575,10 +580,44 @@ static void geantwortet(lv_event_t *e)
 }
 static void frage_weg(lv_event_t *e) { s_frage = NULL; }
 
+/* Ein PC hat sich verbunden: auf Wunsch gleich seine Seite zeigen, aber niemanden aus einer anderen App reißen */
+static void von_selbst(bool verbunden)
+{
+    static bool war;
+    const int was = sys_wert("pc_auf", 0);
+    if (verbunden && !war && was && !ui_gesperrt() && (ui_offen() == UI_START || ui_offen() == UI_RUHEMODUS)) {
+        if (ui_offen() == UI_RUHEMODUS) ui_wecken();
+        if (!ui_gesperrt()) {
+            s_voll = was == 2;
+            ui_oeffnen(UI_PC);
+        }
+    }
+    war = verbunden;
+}
+
+static void hitze(bool verbunden)
+{
+    static bool gewarnt;
+    const int ab = sys_wert("pc_heiss", 0);
+    sys_pc_werte_t *w = verbunden && ab ? malloc(sizeof *w) : NULL;
+    if (w && sys_pc_werte(w) && !isnan(w->wert[SYS_PC_GPU_TEMP])) {
+        const int g = w->wert[SYS_PC_GPU_TEMP];
+        if (g >= ab && !gewarnt) {
+            char z[64];
+            snprintf(z, sizeof z, "%d °C, die Warnung steht auf %d °C", g, ab);
+            sys_melden(SYS_MELDUNG_SYSTEM, "Grafikkarte ist heiß", z);
+            gewarnt = true;
+        } else if (g < ab - 5) gewarnt = false;
+    }
+    free(w);
+}
+
 void ui_pc_frage(void)
 {
     static sys_pc_stand_t st; /* eigener, der Stand oben gehört zur offenen Seite */
     sys_pc_stand(&st);
+    von_selbst(st.verbunden);
+    hitze(st.verbunden);
     if (!st.zahl[0]) {
         if (s_frage) lv_obj_delete(s_frage);
         return;

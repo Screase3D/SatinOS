@@ -3,6 +3,14 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.7.2-beta.1
+
+- Behoben: WLAN-Symbol mit vollem Punkt, und unter den Messwerten steht jetzt, wie lange der PC schon verbunden ist
+- Die Messwerte des PCs bleiben an, der Ruhemodus wartet. Abschaltbar unter Einstellungen > PC
+- Neue Karte „PC“ für die Startseite mit Prozessor und Grafikkarte (Einstellungen > Startseite)
+- Auf Wunsch öffnen sich Messwerte oder Bildschirm von selbst, sobald sich der PC verbindet
+- Auf Wunsch eine Mitteilung, wenn die Grafikkarte zu heiß wird, ab 75, 80, 85 oder 90 °C
+
 ## 0.7.1-beta.1
 
 - Behoben: Das Bild vom PC wechselte ständig zwischen unscharf und scharf, wenn sich nur eine Kleinigkeit änderte

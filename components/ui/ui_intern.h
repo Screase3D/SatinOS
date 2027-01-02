@@ -197,7 +197,7 @@ void ui_einrichten(bool an);   /* Ersteinrichtung, Schritt für Schritt auf der 
 /* Was auf die Startseite passt. Die Nummern stehen in den Einstellungen, neue kommen ans Ende. */
 extern const char *const UI_KARTEN_GROSS[], *const UI_KARTEN_KLEIN[];
 #define UI_KARTEN_GROSS_ANZAHL 5
-#define UI_KARTEN_KLEIN_ANZAHL 7
+#define UI_KARTEN_KLEIN_ANZAHL 8
 #define UI_RUHE_STILE 4
 extern const char *const UI_RUHE_STIL[UI_RUHE_STILE];
 

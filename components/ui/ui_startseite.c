@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "sys_pc.h"
 #include "sys_info.h"
 #include "sys_meldung.h"
 #include "sys_speicher.h"
@@ -12,9 +13,9 @@
 #include "ui_intern.h"
 
 enum { G_TERMINE, G_AUFGABEN, G_NOTIZEN, G_MONAT, G_FOTOS };
-enum { K_WECKER, K_MUSIK, K_CHIP, K_SPEICHER, K_WLAN, K_MELDUNGEN, K_KARTE };
+enum { K_WECKER, K_MUSIK, K_CHIP, K_SPEICHER, K_WLAN, K_MELDUNGEN, K_KARTE, K_PC };
 const char *const UI_KARTEN_GROSS[] = { "Termine", "Aufgaben", "Notizen", "Monat", "Fotos" };
-const char *const UI_KARTEN_KLEIN[] = { "Wecker", "Musik", "Chip", "Intern", "WLAN", "Mitteilungen", "SD-Karte" };
+const char *const UI_KARTEN_KLEIN[] = { "Wecker", "Musik", "Chip", "Intern", "WLAN", "Mitteilungen", "SD-Karte", "PC" };
 
 #define ZEILEN 4
 static lv_obj_t *s_uhr, *s_datum, *s_zusatz, *s_termine, *s_aufgaben, *s_offen, *s_ohne_termine, *s_ohne_aufgaben, *s_play;
@@ -111,6 +112,21 @@ static void klein_stellen(int i, bool auch_teures)
         snprintf(b, sizeof b, "Chip, %d %% Last", LV_MAX(n.last[0], n.last[1]));
         break;
     case K_SPEICHER:
+    case K_PC: {
+        static sys_pc_werte_t w; /* zu groß für den Stapel */
+        if (!sys_pc_werte(&w)) {
+            strcpy(a, "PC");
+            strcpy(b, "nicht verbunden");
+            break;
+        }
+        const float c = w.wert[SYS_PC_CPU], g = w.wert[SYS_PC_GPU], h = w.wert[SYS_PC_GPU_TEMP];
+        if (isnan(c)) strcpy(a, "CPU –");
+        else snprintf(a, sizeof a, "CPU %.0f %%", c);
+        if (isnan(g)) strcpy(b, "GPU –");
+        else if (isnan(h)) snprintf(b, sizeof b, "GPU %.0f %%", g);
+        else snprintf(b, sizeof b, "GPU %.0f %%, %.0f °C", g, h);
+        break;
+    }
     case K_KARTE:
         if (!auch_teures) return;
         if (sys_speicher_platz(s_k[i].art == K_KARTE, &belegt, &gesamt)) {
@@ -212,7 +228,7 @@ static void klein(lv_obj_t *s, int i, int art)
     static const struct { const lv_image_dsc_t *icon; uint32_t farbe; ui_bereich_t ziel; const char *einstellung; } K[] = {
         { &ui_icon_wecker, UI_ORANGE, UI_UHR, NULL }, { &ui_icon_music, UI_PINK, UI_MUSIK, NULL }, { &ui_icon_chip, UI_AKZENT_TOOLS, UI_TOOLS, NULL },
         { &ui_icon_file, UI_AKZENT_BILDSCHIRM, UI_DATEIEN, NULL }, { &ui_icon_wlan, UI_TUERKIS, 0, "WLAN" }, { &ui_icon_bell, 0xB79BFF, UI_MITTEILUNGEN, NULL },
-        { &ui_icon_sd, UI_AKZENT_BILDSCHIRM, UI_DATEIEN, NULL },
+        { &ui_icon_sd, UI_AKZENT_BILDSCHIRM, UI_DATEIEN, NULL }, { &ui_icon_pc, UI_AKZENT_BILDSCHIRM, UI_PC, NULL },
     };
     const int x = 112 + i * 304, platz = art == K_MUSIK ? 130 : 192;
     lv_obj_t *k = ui_glas(s, x, 484, 288, 100, 28);

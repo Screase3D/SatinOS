@@ -37,7 +37,7 @@ nach. Den Punkt im Bild rechnet der PC mit der Lage des letzten Bildes in den Pu
 zählt nicht. Reißt die Verbindung ab, lässt der PC den Finger los.
 
 Messwerte: `cpu` `gpu` (Prozent), `cpu_mhz` `gpu_mhz`, `gpu_temp` (°C), `gpu_watt`, `gpu_luefter` (U/min), `ram` `ram_gesamt` `vram`
-`vram_gesamt` (MB), `empfang` `senden` `lesen` `schreiben` (KB/s), `laufzeit` (Minuten), `cpu_name` `gpu_name`.
+`vram_gesamt` (MB), `empfang` `senden` `lesen` `schreiben` (KB/s), `laufzeit` (Minuten, zählt wegen des Schnellstarts über das Herunterfahren hinweg, wird nicht angezeigt), `cpu_name` `gpu_name`.
 
 ### Farben im JPEG
 

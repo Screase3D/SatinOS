@@ -170,6 +170,13 @@ static int minuten_bis(const ui_wecker_t *w, const struct tm *z)
     return -1;
 }
 
+static int s_wann; /* Minuten bis zum zuletzt gesuchten nächsten Wecker */
+int ui_wecker_minuten(void)
+{
+    char z[24];
+    return ui_wecker_naechster(z, sizeof z) ? s_wann : -1;
+}
+
 bool ui_wecker_naechster(char *ziel, size_t platz)
 {
     ui_zeit_t z;
@@ -180,6 +187,7 @@ bool ui_wecker_naechster(char *ziel, size_t platz)
         if (m > 0 && (bester < 0 || m < wann)) bester = i, wann = m;
     }
     if (bester < 0) return false;
+    s_wann = wann;
     const int tage = (z.tm.tm_hour * 60 + z.tm.tm_min + wann) / 1440;
     snprintf(ziel, platz, "%s%s%02d:%02d", tage ? UI_TAGE_KURZ[(z.tm.tm_wday + tage) % 7] : "", tage ? " " : "",
              s_wecker[bester].stunde, s_wecker[bester].minute);

@@ -914,6 +914,19 @@ static void flackertest(lv_event_t *e) { ui_flackertest(); }
 static void einrichten(lv_event_t *e) { ui_einrichten(true); }
 static void neu_starten_ja(void) { esp_restart(); }
 static void neu_starten(lv_event_t *e) { ui_frage("Neu starten?", "Dauert ein paar Sekunden.", "Neu starten", neu_starten_ja); }
+static void aus_ja(void)
+{
+    /* Die Uhr des Chips geht im Schlaf ungenauer. Lieber etwas zu früh aufwachen, die Uhrzeit holt dann das WLAN. */
+    const int m = ui_wecker_minuten();
+    sys_ausschalten(m < 0 ? 0 : LV_MAX(5, m * 60 - 120 - m));
+}
+static void ausschalten(lv_event_t *e)
+{
+    char z[200], w[24];
+    if (ui_wecker_naechster(w, sizeof w)) snprintf(z, sizeof z, "Kurz vor dem Wecker um %s startet das Display von selbst, sonst mit RESET. Timer und Erinnerungen ruhen.", w);
+    else snprintf(z, sizeof z, "Wieder an geht es mit RESET oder dem Schalter am Gerät. Timer und Erinnerungen ruhen.");
+    ui_frage("Ausschalten?", z, "Ausschalten", aus_ja);
+}
 static void werkszustand(lv_event_t *e)
 {
     ui_frage("Alles löschen?", "Notizen, Termine, Wecker, WLAN und alle Einstellungen gehen verloren. Die SD-Karte bleibt, wie sie ist.", "Löschen", sys_werkszustand);
@@ -954,6 +967,7 @@ static void system_zeilen(void)
     snprintf(z, sizeof z, "%d Std %d Min", (int)(i.laufzeit_s / 3600), (int)(i.laufzeit_s / 60 % 60));
     wert(zeile("Läuft seit", i.neustart, NULL), z);
     aktion(zeile("Ersteinrichtung", "WLAN, Uhrzeit, Touch und Design der Reihe nach", NULL), "Starten", einrichten);
+    aktion(zeile("Ausschalten", "wacht zum nächsten Wecker auf", NULL), "Ausschalten", ausschalten);
     aktion(zeile("Neu starten", NULL, NULL), "Neu starten", neu_starten);
     aktion(zeile("Werkseinstellungen", "löscht alle Daten auf dem Gerät", NULL), "Zurücksetzen", werkszustand);
 #if CONFIG_SATINOS_ENTWICKLUNG
@@ -1071,7 +1085,7 @@ static const ui_einstellung_t EINSTELLUNG[] = {
     { "SD-Karte", "Speicher", "auswerfen sicherung wiederherstellen backup karte" }, { "Kanal", "Updates", "updates version aktualisieren beta stabil" }, { "Täglich suchen", "Updates", "updates automatisch" },
     { "Nachts installieren", "Updates", "updates automatisch" },
     { "Gerätename", "System", "hostname netzwerk name" }, { "Läuft seit", "System", "laufzeit neustart uptime" },
-    { "Ersteinrichtung", "System", "assistent willkommen" }, { "Neu starten", "System", "reboot neustart" },
+    { "Ersteinrichtung", "System", "assistent willkommen" }, { "Ausschalten", "System", "herunterfahren schlafen aus tiefschlaf" }, { "Neu starten", "System", "reboot neustart" },
     { "Werkseinstellungen", "System", "zurücksetzen löschen reset" }, { "USB-Kabel", "PC", "windows computer verbinden" },
     { "Über WLAN", "PC", "windows computer koppeln funk" }, { "Bilder je Sekunde", "PC", "windows bildschirm übertragen fps flüssig" }, { "Beim Verbinden öffnen", "PC", "windows automatisch starten" }, { "Messwerte bleiben an", "PC", "timeout wach ruhemodus" }, { "Grafikkarte zu heiß", "PC", "gpu temperatur warnung" }, { "Gekoppelte PCs", "PC", "windows vergessen trennen" },
 };

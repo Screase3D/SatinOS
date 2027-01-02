@@ -257,6 +257,7 @@ typedef struct { uint8_t stunde, minute, tage, ton; bool an; } ui_wecker_t; /* t
 void ui_uhr_laden(void);
 void ui_uhr_takt(void);
 /* Nächster Wecker als Text wie "Mo 06:30". false, wenn keiner gestellt ist. */
+int ui_wecker_minuten(void); /* bis zum nächsten Wecker, -1 ohne */
 bool ui_wecker_naechster(char *ziel, size_t platz);
 int ui_timer_rest(void);       /* Sekunden, 0 wenn keiner läuft */
 bool ui_wecker_klingelt(void);

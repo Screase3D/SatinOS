@@ -28,6 +28,7 @@
 #define LDO_IO_MV         3300
 
 #define PINS_J7           { 2, 3, 4, 5, 25, 49, 50, 51, 52, 53, 54 }
+#define PIN_FUNK_RESET    32 /* EN des ESP32-C6, steht auch in sdkconfig.defaults */
 #define PIN_J2_TX         47
 #define PIN_J2_RX         48
 #define PIN_J10_TX        34

@@ -1,4 +1,4 @@
-/* Taschenrechner mit Punkt vor Strich, Klammern und Verlauf */
+/* Taschenrechner mit Punkt vor Strich, Klammern und Verlauf, dazu Einheiten umrechnen */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +83,24 @@ static double summe(void)
     return w;
 }
 
+/* Komma statt Punkt, langes Minus */
+static void zahl_text(double w, int stellen, char *ziel, size_t platz)
+{
+    char z[32];
+    if (stellen < 8 && fabs(w) < 1e-3 && fabs(w) >= 1e-9) { /* beim Umrechnen lieber 0,0000254 als 2,54e-05 */
+        int n = snprintf(z, sizeof z, "%.*f", 3 - (int)floor(log10(fabs(w))), w);
+        while (n > 1 && z[n - 1] == '0') z[--n] = 0;
+    } else {
+        snprintf(z, sizeof z, "%.*g", stellen, fabs(w) < 1e-12 ? 0 : w);
+    }
+    size_t n = 0;
+    for (const char *p = z; *p && n + 4 < platz; p++) {
+        if (*p == '-') memcpy(ziel + n, "−", 3), n += 3;
+        else ziel[n++] = *p == '.' ? ',' : *p;
+    }
+    ziel[n] = 0;
+}
+
 static bool rechnen(const char *text, char *ziel, size_t platz)
 {
     s_p = text;
@@ -90,15 +108,7 @@ static bool rechnen(const char *text, char *ziel, size_t platz)
     s_tiefe = 0;
     const double w = summe();
     if (s_falsch || *s_p || !isfinite(w)) return false;
-    char z[32];
-    snprintf(z, sizeof z, fabs(w) >= 1e12 ? "%.8g" : "%.10g", fabs(w) < 1e-12 ? 0 : w);
-    /* Komma statt Punkt, langes Minus */
-    size_t n = 0;
-    for (const char *p = z; *p && n + 4 < platz; p++) {
-        if (*p == '-') memcpy(ziel + n, "−", 3), n += 3;
-        else ziel[n++] = *p == '.' ? ',' : *p;
-    }
-    ziel[n] = 0;
+    zahl_text(w, fabs(w) >= 1e12 ? 8 : 10, ziel, platz);
     return true;
 }
 
@@ -192,6 +202,102 @@ static void verlauf_leeren(lv_event_t *e)
     ui_liste_anzahl(s_liste, 0);
 }
 
+/* ---- Einheiten ---- */
+
+#define EINHEITEN 6
+typedef struct { const char *name; double faktor, dazu; } einheit_t; /* Grundeinheit = (Wert + dazu) * faktor */
+static const struct { const char *name; einheit_t e[EINHEITEN]; } GROESSEN[] = {
+    { "Länge", { { "mm", 1e-3, 0 }, { "cm", 1e-2, 0 }, { "m", 1, 0 }, { "km", 1e3, 0 }, { "Zoll", 0.0254, 0 }, { "Fuß", 0.3048, 0 } } },
+    { "Gewicht", { { "g", 1, 0 }, { "kg", 1e3, 0 }, { "t", 1e6, 0 }, { "Unze", 28.349523125, 0 }, { "Pfund (lb)", 453.59237, 0 } } },
+    { "Temperatur", { { "°C", 1, 273.15 }, { "°F", 5 / 9.0, 459.67 }, { "K", 1, 0 } } },
+    { "Volumen", { { "ml", 1, 0 }, { "l", 1e3, 0 }, { "m³", 1e6, 0 }, { "Gallone (US)", 3785.411784, 0 } } },
+    { "Tempo", { { "mm/s", 1e-3, 0 }, { "m/s", 1, 0 }, { "km/h", 1 / 3.6, 0 }, { "mph", 0.44704, 0 }, { "Knoten", 1852 / 3600.0, 0 } } },
+    { "Daten", { { "KB", 1e3, 0 }, { "MB", 1e6, 0 }, { "MiB", 1048576, 0 }, { "GB", 1e9, 0 }, { "GiB", 1073741824, 0 }, { "TB", 1e12, 0 } } },
+    { "Druck", { { "mbar", 100, 0 }, { "bar", 1e5, 0 }, { "kPa", 1e3, 0 }, { "psi", 6894.757293168, 0 }, { "atm", 101325, 0 } } },
+    { "Energie", { { "J", 1, 0 }, { "Wh", 3600, 0 }, { "kWh", 3.6e6, 0 }, { "kcal", 4184, 0 } } },
+};
+#define GROESSEN_ANZAHL (int)(sizeof GROESSEN / sizeof *GROESSEN)
+
+static int s_seite, s_groesse, s_einheit;
+static char s_wert[16] = "1"; /* wie getippt, mit Komma und langem Minus */
+static lv_obj_t *s_kopfzahl, *s_zeile[EINHEITEN];
+
+static void einheiten_zeigen(void)
+{
+    const einheit_t *e = GROESSEN[s_groesse].e;
+    char z[48], roh[20];
+    int n = 0;
+    const bool minus = !strncmp(s_wert, "−", 3);
+    for (const char *p = s_wert + (minus ? 3 : 0); *p; p++) roh[n++] = *p == ',' ? '.' : *p;
+    roh[n] = 0;
+    const double w = (minus ? -1 : 1) * strtod(roh, NULL), grund = (w + e[s_einheit].dazu) * e[s_einheit].faktor;
+    snprintf(z, sizeof z, "%s %s", s_wert[0] ? s_wert : "0", e[s_einheit].name);
+    ui_text_setzen(s_kopfzahl, z);
+    for (int i = 0; i < EINHEITEN && e[i].name; i++) {
+        zahl_text(grund / e[i].faktor - e[i].dazu, 7, z, sizeof z);
+        ui_text_setzen(s_zeile[i], z);
+    }
+}
+
+static void neu_zeigen(void) { ui_zeigen(ui_rechner()); }
+static void seite_gewaehlt(lv_event_t *e) { s_seite = (intptr_t)lv_event_get_param(e); neu_zeigen(); }
+static void groesse_gewaehlt(lv_event_t *e) { s_groesse = (intptr_t)lv_event_get_user_data(e); s_einheit = 0; neu_zeigen(); }
+static void einheit_gewaehlt(lv_event_t *e) { s_einheit = (intptr_t)lv_event_get_user_data(e); neu_zeigen(); }
+
+static void wert_taste(lv_event_t *e)
+{
+    const char *z = lv_event_get_user_data(e);
+    const int n = strlen(s_wert);
+    if (*z == 'C') {
+        s_wert[0] = 0;
+    } else if (*z == '<') {
+        if (n) s_wert[n > 2 && (uint8_t)s_wert[n - 1] >= 0x80 ? n - 3 : n - 1] = 0;
+    } else if (*z == '+') { /* Vorzeichen */
+        if (!strncmp(s_wert, "−", 3)) memmove(s_wert, s_wert + 3, n - 2);
+        else if (n + 3 < (int)sizeof s_wert) memmove(s_wert + 3, s_wert, n + 1), memcpy(s_wert, "−", 3);
+    } else if (n + 1 < (int)sizeof s_wert - 3 && !(*z == ',' && strchr(s_wert, ','))) {
+        if (!strcmp(s_wert, "0") && *z != ',') s_wert[0] = 0;
+        strcat(s_wert, z);
+    }
+    einheiten_zeigen();
+}
+
+static void umrechnen(lv_obj_t *l, lv_obj_t *r)
+{
+    static const char *const tasten[5][3] = { { "C", "+", "<" }, { "7", "8", "9" }, { "4", "5", "6" }, { "1", "2", "3" }, { "0", NULL, "," } };
+    for (int i = 0; i < GROESSEN_ANZAHL; i++) {
+        lv_obj_t *k = ui_flaeche(l, 122, 97 + i * 60, 266, 54, i == s_groesse ? UI_AKZENT_SYSTEM : 0xFFFFFF, i == s_groesse ? LV_OPA_COVER : LV_OPA_TRANSP, 18);
+        if (i != s_groesse) lv_obj_set_style_bg_opa(k, 40, LV_STATE_PRESSED);
+        ui_text(k, 144, 124 + i * 60, &ui_figtree_600_19, i == s_groesse ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT, GROESSEN[i].name);
+        ui_bei_tipp(k, groesse_gewaehlt, (void *)(intptr_t)i);
+    }
+    lv_obj_t *fenster = ui_flaeche(r, 430, 98, 562, 92, 0, 60, 22);
+    s_kopfzahl = ui_text_rechts(fenster, 446, 530, 144, &ui_sora_600_30, UI_FARBE_TEXT, "");
+    const einheit_t *e = GROESSEN[s_groesse].e;
+    for (int i = 0; i < EINHEITEN && e[i].name; i++) {
+        const int y = 202 + i * 62;
+        lv_obj_t *k = ui_flaeche(r, 430, y, 310, 57, 0xFFFFFF, i == s_einheit ? 60 : 16, 18);
+        lv_obj_set_style_bg_opa(k, 90, LV_STATE_PRESSED);
+        ui_text(k, 448, y + 28, &ui_figtree_400_18, i == s_einheit ? UI_AKZENT_SYSTEM : UI_FARBE_TEXT_LEISE, e[i].name);
+        s_zeile[i] = ui_text_rechts(k, 556, 168, y + 28, &ui_figtree_600_19, UI_FARBE_TEXT, "");
+        ui_bei_tipp(k, einheit_gewaehlt, (void *)(intptr_t)i);
+    }
+    for (int i = 0; i < 15; i++) {
+        const char *z = tasten[i / 3][i % 3];
+        if (!z) continue;
+        const int px = 752 + i % 3 * 81, py = 202 + i / 3 * 75, w = *z == '0' ? 159 : 78;
+        lv_obj_t *k = ui_knopf(r, px, py, w, 68, 0, &ui_sora_600_24, *z == '<' ? "" : *z == '+' ? "±" : z, NULL, NULL);
+        lv_obj_set_style_radius(k, 20, 0);
+        lv_obj_set_style_border_width(k, 0, 0);
+        lv_obj_set_style_bg_opa(k, i < 3 ? 56 : 26, 0);
+        lv_obj_set_style_bg_opa(k, 110, LV_STATE_PRESSED);
+        if (*z == '<') ui_icon(k, px + w / 2, py + 34, &ui_icon_links, UI_FARBE_TEXT);
+        lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(k, wert_taste, LV_EVENT_PRESSED, (void *)z);
+    }
+    einheiten_zeigen();
+}
+
 lv_obj_t *ui_rechner(void)
 {
     static const char *const tasten[5][5] = {
@@ -199,8 +305,14 @@ lv_obj_t *ui_rechner(void)
     };
     lv_obj_t *s = ui_seite_beginnen();
     ui_leiste(s, UI_RECHNER);
-    ui_kopf(s, "Rechner");
+    static const char *const seiten[] = { "Rechnen", "Umrechnen" };
+    ui_reiter(s, ui_kopf(s, "Rechner"), seiten, 2, s_seite, seite_gewaehlt);
     lv_obj_t *l = ui_glas(s, UI_KARTE_LINKS), *r = ui_glas(s, UI_KARTE_RECHTS);
+    if (s_seite) {
+        umrechnen(l, r);
+        ui_seite_fertig(s);
+        return s;
+    }
     ui_text(l, 134, 116, &ui_figtree_600_19, UI_FARBE_TEXT, "Verlauf");
     s_liste = ui_liste(l, 120, 140, 270, 354, 60, fuellen, aus_verlauf);
     ui_knopf(l, 126, 508, 258, 62, 0, &ui_figtree_600_19, "Verlauf leeren", verlauf_leeren, NULL);

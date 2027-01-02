@@ -7,6 +7,7 @@
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "sys_entwicklung.h"
+#include "sys_info.h"
 #include "sys_meldung.h"
 #include "sys_pc.h"
 #include "sys_protokoll.h"
@@ -34,6 +35,7 @@ static void einstellungen_oeffnen(void)
 
 void app_main(void)
 {
+    sys_ausschalten_pruefen();
     sys_protokoll_start();
 #if CONFIG_SATINOS_TEST_ABSTURZ
     ESP_LOGE(TAG, "Absichtlich kaputte Testversion");

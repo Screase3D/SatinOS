@@ -149,7 +149,8 @@ In 0.7.3 gebaut, am Gerät noch nicht geprüft: Touch (abgerollte Tipps), Puffer
 - [ ] **Lautstärke getrennt** für Musik, Mitteilungen, Wecker und Tippen. Bisher gibt es nur `laut`
 - [ ] **Touch:** Empfindlichkeit und Trefferflächen weiter verbessern
 - [ ] **Akku:** Was liefert 0x2F mit angestecktem Akku? Danach Ladestand, Warnung und Energiesparen bei Akkubetrieb
-- [ ] **Ausschalten und Tiefschlaf.** Der Touch-Interrupt liegt auf GPIO 42, aus dem Tiefschlaf wecken beim P4 aber nur GPIO 0 bis 15.
+- [ ] **Ausschalten und Tiefschlaf.** In 0.8.0 gebaut, am Gerät noch nicht geprüft: Neustart, dann schläft das Gerät noch vor dem Display ein
+  (`sys_ausschalten()`), geweckt von der Uhr kurz vor dem nächsten Wecker. Offen: Verbrauch im Schlaf und Ganggenauigkeit der Uhr. Der Touch-Interrupt liegt auf GPIO 42, aus dem Tiefschlaf wecken beim P4 aber nur GPIO 0 bis 15.
   Ein Fingertipp reicht dort also nicht. Vorher klären, womit das Gerät sonst aufwacht (Uhrzeit, RESET) und was die Platine im Schlaf noch zieht. Ganz stromlos
   macht nur der Schalter
 - [ ] Weitere notwendige Apps, Funktionen fürs System und für die Windows-Verbindung
@@ -157,7 +158,7 @@ In 0.7.3 gebaut, am Gerät noch nicht geprüft: Touch (abgerollte Tipps), Puffer
 Vorschläge dazu, noch nicht bestätigt:
 
 - System: Energieprofile, Absturzbericht nach einem Neustart
-- Apps: Einheitenrechner, Passwortgenerator
+- Apps: Passwortgenerator (Einheitenrechner ist seit 0.8.0 im Rechner)
 - PC: Zwischenablage und Dateien austauschen, Medientitel mit Steuerung, Lautstärke je Programm, eigene Knöpfe mit Profilen, nur ein Fenster
   zeigen, PC sperren oder per Netzwerk wecken
 - Vor der ersten Version ohne Beta: Dauerlauf über mehrere Tage mit Blick auf freien Speicher, offene Haken oben am Gerät abnehmen

@@ -3,6 +3,11 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.8.0-beta.1
+
+- Neu: Ausschalten unter Einstellungen > System. Zum nächsten Wecker startet das Display von selbst, sonst mit RESET oder dem Schalter
+- Neu: Der Rechner rechnet Einheiten um, von Länge und Gewicht über Temperatur und Druck bis zu Daten und Energie
+
 ## 0.7.3-beta.1
 
 - Touch: Ein Tipp zählt jetzt auch, wenn der Finger dabei etwas abrollt. Auf rollbaren Seiten wie den Einstellungen ging er bisher oft verloren

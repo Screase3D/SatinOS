@@ -219,3 +219,13 @@ int board_i2c_suchen(uint8_t *adressen, int platz)
     }
     return n;
 }
+
+void board_funk_ruhe(void)
+{
+    const gpio_config_t aus = { .pin_bit_mask = 1ULL << PIN_FUNK_RESET, .mode = GPIO_MODE_OUTPUT };
+    gpio_set_level(PIN_FUNK_RESET, 0);
+    if (gpio_config(&aus) != ESP_OK) return;
+    vTaskDelay(pdMS_TO_TICKS(20));
+    gpio_set_level(PIN_FUNK_RESET, 1);
+    vTaskDelay(pdMS_TO_TICKS(5));
+}

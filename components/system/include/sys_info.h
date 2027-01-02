@@ -12,4 +12,7 @@ typedef struct {
     const char *neustart;   /* Grund des letzten Starts */
 } sys_info_t;
 
+/* Startet neu und legt sich noch vor dem Display schlafen. sekunden 0: nur RESET oder der Schalter weckt. */
+void sys_ausschalten(int sekunden);
+void sys_ausschalten_pruefen(void); /* als Erstes beim Start */
 void sys_info(sys_info_t *ziel); /* nur aus der Oberfläche aufrufen */

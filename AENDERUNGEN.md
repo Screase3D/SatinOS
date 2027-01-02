@@ -3,6 +3,17 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.7.0-beta.1
+
+- PC vom Display aus bedienen: im Bild tippen und ziehen, als Touch oder Maus. Vorher in SatinOS.exe „Display darf steuern“ einschalten
+- Neue Seite „Steuern“: Lautstärke, Ton und Mikrofon stumm, Wiedergabe, Desktop, Task-Manager, Ausschneiden, Sperren
+- Zusatzmonitor: ein weiterer Windows-Monitor nur auf dem Display, mit dem freien Virtual Display Driver
+- Flüssigeres Bild: größere USB-Pakete, direkte Ausgabe über die Grafikeinheit, Güte passt sich der Bewegung an
+- Ansicht 1:1: Punkt für Punkt scharf, der Ausschnitt folgt dem Mauszeiger, gut für sehr breite Monitore
+- SatinOS.exe aktualisiert sich ab jetzt selbst. Nur diese Version noch einmal von Hand laden, die Warnung von Windows hängt am Herunterladen im Browser
+- Im Vollbild steht oben rechts, wie lange Öffnen und Zeigen eines Bildes dauern
+- Noch am Gerät zu testen: alles davon
+
 ## 0.6.0-beta.1
 
 - Neu: Bildschirm des Windows-PCs am Display, über USB oder verschlüsselt über WLAN (App PC)

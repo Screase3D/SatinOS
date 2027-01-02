@@ -11,20 +11,30 @@ Jeder Block hat einen Kopf von 8 Byte: `'S' 'P'`, Fassung `1`, Art, Länge des I
 
 | PC an Display | Inhalt |
 |---|---|
-| 1 HALLO | `name=` `programm=` und je Monitor eine Zeile `monitor=`. Kommt erneut, wenn sich die Monitore ändern |
+| 1 HALLO | `name=` `programm=` `steuern=` (1: das Display darf den PC bedienen) und je Monitor eine Zeile `monitor=`. Kommt erneut, wenn sich davon etwas ändert |
 | 2 BILD | Nummer (u32), dann ein JPEG mit genau 1024 × 600, höchstens 512 KB |
 | 3 WERTE | Messwerte, einmal je Sekunde. Was der PC nicht messen kann, fehlt |
 | 4 LEBT | leer, wenn sonst nichts zu senden ist |
+| 5 TON | `laut=` (Prozent) `stumm=` `mikro_stumm=`, bei jeder Änderung und nur, wenn steuern erlaubt ist. Ohne Lautsprecher oder Mikrofon fehlt der Wert |
 
 | Display an PC | Inhalt |
 |---|---|
 | 1 ICH | `name=SatinOS` `version=` `breit=1024` `hoch=600` |
-| 2 GEZEIGT | Nummer des Bildes (u32), Dauer des Öffnens in ms (u16) |
-| 3 WUNSCH | `bild=` 0 oder 1, `monitor=`, `lage=` 0 einpassen, 1 füllen, 2 strecken, `bilder=` je Sekunde höchstens, `guete=` 0 heißt selbst regeln |
+| 2 GEZEIGT | Nummer des Bildes (u32), Dauer des Öffnens in ms (u16), davor gewartet auf einen freien Platz in ms (u16, ab 0.7) |
+| 3 WUNSCH | `bild=` 0 oder 1, `monitor=`, `lage=` 0 einpassen, 1 füllen, 2 strecken, 3 Punkt für Punkt (folgt dem Mauszeiger), `bilder=` je Sekunde höchstens, `guete=` 0 heißt selbst regeln |
 | 4 LEBE | leer, jede Sekunde |
+| 5 FINGER | u8: unten 0 hoch, 1 runter, 2 bewegt, dazu 16 für Maus statt Touch. Dann x und y im Bild (je u16) |
+| 6 BEFEHL | eine Zeile: `laut=` `stumm=` `mikro_stumm=` oder `taste=` |
 
 Nach 5 s Stille gilt die andere Seite als weg. Bilder fließen nur, solange das Display sie wünscht. Der PC hat höchstens zwei
 Bilder ohne GEZEIGT unterwegs, sonst lässt er aus. So staut sich nichts, auch wenn das WLAN langsam ist.
+
+Tasten: `pause` `weiter` `zurueck` `stopp` `desktop` `fenster` `ausschnitt` `explorer` `suche` `taskmanager` `sperren`
+`monitore_aus`. Mehr nimmt das Programm nicht an, freie Tastenfolgen gibt es mit Absicht nicht.
+
+**Steuern** ist am PC ab Werk aus. Ohne Erlaubnis verwirft das Programm FINGER und BEFEHL, das Display fragt also nicht nur höflich
+nach. Den Punkt im Bild rechnet der PC mit der Lage des letzten Bildes in den Punkt am Monitor um. Was im schwarzen Rand aufliegt,
+zählt nicht. Reißt die Verbindung ab, lässt der PC den Finger los.
 
 Messwerte: `cpu` `gpu` (Prozent), `cpu_mhz` `gpu_mhz`, `gpu_temp` (°C), `gpu_watt`, `gpu_luefter` (U/min), `ram` `ram_gesamt` `vram`
 `vram_gesamt` (MB), `empfang` `senden` `lesen` `schreiben` (KB/s), `laufzeit` (Minuten), `cpu_name` `gpu_name`.

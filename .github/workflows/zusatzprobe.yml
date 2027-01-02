@@ -30,7 +30,7 @@ jobs:
         run: |
           $ProgressPreference = 'SilentlyContinue'
           (Invoke-RestMethod 'https://api.github.com/repos/VirtualDrivers/Virtual-Display-Driver/releases?per_page=4') | ForEach-Object { $_.tag_name; $_.assets | ForEach-Object { '  ' + $_.name + ' ' + $_.size + ' ' + $_.digest } }
-          Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/25.7.23/VirtualDisplayDriver-x86.Driver.Only.zip' -OutFile vdd.zip
+          Invoke-WebRequest 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip' -OutFile vdd.zip
           Invoke-WebRequest 'https://github.com/nefarius/nefcon/releases/download/v1.14.0/nefcon_v1.14.0.zip' -OutFile nef.zip
           Expand-Archive vdd.zip vdd; Expand-Archive nef.zip nef
           Get-ChildItem -Recurse vdd | ForEach-Object FullName
@@ -40,7 +40,7 @@ jobs:
           $c = (Get-AuthenticodeSignature $cat).SignerCertificate
           $s = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher','LocalMachine'); $s.Open('ReadWrite'); $s.Add($c); $s.Close()
           New-Item -ItemType Directory C:\VirtualDisplayDriver -Force | Out-Null
-          Invoke-WebRequest 'https://raw.githubusercontent.com/VirtualDrivers/Virtual-Display-Driver/25.7.23/Virtual%20Display%20Driver%20(HDR)/vdd_settings.xml' -OutFile C:\VirtualDisplayDriver\vdd_settings.xml
+          Copy-Item (Get-ChildItem -Recurse vdd -Filter vdd_settings.xml)[0].FullName C:\VirtualDisplayDriver\
           & (Get-ChildItem -Recurse nef -Filter nefconw.exe | Where-Object FullName -match x64)[0].FullName install $inf 'Root\MttVDD' | Out-Default
           Start-Sleep 12
           Get-PnpDevice -Class Display | Format-Table Status, FriendlyName, InstanceId
@@ -50,7 +50,6 @@ jobs:
           $p = Start-Process .\SatinOS.exe -ArgumentList '--selbsttest','bericht.txt' -PassThru
           if (-not $p.WaitForExit(150000)) { $p.Kill(); 'haengt' }
           Get-Content bericht.txt -Encoding utf8
-          Select-String -Path C:\VirtualDisplayDriver\vdd_settings.xml -Pattern '<resolutions>' -Context 0,22
           Get-ChildItem C:\VirtualDisplayDriver
           Get-PnpDevice -Class Display | Format-Table Status, FriendlyName
           exit $p.ExitCode

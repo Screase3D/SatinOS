@@ -176,23 +176,38 @@ gehören in die Tabelle `EINSTELLUNG` in `ui_einstellungen.c`. Der Simulator pr�
 | Bild zum Display | Gebaut: Das Windows-Programm nimmt einen Monitor auf und schickt JPEG-Bilder. Das Display öffnet sie mit dem Hardware-Decoder |
 | Weg | Gebaut: USB (J16, High Speed) und WLAN, dasselbe Protokoll für beide (`docs/PC-PROTOKOLL.md`) |
 | Messwerte | Gebaut: Auslastung, Takt, Speicher, Netz, Laufwerke, dazu Temperatur und Leistung von NVIDIA-Karten |
-| Später: echter Zusatzmonitor | Windows braucht dafür einen virtuellen Monitor, zum Beispiel [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (bietet signierte Pakete). Das eigene Programm überträgt dessen Bild |
-| Später: Touch und Tasten an den PC | USB-HID, kein Treiber nötig |
+| Zusatzmonitor | Gebaut: Den Monitor stellt der [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signiert), den der Nutzer selbst installiert. `zusatz.cpp` trägt dort 1024 × 600 ein und schaltet ihn ein und aus |
+| Touch und Tasten an den PC | Gebaut: über dasselbe Protokoll statt USB-HID, damit es auch im WLAN geht. Das Programm gibt Finger, Maus und feste Tasten an Windows weiter |
 | Später: Spielwerte | [Pixel-Monitor](https://github.com/Screase3D/Pixel-Monitor) liest GPU- und CPU-Werte schon aus und taugt als Vorlage |
 
 **Am Display.** `sys_pc.c` hält den Stand und die Puffer, `sys_pc_usb.c` und `sys_pc_netz.c` sind die Wege, `sys_pc_jpeg.c` der
-Decoder. Die Puffer (je zwei für JPEG und fertiges Bild, zusammen 3,5 MB) gibt es nur, solange das Bild zu sehen ist. Die Oberfläche (`ui_pc.c`) tauscht nur einen
-Zeiger, kopiert wird nichts.
+Decoder. Die Puffer (je zwei für JPEG und fertiges Bild, zusammen 3,5 MB) gibt es nur, solange das Bild zu sehen ist. Liegt nichts über dem Bild, bringt
+es `board_bild_direkt()` per PPA an LVGL vorbei auf den Schirm. Sonst zeichnet LVGL es mit dem Prozessor, das ist deutlich langsamer.
 
-**Am PC.** `windows/` ist reines Win32 mit C++17 und braucht keine Laufzeit dazu. Aufnahme über DXGI Desktop Duplication, verkleinert
+**Tempo.** Gemessen mit v0.6 am Gerät: rund 15 Bilder je Sekunde bei schneller Bewegung, Monitor 3440 × 1440. Vermutete
+Bremsen, in 0.7 angegangen, Wirkung am Gerät noch nicht gemessen:
+
+- TinyUSB nahm je Übertragung nur 512 Byte an. `CFG_TUD_VENDOR_RX_NEED_ZLP=1` (`CMakeLists.txt`) macht daraus 8 KB. Dafür muss der PC
+  jede Übertragung mit einem kurzen Paket beenden (`SHORT_PACKET_TERMINATE` in `weg.cpp`).
+- LVGL malte jedes Bild mit dem Prozessor, siehe oben.
+- Der PC schickte über USB immer volle Güte. Jetzt regelt er auf beiden Wegen Güte und Farbauflösung, in Ruhe kommt ein scharfes Bild nach.
+
+**Am PC.** `windows/` ist reines Win32 mit C++20 und braucht keine Laufzeit dazu. Aufnahme über DXGI Desktop Duplication, verkleinert
 wird auf der Grafikkarte, GDI ist der Ausweichweg. Der JPEG-Encoder ist ein eigener mit SSE2 (am Bau-Rechner 1,4 bis 4,4 ms je
-Bild). Die Güte regelt sich nach dem Weg, steht das Bild still, folgt ein scharfes. Messwerte kommen von PDH, D3DKMT und NVML.
+Bild). Messwerte kommen von PDH, D3DKMT und NVML.
 
 - **CPU-Temperatur fehlt mit Absicht.** Windows gibt sie nur über einen Kernel-Treiber her. Solche Treiber sind ein
   Sicherheitsrisiko und stören Anti-Cheat.
-- Die .exe ist nicht signiert, SmartScreen warnt deshalb beim ersten Start.
+- **SmartScreen.** Die .exe trägt kein Zertifikat, Windows warnt deshalb nach dem Herunterladen im Browser. Seit 2024 hilft dagegen auch ein
+  gekauftes Zertifikat nicht sofort, der Ruf wächst erst mit der Zahl der Nutzer. Deshalb hält sich das Programm selbst aktuell:
+  `update.cpp` lädt neue Versionen direkt, prüft sie und tauscht sich aus. Solche Dateien tragen keine Internet-Markierung,
+  die Warnung kommt also nur beim allerersten Mal. Übernommen wird nur, was mit dem Schlüssel der Firmware unterschrieben ist
+  (RSA-PSS über Name, Version und SHA-256, Datei `SatinOS.exe.sig`) und neuer ist als die laufende Version.
+- Finger kommen über `InjectTouchInput` an, klappt das nicht, über die Maus. Fenster mit Administratorrechten nehmen beides nicht an,
+  das ist eine Schutzgrenze von Windows.
+- Der Zusatzmonitor braucht einmal Administratorrechte, um die Auflösung einzutragen (`SatinOS.exe --zusatz`). Ein- und Ausschalten geht danach ohne.
 - Kopiergeschützte Videos bleiben in der Aufnahme schwarz, das macht Windows so.
-- `SatinOS.exe --selbsttest bericht.txt` prüft Aufnahme, Shader, Encoder, Messwerte und Verschlüsselung ohne Display. Das läuft bei
+- `SatinOS.exe --selbsttest bericht.txt` prüft Aufnahme, Shader, Encoder, Messwerte, Verschlüsselung, Unterschrift, Finger und Maus ohne Display. Das läuft bei
   jedem Push auf einem Windows-Server von GitHub.
 
 > [!WARNING]

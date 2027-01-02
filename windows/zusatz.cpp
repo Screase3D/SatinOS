@@ -69,19 +69,41 @@ Zusatz zusatz_stand()
     return z;
 }
 
-static bool stellen(const std::wstring &name, bool war_an)
+// Nimmt den ausgeschalteten Monitor in die laufende Aufteilung auf, alle anderen bleiben, wie sie sind
+static bool dazunehmen(const std::wstring &name)
 {
-    DEVMODEW d = {}, alt = {};
-    d.dmSize = alt.dmSize = sizeof d;
+    const auto fragen = [](UINT32 was, std::vector<DISPLAYCONFIG_PATH_INFO> &p, std::vector<DISPLAYCONFIG_MODE_INFO> &m) {
+        UINT32 np = 0, nm = 0;
+        if (GetDisplayConfigBufferSizes(was, &np, &nm)) return false;
+        p.resize(np);
+        m.resize(nm);
+        if (QueryDisplayConfig(was, &np, p.data(), &nm, m.data(), nullptr)) return false;
+        p.resize(np);
+        m.resize(nm);
+        return true;
+    };
+    std::vector<DISPLAYCONFIG_PATH_INFO> p, alle;
+    std::vector<DISPLAYCONFIG_MODE_INFO> m, egal;
+    if (!fragen(QDC_ONLY_ACTIVE_PATHS, p, m) || !fragen(QDC_ALL_PATHS, alle, egal)) return false;
+    for (DISPLAYCONFIG_PATH_INFO a : alle) {
+        DISPLAYCONFIG_SOURCE_DEVICE_NAME q = {};
+        q.header = { DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof q, a.sourceInfo.adapterId, a.sourceInfo.id };
+        if (!a.targetInfo.targetAvailable || DisplayConfigGetDeviceInfo(&q.header) || name != q.viewGdiDeviceName) continue;
+        a.flags = DISPLAYCONFIG_PATH_ACTIVE;
+        a.sourceInfo.modeInfoIdx = a.targetInfo.modeInfoIdx = DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+        p.push_back(a);
+        return SetDisplayConfig(UINT32(p.size()), p.data(), UINT32(m.size()), m.data(), SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE) == ERROR_SUCCESS;
+    }
+    return false;
+}
+
+static bool stellen(const std::wstring &name)
+{
+    DEVMODEW d = {};
+    d.dmSize = sizeof d;
     d.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT;
     d.dmPelsWidth = BREIT;
     d.dmPelsHeight = HOCH;
-    if (!war_an) { // rechts neben alles andere
-        d.dmFields |= DM_POSITION | DM_BITSPERPEL;
-        d.dmBitsPerPel = 32;
-        d.dmPosition.x = GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN);
-        d.dmPosition.y = 0;
-    }
     return ChangeDisplaySettingsExW(name.c_str(), &d, nullptr, CDS_UPDATEREGISTRY, nullptr) == DISP_CHANGE_SUCCESSFUL;
 }
 
@@ -111,7 +133,11 @@ std::wstring zusatz_einschalten()
         }
         if (n.empty()) return L"Der Treiber ist da, meldet aber keinen Monitor.";
     }
-    if (!stellen(n, an)) return kennt_groesse(n) ? L"Windows hat die Auflösung abgelehnt." : L"Der Treiber bietet 1024 x 600 nicht an.";
+    if (!an) {
+        if (!dazunehmen(n)) return L"Windows lehnt ab. In den Anzeigeeinstellungen „Desktop auf diese Anzeige erweitern“ wählen.";
+        for (int i = 0; i < 20 && !an; i++) Sleep(200), n = ausgang(an);
+    }
+    if (!stellen(n)) return kennt_groesse(n) ? L"Windows hat die Auflösung abgelehnt." : L"Der Treiber bietet 1024 x 600 nicht an.";
     return L"";
 }
 

@@ -8,8 +8,8 @@ apps and settings, and a companion for the PC over USB and Wi-Fi (second screen,
 > [!NOTE]
 > **Status: early development, beta releases only.** The standalone part is taking shape: clock, calendar, tasks, notes,
 > music, photos, recorder, a file manager, an SSH and serial terminal, search, network and hardware tools, settings and access from a browser. The first part of the PC companion is
-> there too: `SatinOS.exe` for Windows sends the PC screen and its load figures over USB or encrypted Wi-Fi, not yet tested on the
-> device. The pictures are rendered from the
+> there too: `SatinOS.exe` for Windows sends the PC screen and its load figures over USB or encrypted Wi-Fi. Controlling the PC
+> from the display and an extra virtual monitor are built but not yet tested on the device. The pictures are rendered from the
 > real interface code on a PC, with example values.
 
 ![Home screen](docs/bilder/start.jpg)
@@ -53,5 +53,5 @@ Clone the repository and open `design/prototype/Main.html` in a browser. No buil
 SatinOS ist ein eigenes Betriebssystem für das **Elecrow CrowPanel Advanced 9" (ESP32-P4)**: allein nutzbar mit
 eigenen Apps und vielen Einstellungen, dazu Zusatzmonitor, Gaming-Pult und Cyberdeck-Werkzeug am PC.
 Bisher gibt es nur Beta-Versionen. Das Programm für Windows (`SatinOS.exe`) liegt bei jedem Release und überträgt
-den Bildschirm und die Messwerte des PCs.
+den Bildschirm und die Messwerte des PCs. Neu und am Gerät noch nicht geprüft: den PC vom Display aus bedienen und ein Zusatzmonitor.
 Zum Ausprobieren das Repo klonen und `design/prototype/Main.html` im Browser öffnen.

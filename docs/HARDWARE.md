@@ -96,7 +96,7 @@ ausprobiert.
 | Anschluss | Zweck |
 |---|---|
 | J1, USB-C „UART" (CH340K) | Flashen und Log über UART0. Verbindet sich nichts: BOOT halten, RESET tippen |
-| J16, USB-C „USB2.0" | Natives USB des P4: Bild und Messwerte vom PC (WinUSB, `303A:4010`). High Speed am Gerät noch nicht geprüft |
+| J16, USB-C „USB2.0" | Natives USB des P4: Bild und Messwerte vom PC (WinUSB, `303A:4010`). Am Gerät in Betrieb seit v0.6, Durchsatz noch nicht gemessen |
 | J3, PH2.0 | LiPo-Akku, einzellig |
 | J4, J6, PH2.0 | Lautsprecher |
 | J5 | microSD |

@@ -100,25 +100,30 @@ Noch nicht gebaut:
 
 Vom Nutzer so gewünscht: klein anfangen, erst der Bildschirm, dann die Messwerte, danach gemeinsam weitersehen.
 
-Mit v0.6.0-beta.1 gebaut. Am PC geprüft sind Kopplung, Bild und Messwerte zwischen dem echten Programm (unter Wine) und dem echten
-Protokollteil des Displays. **Am Gerät ist noch nichts davon gelaufen**, auch USB und der Hardware-Decoder nicht.
+v0.6.0-beta.1 läuft am Gerät. Rückmeldung des Nutzers: „das funktioniert sehr gut“, USB und WLAN gehen, Messwerte werden angezeigt, rund
+15 Bilder je Sekunde bei schneller Bewegung (Monitor 3440 × 1440).
 
-- [ ] Windows-Programm `SatinOS.exe` verbindet sich per USB ohne Treiber
-- [ ] Dasselbe per WLAN mit Kopplung über eine Zahl
-- [ ] Bildschirm am Display: Monitor wählen, einpassen, füllen, strecken
-- [ ] Messwerte des PCs mit Verlauf
-- [ ] Bildrate und Verzögerung messen, per USB und per WLAN (stehen im Vollbild oben rechts), in `docs/ARCHITEKTUR.md` eintragen
+- [x] Windows-Programm `SatinOS.exe` verbindet sich per USB ohne Treiber
+- [x] Dasselbe per WLAN mit Kopplung über eine Zahl
+- [x] Bildschirm des PCs am Display
+- [x] Messwerte des PCs
+- [ ] Monitor wählen, füllen, strecken (nicht ausdrücklich rückgemeldet)
+- [ ] 30 Bilder je Sekunde. Ursachen und Gegenmittel in `docs/ARCHITEKTUR.md`, Abschnitt Tempo. Mit 0.7 neu messen, getrennt nach USB und
+  WLAN: Bilder je Sekunde, MB/s, „öffnen“ und „zeigen“ stehen im Vollbild oben rechts
 
 **Abnahme:** Messwerte stehen in der Doku. Ziel: mindestens 30 Bilder pro Sekunde per USB. Kabel ziehen, PC schlafen legen und WLAN
 verlieren bringen das Display nicht aus dem Tritt.
 
-## 5. PC: wie es weitergeht
+## 5. PC: bedienen und erweitern
 
-Noch nicht entschieden, Reihenfolge mit dem Nutzer klären.
+Mit v0.7.0-beta.1 gebaut, **am Gerät noch nicht gelaufen**. Geprüft im Simulator, unter Wine und auf einem Windows-Server von GitHub.
 
-- [ ] Nur ein Fenster oder einen Ausschnitt zeigen
-- [ ] Touch an den PC
-- [ ] Zusatzmonitor
+- [ ] PC vom Display aus bedienen: Touch oder Maus im Bild, Leisten mit einem Wisch vom oberen Rand
+- [ ] Seite „Steuern“: Lautstärke, Ton und Mikrofon stumm, Wiedergabe, Windows-Tasten
+- [ ] Ansicht 1:1, die dem Mauszeiger folgt
+- [ ] Zusatzmonitor mit 1024 × 600
+- [ ] SatinOS.exe aktualisiert sich selbst
+- [ ] Nur ein Fenster oder einen festen Ausschnitt zeigen (noch nicht gebaut)
 
 ## 6. Gaming und weitere Cyberdeck-Tools
 

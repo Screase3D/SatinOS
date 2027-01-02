@@ -1,7 +1,7 @@
 # SatinOS: Übergabe
 
 Eigenes Betriebssystem für das Elecrow CrowPanel Advanced 9" (ESP32-P4, Platine V1.2, ohne Kamera, 1024 × 600).
-Stand: v0.5 (Fotos, Dateimanager, Anpassen) läuft am Gerät. v0.6 (Bildschirm und Messwerte vom Windows-PC, schnellere Fotos)
+Stand: v0.6 (Bildschirm und Messwerte vom Windows-PC) läuft am Gerät. v0.7 (PC bedienen, Zusatzmonitor, schnelleres Bild)
 wartet auf den Test am Gerät. Was fertig ist, steht in `docs/ETAPPEN.md`.
 
 Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahrung mit ESP32, 3D-Druck und Heimserver.
@@ -72,7 +72,8 @@ Ergebnis. Versionen herausgeben: `docs/RELEASE.md`. Ein grüner Lauf heißt nur 
 
 ## Programm für Windows
 
-`make -C windows -j8` baut unter Linux mit MinGW (`g++-mingw-w64-x86-64-posix`) eine `SatinOS.exe`. Jedes Release enthält sie.
+`make -C windows -j8` baut unter Linux mit MinGW (`g++-mingw-w64-x86-64-posix`) eine `SatinOS.exe`. Jedes Release enthält sie samt
+Unterschrift `SatinOS.exe.sig`, mit der sich das Programm selbst aktualisiert. Ein anderer Signaturschlüssel muss auch in `windows/update.cpp`.
 
 ## Bauen unter Windows
 

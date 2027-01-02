@@ -140,13 +140,22 @@ static void mitnehmen(lv_event_t *e)
     ui_hinweis("Zielordner öffnen und „Hier einfügen“ antippen");
 }
 
+/* Es geht nur eine Arbeit zugleich. Ablage und Auswahl bleiben dann stehen. */
+static bool beschaeftigt(void)
+{
+    sys_arbeit_stand_t a;
+    sys_speicher_stand(&a);
+    if (a.laeuft) ui_hinweis("Erst muss die laufende Arbeit fertig sein");
+    return a.laeuft;
+}
+
 static void einfuegen(lv_event_t *e)
 {
     char ziel[SYS_PFAD];
-    if (!ganz(ziel, sizeof ziel, NULL)) return;
+    if (beschaeftigt() || !ganz(ziel, sizeof ziel, NULL)) return;
     char *liste = s_ablage;
     s_ablage = NULL; /* gehört jetzt der Arbeit */
-    if (!sys_speicher_arbeit(s_ablage_was, liste, ziel)) ui_hinweis("Es läuft noch etwas anderes, gleich noch einmal versuchen");
+    if (!sys_speicher_arbeit(s_ablage_was, liste, ziel)) ui_hinweis("Zu wenig Speicher");
     neu();
 }
 static void ablage_leeren(lv_event_t *e)
@@ -158,8 +167,8 @@ static void ablage_leeren(lv_event_t *e)
 static void loeschen_ja(void)
 {
     int n;
-    if (ui_offen() != UI_DATEIEN) return;
-    if (!sys_speicher_arbeit(SYS_LOESCHEN, pfade(&n), NULL)) ui_hinweis("Es läuft noch etwas anderes, gleich noch einmal versuchen");
+    if (ui_offen() != UI_DATEIEN || beschaeftigt()) return;
+    if (!sys_speicher_arbeit(SYS_LOESCHEN, pfade(&n), NULL)) ui_hinweis("Zu wenig Speicher");
     s_wahl = -1;
     auswahl_ende();
     neu();

@@ -118,7 +118,8 @@ verlieren bringen das Display nicht aus dem Tritt.
 
 Mit v0.7.0-beta.1 gebaut, **am Gerät noch nicht gelaufen**. Geprüft im Simulator, unter Wine und auf einem Windows-Server von GitHub.
 Dort traf der Finger auf den Punkt genau, und der Zusatzmonitor ließ sich mit dem Virtual Display Driver 25.7.23 und 26.12.3 einrichten und
-aufnehmen. Das Wiedereinschalten ist nur mit 26.12.3 geprüft.
+aufnehmen. Das Wiedereinschalten ist nur mit 26.12.3 geprüft. Eine ältere `SatinOS.exe` hat sich
+dort selbst auf die veröffentlichte 0.7.0-beta.1 aktualisiert.
 
 - [ ] PC vom Display aus bedienen: Touch oder Maus im Bild, Leisten mit einem Wisch vom oberen Rand
 - [ ] Seite „Steuern“: Lautstärke, Ton und Mikrofon stumm, Wiedergabe, Windows-Tasten

@@ -76,7 +76,11 @@ try:
     while time.time() < ende:
         i += 1; x("xdotool", "mousemove", str(300 + i * 13 % 900), str(200 + i * 7 % 600)); spitze = max(spitze, int(stand()["bilder"]))
     pruefe("flüssig bei Bewegung", spitze >= 15, f"{spitze} Bilder/s")
-    g("bild 0 0 0 30"); time.sleep(1.5); s = stand(); pruefe("Bild aus gibt den Speicher frei", s["decoder"] == "0" and s["verbunden"] == "1")
+    frei = 0
+    for i in range(12):
+        g("bild 1 0 0 30"); time.sleep(0.3 + i % 4 * 0.11); x("xdotool", "mousemove", str(300 + i * 40), "300")
+        g(f"bild 0 {i % 2 * 99} 0 30"); time.sleep(0.5); s = stand(); frei += s["decoder"] == "0" and s["verbunden"] == "1"
+    pruefe("Bild aus gibt den Speicher frei", frei == 12, f"{frei} von 12 Mal")
     g("wlan 0"); warte("WLAN aus trennt", lambda s: s["verbunden"] == "0", 5)
     g("wlan 1"); warte("verbindet von selbst neu", lambda s: s["verbunden"] == "1", 20)
     beenden(pc); warte("PC beendet", lambda s: s["verbunden"] == "0", 8)

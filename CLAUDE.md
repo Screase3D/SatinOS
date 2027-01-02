@@ -1,8 +1,8 @@
 # SatinOS: Übergabe
 
 Eigenes Betriebssystem für das Elecrow CrowPanel Advanced 9" (ESP32-P4, Platine V1.2, ohne Kamera, 1024 × 600).
-Stand: v0.4 (Terminal, Suche, Ersteinrichtung) läuft am Gerät, v0.5 (Fotos, Dateimanager, Anpassen) wartet auf den Test
-am Gerät. Danach ist die Verbindung mit Windows dran. Was fertig ist, steht in `docs/ETAPPEN.md`.
+Stand: v0.5 (Fotos, Dateimanager, Anpassen) läuft am Gerät. v0.6 (Bildschirm und Messwerte vom Windows-PC, schnellere Fotos)
+wartet auf den Test am Gerät. Was fertig ist, steht in `docs/ETAPPEN.md`.
 
 Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahrung mit ESP32, 3D-Druck und Heimserver.
 
@@ -11,6 +11,7 @@ Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahru
 - `docs/HARDWARE.md`: Pins, Zeiten, Stolpersteine. **Chip-Revision vor dem ersten Build prüfen.**
 - `docs/ETAPPEN.md`: Reihenfolge und Abnahmen
 - `docs/ARCHITEKTUR.md`: Flash, Updates, Grafik, WLAN, PC-Verbindung
+- `docs/PC-PROTOKOLL.md`: wie Display und Windows-Programm miteinander reden
 - `docs/RELEASE.md`: Versionen veröffentlichen, Signaturschlüssel
 - `design/README.md`: Bildschirme und Regeln
 
@@ -21,7 +22,8 @@ Sprache mit dem Nutzer: Deutsch, direkt und technisch genau. Er hat viel Erfahru
 - Schwerpunkte: Bildschirm teilen, Cyberdeck-Tools, Hilfen beim Gaming.
 - Modernes, grafisch anspruchsvolles Design. Der Entwurf in `design/` war die Anfangsidee und ist nicht bindend: bauen,
   was sinnvoll ist.
-- **Erst das OS:** Grundgerüst, Funktionen, Einstellungen. Das Windows-Programm kommt, wenn das OS gut läuft.
+- Das OS steht, jetzt kommt der PC dazu: klein anfangen (Bildschirm, Messwerte), dann Schritt für Schritt mehr. Was als
+  Nächstes kommt, mit dem Nutzer klären.
 - Vorerst keine Integrationen mit fremden Diensten (Smarthome, Drucker und Ähnliches).
 - Immer auf Leistung und Speicher des ESP achten.
 - Alles immer auch nach `main` pushen. Releases dürfen ohne Rückfrage raus, der Nutzer ist der einzige Anwender.
@@ -38,6 +40,7 @@ Zusatzmonitor, Reihenfolge der Etappen ab Etappe 2, Lizenz (noch keine gewählt)
 ## Arbeitsregeln
 
 - **Nichts als getestet bezeichnen, was nicht auf dem Gerät lief.** Kompiliert ist nicht getestet.
+- Änderungen am PC-Protokoll auf beiden Seiten machen und mit `make pc` prüfen: `tools/simulator/README.md`.
 - Jede Änderung an der Oberfläche im Simulator bedienen und ansehen, bevor sie rausgeht: `tools/simulator/README.md`.
 - Keine erfundenen Werte auf dem Display. Fehlt eine Quelle, bleibt das Feld weg oder zeigt einen Strich. Das gilt
   besonders für den Akkustand, siehe `docs/HARDWARE.md`.
@@ -66,6 +69,10 @@ Ergebnis. Versionen herausgeben: `docs/RELEASE.md`. Ein grüner Lauf heißt nur 
 - Release aus der Cloud: `docs/RELEASE.md`, Abschnitt „Eine Version herausgeben“. Danach prüfen, ob es wirklich erschienen ist.
 - Commits mit GitHub-noreply-Adresse anlegen, nie mit einer echten E-Mail-Adresse.
 - `dependencies.lock` und die Version der Komponentenverwaltung in `firmware.yml` gehören zusammen (derzeit 2.5.3).
+
+## Programm für Windows
+
+`make -C windows -j8` baut unter Linux mit MinGW (`g++-mingw-w64-x86-64-posix`) eine `SatinOS.exe`. Jedes Release enthält sie.
 
 ## Bauen unter Windows
 

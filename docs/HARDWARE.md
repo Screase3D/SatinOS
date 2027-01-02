@@ -96,7 +96,7 @@ ausprobiert.
 | Anschluss | Zweck |
 |---|---|
 | J1, USB-C „UART" (CH340K) | Flashen und Log über UART0. Verbindet sich nichts: BOOT halten, RESET tippen |
-| J16, USB-C „USB2.0" | Natives USB des P4: Zusatzmonitor, HID, Daten zum PC |
+| J16, USB-C „USB2.0" | Natives USB des P4: Bild und Messwerte vom PC (WinUSB, `303A:4010`). High Speed am Gerät noch nicht geprüft |
 | J3, PH2.0 | LiPo-Akku, einzellig |
 | J4, J6, PH2.0 | Lautsprecher |
 | J5 | microSD |
@@ -113,7 +113,7 @@ Mit angestecktem Akku läuft die Platine weiter. Der automatische Reset beim Fla
 | WLAN-Chip ESP32-C6 (SDIO, 4 Bit) | CLK 18, CMD 19, D0 bis D3 = 17, 16, 15, 14, EN 32 |
 | Lautsprecher NS4168 (I2S) | LRCK 21, BCLK 22, DATA 23, Verstärker 30 (**low = an**) |
 | Mikrofon (PDM) | CLK 24, DATA 26, GPIO 20 auf low halten |
-| microSD (SDMMC, 1 Bit, 10 MHz) | CLK 43, CMD 44, D0 39 |
+| microSD (SDMMC, 1 Bit, 20 MHz) | CLK 43, CMD 44, D0 39 |
 | UART0 (Log, J1) | TX 37, RX 38 |
 | UART1-Buchse J2 | TX 47, RX 48 |
 | UART3-Buchse J10 | TX 34, RX 33 |
@@ -158,10 +158,10 @@ etwa 147 KB intern frei, und `esp_hosted` belegt davon rund 125 KB. Deshalb
 
 ## SD-Karte
 
-Der SDMMC-Controller hat zwei Steckplätze: Slot 1 gehört dem Funkchip, Slot 0 der Karte (eine Datenleitung, 10 MHz). Beide
+Der SDMMC-Controller hat zwei Steckplätze: Slot 1 gehört dem Funkchip, Slot 0 der Karte (eine Datenleitung, seit v0.6 20 statt 10 MHz). Beide
 dürfen gleichzeitig laufen, solange die Karte mit `deinit_slot` und nicht mit dem ganzen Controller abgemeldet wird. Das
-macht `SDMMC_HOST_DEFAULT` in ESP-IDF 5.5 von selbst. Karten brauchen FAT32, exFAT kann ESP-IDF nicht. Am Gerät noch nicht
-geprüft.
+macht `SDMMC_HOST_DEFAULT` in ESP-IDF 5.5 von selbst. Karten brauchen FAT32, exFAT kann ESP-IDF nicht. Mit 10 MHz am
+Gerät erkannt und gelesen, 20 MHz sind dort noch nicht geprüft.
 
 ## Versionen in Elecrows V1.2-Beispielen
 

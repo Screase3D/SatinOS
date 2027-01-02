@@ -11,7 +11,7 @@ components/system    Einstellungen (NVS), WLAN, Uhrzeit, Ton, Speicher, Mitteilu
 components/minimp3   MP3-Decoder
 main/                Nur der Start
 tools/simulator      Oberfläche am PC bedienen und prüfen
-companion/           Windows-Programm (später)
+windows/             Programm für den PC (C++, eine .exe ohne Installation)
 ```
 
 Eine App ist eine Datei `components/ui/ui_<name>.c` mit einer Funktion, die die Seite aufbaut. Eingetragen wird sie in
@@ -71,8 +71,8 @@ Stolpersteine:
 - Texte nur über `ui_text_setzen` ändern. Es zeichnet nur, wenn sich wirklich etwas geändert hat. Im Leerlauf soll eine
   Seite nichts zeichnen, der Simulator gibt die Bildpunkte je Sekunde aus.
 - Der JPEG-Decoder des P4 erwartet den eingeschränkten Helligkeitsumfang (Y 16 bis 235). Normale JPEGs kommen zu dunkel
-  heraus. `tools/assets/erzeugen.py` gleicht das aus. Für Fotos gilt der eigene Dekoder (nächster Abschnitt), für die
-  Bildübertragung vom PC ist das noch zu lösen.
+  heraus. `tools/assets/erzeugen.py` gleicht das aus. Für Fotos gilt der eigene Dekoder (nächster Abschnitt), Bilder
+  vom PC kommen schon im passenden Umfang an (`docs/PC-PROTOKOLL.md`).
 - „Bild drehen“: Das Panel kann es nicht. LVGL zeichnet dann aufrecht in einen eigenen Puffer (1,2 MB), die PPA kopiert das
   geänderte Band verdreht in das unsichtbare Bild (`board_bild.c`). Ungedreht kostet es nichts.
 - Eigenes Foto als Hintergrund: einmal auf 1024 × 600 zugeschnitten als `/daten/hintergrund.jpg`. Die weiche Fassung wird
@@ -91,6 +91,9 @@ Stolpersteine:
   Dekoder in Hardware kann weder progressiv noch große Bilder in Streifen, und seine Farben stimmen nicht.
 - `sys_lader.c` rechnet in einem eigenen Task mit niedriger Priorität auf Kern 0. Die Oberfläche bestellt über `ui_bild.c`
   und bekommt das Ergebnis im LVGL-Task. Wer weiterblättert, bricht den alten Auftrag ab.
+- Fotos öffnen in zwei Schritten: erst die Vorschau, groß gezogen, dann das scharfe Bild. Das nächste und das vorige Foto lädt die
+  App im Voraus. Was von der SD-Karte länger als 250 ms braucht, legt der Lader verkleinert unter `SatinOS/.vorschau` auf die
+  Karte, beim nächsten Mal kommt es von dort. Höchstens 2048 Dateien, danach werden alte überschrieben.
 - Kopieren, Verschieben, Löschen: `sys_speicher_arbeit()`, ebenfalls ein eigener Task. Gleicher Name am Ziel ergibt
   „Name (2)“, überschrieben wird nie. `make bilddatei` im Simulator prüft beides, auch mit beschädigten Dateien.
 
@@ -170,11 +173,27 @@ gehören in die Tabelle `EINSTELLUNG` in `ui_einstellungen.c`. Der Simulator pr�
 
 | Aufgabe | Ansatz |
 |---|---|
-| Bild zum Display | Windows-Programm nimmt Monitor, Fenster oder Ausschnitt auf und schickt JPEG-Bilder. Das Display öffnet sie mit dem Hardware-Decoder |
-| Weg | USB zuerst (J16, High Speed), danach WLAN. Dasselbe Bildformat für beide |
-| Echter Zusatzmonitor | Windows braucht dafür einen virtuellen Monitor, zum Beispiel [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (bietet signierte Pakete). Das eigene Programm überträgt dessen Bild |
-| Touch und Tasten an den PC | USB-HID, kein Treiber nötig |
-| Spielwerte | [Pixel-Monitor](https://github.com/Screase3D/Pixel-Monitor) liest GPU- und CPU-Werte schon aus und taugt als Vorlage |
+| Bild zum Display | Gebaut: Das Windows-Programm nimmt einen Monitor auf und schickt JPEG-Bilder. Das Display öffnet sie mit dem Hardware-Decoder |
+| Weg | Gebaut: USB (J16, High Speed) und WLAN, dasselbe Protokoll für beide (`docs/PC-PROTOKOLL.md`) |
+| Messwerte | Gebaut: Auslastung, Takt, Speicher, Netz, Laufwerke, dazu Temperatur und Leistung von NVIDIA-Karten |
+| Später: echter Zusatzmonitor | Windows braucht dafür einen virtuellen Monitor, zum Beispiel [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (bietet signierte Pakete). Das eigene Programm überträgt dessen Bild |
+| Später: Touch und Tasten an den PC | USB-HID, kein Treiber nötig |
+| Später: Spielwerte | [Pixel-Monitor](https://github.com/Screase3D/Pixel-Monitor) liest GPU- und CPU-Werte schon aus und taugt als Vorlage |
+
+**Am Display.** `sys_pc.c` hält den Stand und die Puffer, `sys_pc_usb.c` und `sys_pc_netz.c` sind die Wege, `sys_pc_jpeg.c` der
+Decoder. Die Puffer (je zwei für JPEG und fertiges Bild, zusammen 3,5 MB) gibt es nur, solange das Bild zu sehen ist. Die Oberfläche (`ui_pc.c`) tauscht nur einen
+Zeiger, kopiert wird nichts.
+
+**Am PC.** `windows/` ist reines Win32 mit C++17 und braucht keine Laufzeit dazu. Aufnahme über DXGI Desktop Duplication, verkleinert
+wird auf der Grafikkarte, GDI ist der Ausweichweg. Der JPEG-Encoder ist ein eigener mit SSE2 (am Bau-Rechner 1,4 bis 4,4 ms je
+Bild). Die Güte regelt sich nach dem Weg, steht das Bild still, folgt ein scharfes. Messwerte kommen von PDH, D3DKMT und NVML.
+
+- **CPU-Temperatur fehlt mit Absicht.** Windows gibt sie nur über einen Kernel-Treiber her. Solche Treiber sind ein
+  Sicherheitsrisiko und stören Anti-Cheat.
+- Die .exe ist nicht signiert, SmartScreen warnt deshalb beim ersten Start.
+- Kopiergeschützte Videos bleiben in der Aufnahme schwarz, das macht Windows so.
+- `SatinOS.exe --selbsttest bericht.txt` prüft Aufnahme, Shader, Encoder, Messwerte und Verschlüsselung ohne Display. Das läuft bei
+  jedem Push auf einem Windows-Server von GitHub.
 
 > [!WARNING]
 > **Den fertigen Windows-Treiber aus Espressifs Beispiel `usb_extend_screen` nicht installieren.** Espressif warnt selbst

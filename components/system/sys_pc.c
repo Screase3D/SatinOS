@@ -73,17 +73,17 @@ enum { FREI, FUELLT, VOLL, OFFEN }; /* OFFEN: der Decoder liest */
 static struct { uint8_t *d; size_t n; uint32_t nr; _Atomic uint8_t stand; } s_ein[2];
 static uint8_t *s_aus[2];
 static int s_fertig = -1, s_gezeigt = -1; /* unter s_m */
+static _Atomic bool s_soll; /* s_wunsch.bild, ohne Sperre lesbar */
 static _Atomic bool s_bereit;
 static int s_zahl, s_bytes, s_ms;         /* dieser Sekunde, unter s_m */
 
 static int leerer(void)
 {
-    for (int i = 0; i < 2; i++) {
-        if (s_ein[i].stand != FREI) continue;
-        s_ein[i].stand = FUELLT;
-        return i;
-    }
-    return -1;
+    int z = -1;
+    sperren(); /* sonst könnte puffer_stellen() ihn im selben Moment freigeben */
+    for (int i = 0; i < 2 && s_bereit && z < 0; i++) if (s_ein[i].stand == FREI) s_ein[z = i].stand = FUELLT;
+    freigeben();
+    return z;
 }
 
 /* ---- Empfang ---- */
@@ -207,7 +207,7 @@ static bool block_beginnt(empfang_t *e)
     e->rest = bild ? n - 4 : n;
     e->laeuft = true;
     if (bild) {
-        for (int i = 0; s_bereit && s_wunsch.bild && (e->puffer = leerer()) < 0 && i < 500; i++) vTaskDelay(pdMS_TO_TICKS(2));
+        for (int i = 0; s_bereit && s_soll && (e->puffer = leerer()) < 0 && i < 500; i++) vTaskDelay(pdMS_TO_TICKS(2));
         if (e->puffer >= 0) {
             s_ein[e->puffer].n = e->rest;
             s_ein[e->puffer].nr = k[8] | k[9] << 8 | k[10] << 16 | (uint32_t)k[11] << 24;
@@ -303,11 +303,9 @@ void pc_endet(pc_weg_t weg)
 
 static void puffer_stellen(void)
 {
-    sperren();
-    const bool soll = s_wunsch.bild;
-    freigeben();
+    const bool soll = s_soll;
     static int64_t naechster;
-    if (soll == s_bereit || (soll && esp_timer_get_time() < naechster)) return;
+    if (soll && (s_bereit || esp_timer_get_time() < naechster)) return;
     if (soll) {
         bool ok = pc_jpeg_start();
         for (int i = 0; i < 2; i++) {
@@ -320,21 +318,24 @@ static void puffer_stellen(void)
         if (ok) return;
         naechster = esp_timer_get_time() + 2000000;
     }
-    s_bereit = false;
+    /* Ist noch etwas in Gebrauch, versucht es die nächste Runde wieder */
+    uint8_t *alt[4];
     sperren();
-    bool frei = s_gezeigt < 0;
-    if (frei) s_fertig = -1;
-    freigeben();
+    s_bereit = false;
+    bool frei = s_gezeigt < 0 && (s_ein[0].d || s_ein[1].d || s_aus[0] || s_aus[1]);
+    if (s_gezeigt < 0) s_fertig = -1;
     for (int i = 0; i < 2; i++) {
         if (s_ein[i].stand == VOLL) s_ein[i].stand = FREI;
         frei = frei && s_ein[i].stand == FREI;
     }
-    if (!frei || (!s_ein[0].d && !s_aus[0] && !s_ein[1].d && !s_aus[1])) return;
-    for (int i = 0; i < 2; i++) {
-        free(s_ein[i].d);
-        free(s_aus[i]);
+    for (int i = 0; i < 2 && frei; i++) {
+        alt[i] = s_ein[i].d;
+        alt[i + 2] = s_aus[i];
         s_ein[i].d = s_aus[i] = NULL;
     }
+    freigeben();
+    if (!frei) return;
+    for (int i = 0; i < 4; i++) free(alt[i]);
     pc_jpeg_stopp();
 }
 
@@ -342,7 +343,7 @@ static void oeffnen(int i)
 {
     int z = -1;
     s_ein[i].stand = OFFEN;
-    while (s_bereit && s_wunsch.bild && z < 0) { /* auf ein Bild warten, das weder zu sehen noch fertig ist */
+    while (s_bereit && s_soll && z < 0) { /* auf ein Bild warten, das weder zu sehen noch fertig ist */
         sperren();
         for (int k = 0; k < 2; k++) if (k != s_fertig && k != s_gezeigt) z = k;
         freigeben();
@@ -430,6 +431,7 @@ void sys_pc_wuenschen(const sys_pc_wunsch_t *w)
     sperren();
     const bool gleich = !memcmp(w, &s_wunsch, sizeof *w), da = s_stand.verbunden;
     s_wunsch = *w;
+    s_soll = w->bild;
     freigeben();
     xSemaphoreGive(s_arbeit);
     if (da && !gleich) wunsch_senden();

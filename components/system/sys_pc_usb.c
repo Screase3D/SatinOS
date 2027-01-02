@@ -1,6 +1,7 @@
 /* Der Weg über das Kabel: eine herstellereigene USB-Schnittstelle mit je einem Bulk-Endpunkt pro Richtung an der Buchse J16.
  * Über die "Microsoft OS 2.0"-Angaben lädt Windows von selbst seinen eigenen Treiber WinUSB, es ist nichts zu installieren.
  * Eine Kopplung wie über WLAN gibt es hier nicht: Wer das Kabel steckt, hat das Display in der Hand. */
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,7 +25,7 @@
 static const char *TAG = "pc_usb";
 static SemaphoreHandle_t s_m;
 static bool s_laeuft;
-static volatile bool s_da;
+static _Atomic bool s_da;
 
 static const tusb_desc_device_t GERAET = {
     .bLength = sizeof(tusb_desc_device_t),

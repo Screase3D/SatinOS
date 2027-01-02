@@ -21,6 +21,10 @@ Nach einer Änderung der LVGL-Schalter im Makefile einmal `rm -rf bau`.
 diesem Rechner. Das Skript braucht root, legt dafür den Benutzer `satintest` an und löscht ihn danach. mbedTLS 3.6 kommt
 über `MBEDTLS=` (Quellen) und `MBEDTLS_LIB=` (gebaute Bibliothek).
 
+`make pc EXE=../../windows/bau/SatinOS.exe` lässt das echte Windows-Programm unter Wine gegen `sys_pc.c` und `sys_pc_netz.c` laufen:
+koppeln, Bild in drei Lagen vergleichen, Messwerte, trennen, neu verbinden. Vorher bekommt das Protokoll 3000 Runden Datenmüll.
+Braucht wine64, Xvfb, xdotool, ImageMagick und mbedTLS wie oben. USB, DXGI und der Hardware-Decoder kommen darin nicht vor.
+
 Gebraucht werden gcc, make, python3 mit numpy, pillow und lameenc (erzeugt die Test-MP3s).
 
 Ersetzt sind durch Attrappen (`attrappen.c`): WLAN, Netzwerk, Ton, Updates, Zeitzonen, PIN-Speicher, Einstellungen im

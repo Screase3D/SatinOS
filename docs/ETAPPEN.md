@@ -78,36 +78,47 @@ Aus v0.4.0-beta.1:
 Am Gerät zuerst prüfen: Dauer der Anmeldung per SSH, Tempo bei viel Ausgabe (`journalctl`), freier schneller Speicher
 während einer Sitzung, WLAN-Abriss mitten in der Sitzung, serielle Konsole an einem zweiten ESP32.
 
-Mit v0.5.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
+Aus v0.5.0-beta.1. Rückmeldung des Nutzers: „Ansonsten scheint soweit alles gut“, aber ein Foto zu öffnen dauert ein paar
+Sekunden. Ohne Haken steht, was nicht ausdrücklich rückgemeldet ist.
 
+- [x] Fotos: ansehen
 - [ ] Bild drehen per PPA
-- [ ] Fotos: Alben, Vollbild, Vergrößern, Diashow
+- [ ] Fotos: Alben, Vergrößern, Diashow
 - [ ] Dateien: mehrere auf einmal, Verschieben, Ordner, Fortschritt, Texte bearbeiten
 - [ ] Eigener Hintergrund, freie Akzentfarbe, Startseite, Leiste, Reihenfolge der Apps, Ruhemodus-Stile
 - [ ] Bildschirmfoto, WLAN als QR-Code, Updates in den Einstellungen
 
-Am Gerät zuerst prüfen: Bild und Touch gedreht, auch bei Animationen. Dauer, bis ein großes Handyfoto (12 Megapixel) steht,
-und ob die Oberfläche dabei flüssig bleibt. Kopieren vieler Dateien und Karte ziehen mittendrin. Speicher nach einer langen
-Diashow (Tools > System).
+Mit v0.6.0-beta.1 gebaut, **am Gerät noch nicht gelaufen**: Fotos zeigen sofort die Vorschau und werden dann scharf, Nachbarfotos
+liegen schon bereit, die SD-Karte läuft mit 20 statt 10 MHz und liest in größeren Blöcken. Am Gerät messen: Dauer bis zum scharfen
+Bild, Lesefehler der Karte im Protokoll.
 
 Noch nicht gebaut:
 
 - [ ] Akkustand, sobald das Protokoll des Ladecontrollers geklärt ist
 
-## 4. Messung Bildübertragung
+## 4. PC: Bildschirm und Messwerte
 
-Das größte technische Risiko, deshalb vor der Oberfläche dafür.
+Vom Nutzer so gewünscht: klein anfangen, erst der Bildschirm, dann die Messwerte, danach gemeinsam weitersehen.
 
-- [ ] JPEG-Bilder vom PC per USB anzeigen, Bildrate und Verzögerung messen
-- [ ] Dasselbe per WLAN
-- [ ] Entscheidung zu Bildformat und virtuellem Monitor in `docs/ARCHITEKTUR.md` festhalten
+Mit v0.6.0-beta.1 gebaut. Am PC geprüft sind Kopplung, Bild und Messwerte zwischen dem echten Programm (unter Wine) und dem echten
+Protokollteil des Displays. **Am Gerät ist noch nichts davon gelaufen**, auch USB und der Hardware-Decoder nicht.
 
-**Abnahme:** Messwerte stehen in der Doku. Ziel: mindestens 30 Bilder pro Sekunde per USB.
+- [ ] Windows-Programm `SatinOS.exe` verbindet sich per USB ohne Treiber
+- [ ] Dasselbe per WLAN mit Kopplung über eine Zahl
+- [ ] Bildschirm am Display: Monitor wählen, einpassen, füllen, strecken
+- [ ] Messwerte des PCs mit Verlauf
+- [ ] Bildrate und Verzögerung messen, per USB und per WLAN (stehen im Vollbild oben rechts), in `docs/ARCHITEKTUR.md` eintragen
 
-## 5. Bildschirm teilen
+**Abnahme:** Messwerte stehen in der Doku. Ziel: mindestens 30 Bilder pro Sekunde per USB. Kabel ziehen, PC schlafen legen und WLAN
+verlieren bringen das Display nicht aus dem Tritt.
 
-- [ ] Windows-Programm mit Auswahl: ganzer Bildschirm, Fenster, Ausschnitt
-- [ ] Touch an den PC, Zusatzmonitor
+## 5. PC: wie es weitergeht
+
+Noch nicht entschieden, Reihenfolge mit dem Nutzer klären.
+
+- [ ] Nur ein Fenster oder einen Ausschnitt zeigen
+- [ ] Touch an den PC
+- [ ] Zusatzmonitor
 
 ## 6. Gaming und weitere Cyberdeck-Tools
 

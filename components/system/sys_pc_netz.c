@@ -7,6 +7,7 @@
  * Der genaue Ablauf steht in docs/PC-PROTOKOLL.md. */
 #include <errno.h>
 #include <fcntl.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,10 +36,10 @@
 
 static const char *TAG = "pc_netz";
 static SemaphoreHandle_t s_m;
-static volatile bool s_an, s_laeuft;
+static _Atomic bool s_an, s_laeuft;
 static int s_fd = -1;
 static char s_zahl[8], s_zahl_name[33];
-static volatile int s_antwort; /* 1 ja, 2 nein */
+static _Atomic int s_antwort; /* 1 ja, 2 nein */
 static int64_t s_ruhe_bis;     /* nach einem Nein fragt eine Weile niemand mehr */
 
 /* ---- Gekoppelte PCs ---- */
@@ -381,8 +382,7 @@ void pc_netz_schalten(bool an)
         xSemaphoreGive(s_m);
         return;
     }
-    if (s_laeuft) return;
-    s_laeuft = true;
+    if (atomic_exchange(&s_laeuft, true)) return;
     if (xTaskCreatePinnedToCore(aufgabe, "pc_netz", 7168, NULL, 4, NULL, 0) != pdPASS) s_laeuft = false;
 }
 

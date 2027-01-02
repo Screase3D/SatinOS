@@ -3,6 +3,17 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.6.0-beta.1
+
+- Neu: Bildschirm des Windows-PCs am Display, über USB oder verschlüsselt über WLAN (App PC)
+- Messwerte des PCs: Prozessor, Grafikkarte, Speicher, Netzwerk und Laufwerke mit Verlauf
+- Dafür SatinOS.exe auf github.com/Screase3D/SatinOS/releases laden und starten, ohne Installation
+- Fotos zeigen sofort eine Vorschau und werden dann scharf, das nächste Foto liegt schon bereit
+- Mehrere Monitore, Bild einpassen, füllen oder strecken, 15, 30 oder 60 Bilder je Sekunde
+- Neue PCs kommen über WLAN nur herein, wenn du am Display dieselbe Zahl bestätigst
+- SatinOS.exe ist nicht signiert, Windows warnt deshalb beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“
+- Noch am Gerät zu testen: USB, WLAN-Tempo, schnellerer Zugriff auf die SD-Karte
+
 ## 0.5.0-beta.1
 
 - Neue App Fotos: Alben, Vollbild mit Wischen, Vergrößern, Diashow, jedes Foto als Hintergrund

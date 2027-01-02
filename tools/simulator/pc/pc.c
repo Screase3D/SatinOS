@@ -69,11 +69,15 @@ bool pc_jpeg(const uint8_t *d, size_t n, void *ziel, size_t platz)
 void pc_usb_schalten(bool an) { }
 bool pc_usb_da(void) { return false; }
 
-static volatile int s_bilder;
+static _Atomic int s_bilder;
+static bool s_an;
+static pthread_mutex_t s_ui = PTHREAD_MUTEX_INITIALIZER; /* am Gerät macht beides der LVGL-Task */
 static void anzeige(void *arg)
 {
     while (true) {
-        if (sys_pc_bild()) s_bilder++;
+        pthread_mutex_lock(&s_ui);
+        if (s_an && sys_pc_bild()) s_bilder++;
+        pthread_mutex_unlock(&s_ui);
         usleep(16000);
     }
 }
@@ -143,8 +147,12 @@ int main(int n, char **a)
             sys_pc_erlauben(p[0]);
             puts("ok");
         } else if (!strcmp(wort, "bild")) {
+            pthread_mutex_lock(&s_ui);
+            s_an = p[0];
             sys_pc_wuenschen(&(sys_pc_wunsch_t){ .bild = p[0], .monitor = p[1], .lage = p[2], .bilder = p[3] });
+            if (p[1] == 99) usleep(20000); /* wer beim Abbauen der Seite trödelt, darf trotzdem nichts liegen lassen */
             if (!p[0]) sys_pc_bild_weg();
+            pthread_mutex_unlock(&s_ui);
             puts("ok");
         } else if (!strcmp(wort, "wlan")) {
             sys_pc_schalten(false, p[0]);

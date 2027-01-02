@@ -48,7 +48,7 @@ float board_temperatur(void);
 int board_i2c_suchen(uint8_t *adressen, int platz);
 
 /* Lautsprecher: 16 Bit, Stereo. Die Abtastrate darf zwischen zwei Aufrufen wechseln. Nur aus einem Task benutzen. */
-esp_err_t board_ton_start(int hz);
+esp_err_t board_ton_start(int hz, bool musik); /* musik: großer Puffer gegen Aussetzer, dafür später zu hören */
 esp_err_t board_ton_schreiben(const int16_t *stereo, int anzahl);
 void board_ton_stopp(void); /* schaltet auch den Verstärker ab */
 

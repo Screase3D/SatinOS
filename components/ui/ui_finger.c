@@ -1,6 +1,6 @@
 /* Vom Finger zum Bedienelement. Ein Finger trifft nicht auf den Pixel genau, deshalb:
  * - Wer knapp neben ein Element tippt, erwischt das nächstgelegene (Fangbereich).
- * - Kleines Verrutschen beim Tippen zählt nicht als Schieben.
+ * - Kleines Verrutschen beim Tippen zählt nicht als Schieben, auf Knöpfen in rollbaren Flächen etwas mehr.
  * - Wer weit von einem Knopf wegzieht, hat es sich anders überlegt.
  * - Ein Tipp auf eine Seite, die beim Auflegen schon verlassen war, löst auf der neuen nichts aus. */
 #include <stdio.h>
@@ -14,9 +14,12 @@
 #define FANG_KLEIN 12 /* von einer großen Fläche auf ein kleines Element darin */
 #define RUHIG 8
 #define RUHIG_REGLER 3
+#define RUHIG_KNOPF 14
+#define RUHIG_KURZ 22 /* auf Knöpfen am Anfang: Ein schneller Tipp rollt über die Fingerkuppe ab */
+#define KURZ_MS 180
 #define ABBRUCH 40   /* so weit außerhalb des Knopfs */
 
-static struct { bool liegt, verworfen, los, knopf; lv_point_t start, versatz, roh; int ruhig; lv_area_t feld; } s_f;
+static struct { bool liegt, verworfen, los, knopf; lv_point_t start, versatz, roh; int ruhig; uint32_t seit; lv_area_t feld; } s_f;
 static uint32_t s_seite_seit;
 static bool s_seite_neu;
 
@@ -80,6 +83,7 @@ static void lesen(lv_indev_t *indev, lv_indev_data_t *d)
         } else {
             lv_obj_t *o = unter(s_f.start = s_f.roh = (lv_point_t){ m.x, m.y });
             s_f.liegt = true;
+            s_f.seit = m.ms;
             s_f.los = false;
             s_f.knopf = false;
             s_f.ruhig = o && lv_obj_check_type(o, &lv_slider_class) ? RUHIG_REGLER : RUHIG;
@@ -87,6 +91,7 @@ static void lesen(lv_indev_t *indev, lv_indev_data_t *d)
             o = unter((lv_point_t){ s_f.start.x + s_f.versatz.x, s_f.start.y + s_f.versatz.y });
             s_f.knopf = o && lv_obj_has_flag(o, UI_ABBRECHBAR);
             if (s_f.knopf) {
+                s_f.ruhig = RUHIG_KNOPF;
                 lv_obj_get_coords(o, &s_f.feld);
                 lv_area_increase(&s_f.feld, ABBRUCH, ABBRUCH);
             }
@@ -94,7 +99,8 @@ static void lesen(lv_indev_t *indev, lv_indev_data_t *d)
     } else if (neu && m.liegt) {
         const bool vorher = s_f.los;
         s_f.roh = (lv_point_t){ m.x, m.y };
-        if (LV_ABS(m.x - s_f.start.x) > s_f.ruhig || LV_ABS(m.y - s_f.start.y) > s_f.ruhig) s_f.los = true;
+        const int ruhig = s_f.knopf && m.ms - s_f.seit < KURZ_MS ? RUHIG_KURZ : s_f.ruhig;
+        if (LV_ABS(m.x - s_f.start.x) > ruhig || LV_ABS(m.y - s_f.start.y) > ruhig) s_f.los = true;
         if (vorher) weggezogen(indev);
     } else if (neu) {
         weggezogen(indev);

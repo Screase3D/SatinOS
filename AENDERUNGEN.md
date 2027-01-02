@@ -3,6 +3,14 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.7.3-beta.1
+
+- Touch: Ein Tipp zählt jetzt auch, wenn der Finger dabei etwas abrollt. Auf rollbaren Seiten wie den Einstellungen ging er bisher oft verloren
+- Musik liest in größeren Stücken von der Karte und hat mehr Vorrat, das soll Aussetzer verhindern
+- Aufnahmen: Lautstärke regelt sich selbst, Rumpeln wird gefiltert, Lücken bei langsamer SD-Karte werden vermieden
+- Eigene Regler für Musik, Mitteilungen und Tippen unter Einstellungen > Ton
+- Vorschaubilder von Fotos haben runde Ecken
+
 ## 0.7.2-beta.1
 
 - Behoben: WLAN-Symbol mit vollem Punkt, und unter den Messwerten steht jetzt, wie lange der PC schon verbunden ist

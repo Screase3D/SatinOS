@@ -3,6 +3,7 @@
 #include <string.h>
 #include <stdbool.h>
 #define heap_caps_malloc(n,c) malloc(n)
+#define heap_caps_aligned_calloc(a,n,g,c) calloc(n,g)
 #define heap_caps_calloc(a,b,c) calloc(a,b)
 #define ESP_LOGI(t,...) (printf(__VA_ARGS__),puts(""))
 #define ESP_LOGE ESP_LOGI

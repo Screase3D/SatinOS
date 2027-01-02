@@ -42,7 +42,8 @@ static QueueHandle_t s_auftraege;
 static SemaphoreHandle_t s_sperre;
 static sys_musik_stand_t s_stand = { .stelle = -1 };
 static char **s_liste;
-static volatile int s_laut;
+static volatile int s_laut, s_anteil[SYS_LAUT_ARTEN];
+static const char *const ANTEIL[] = { "laut_musik", "laut_hinweis", "laut_tippen" };
 
 static void sperren(void) { xSemaphoreTake(s_sperre, portMAX_DELAY); }
 static void freigeben(void) { xSemaphoreGive(s_sperre); }
@@ -58,10 +59,10 @@ static const note_t WECKER_2[] = { { 523, 400 }, { 659, 400 }, { 784, 400 }, { 6
 static const note_t WECKER_3[] = { { 1760, 90 }, { 1, 60 }, { 1760, 90 }, { 1, 60 }, { 1760, 90 }, { 1, 600 }, { 0, 0 } };
 static const note_t *const TOENE[] = { KLICK, HINWEIS, PROBE, PROBE, WECKER_1, WECKER_2, WECKER_3 };
 
-static struct { const note_t *anfang, *note; bool endlos, schwillt; int stelle, laut, still; float phase; int64_t gespielt; } s_ton;
+static struct { const note_t *anfang, *note; bool endlos, schwillt, klick; int stelle, laut, still; float phase; int64_t gespielt; } s_ton;
 
 /* Mischt den laufenden Ton dazu. Jede Note schwillt kurz an und klingt aus, sonst knackt es. */
-static void ton_mischen(int16_t *lr, int anzahl, int hz)
+static void ton_mischen(int16_t *lr, int anzahl, int hz, int faktor)
 {
     for (int i = 0; i < anzahl && s_ton.note; i++) {
         const int laenge = s_ton.note->ms * hz / 1000, auf = hz / 250;
@@ -69,7 +70,7 @@ static void ton_mischen(int16_t *lr, int anzahl, int hz)
             const float h = s_ton.stelle < auf ? (float)s_ton.stelle / auf : 1 - (float)(s_ton.stelle - auf) / (laenge - auf + 1);
             s_ton.phase += 6.2831853f * s_ton.note->hz / hz;
             if (s_ton.phase > 6.2831853f) s_ton.phase -= 6.2831853f;
-            const int v = (sinf(s_ton.phase) + 0.25f * sinf(2 * s_ton.phase)) * h * 15000;
+            const int v = (sinf(s_ton.phase) + 0.25f * sinf(2 * s_ton.phase)) * h * 15000 * faktor / 256;
             for (int k = 0; k < 2; k++) {
                 if (k == s_ton.still) continue;
                 const int s = lr[2 * i + k] + v;
@@ -199,6 +200,10 @@ static bool oeffnen(const char *pfad)
     if (!s_m.ein) s_m.ein = heap_caps_malloc(EIN_PLATZ, MALLOC_CAP_SPIRAM);
     struct stat st;
     s_m.f = s_m.ein && !stat(pfad, &st) ? fopen(pfad, "rb") : NULL;
+    /* Ohne eigenen Puffer liest die C-Bibliothek in winzigen Stücken, dann stockt die Musik. Ausgerichtet, damit die Karte ihn direkt füllt. */
+    static char *puffer;
+    if (!puffer) puffer = heap_caps_aligned_calloc(64, 1, EIN_PLATZ, MALLOC_CAP_SPIRAM);
+    if (s_m.f && puffer) setvbuf(s_m.f, puffer, _IOFBF, EIN_PLATZ);
     if (!s_m.f) {
         fehler("Datei lässt sich nicht öffnen");
         return false;
@@ -383,12 +388,26 @@ static void wav_schreiben(FILE *f, uint32_t bytes)
     fwrite(h, 1, sizeof h, f);
 }
 
+/* Regelt die Verstärkung nach: laute Stellen sofort leiser, leise langsam lauter. Rauschen allein wird nicht hochgezogen. */
+static void aussteuern(int16_t *p, int n, int spitze, float *jetzt)
+{
+    const float ziel = spitze < 60 ? *jetzt : fminf(32, 20000.0f / spitze);
+    const float neu = ziel < *jetzt ? ziel : fminf(ziel, *jetzt * 1.12f); /* rund 1 dB je 64 ms */
+    for (int i = 0; i < n; i++) {
+        const float g = ziel < *jetzt && i >= 64 ? neu : *jetzt + (neu - *jetzt) * i / (ziel < *jetzt ? 64 : n);
+        const float v = p[i] * g;
+        p[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+    }
+    *jetzt = neu;
+}
+
 static void aufnahme(void *arg)
 {
     static int16_t p[1024];
     const bool nur_messen = !s_auf.pfad[0];
     FILE *f = nur_messen ? NULL : fopen(s_auf.pfad, "wb");
     uint32_t bytes = 0;
+    float gewinn = 8;
     if ((f || nur_messen) && board_mikro_start() == ESP_OK) {
         if (f) wav_schreiben(f, 0);
         for (int i = 0; i < 5; i++) board_mikro_lesen(p, 1024); /* das Mikrofon schwingt sich erst ein */
@@ -397,11 +416,9 @@ static void aufnahme(void *arg)
             const int n = board_mikro_lesen(p, 1024);
             if (!n) break;
             int spitze = 0;
-            for (int i = 0; i < n; i++) {
-                const int v = p[i] * 4; /* das Mikrofon ist leise */
-                p[i] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
-                if (abs(p[i]) > spitze) spitze = abs(p[i]);
-            }
+            for (int i = 0; i < n; i++) if (abs(p[i]) > spitze) spitze = abs(p[i]);
+            aussteuern(p, n, spitze, &gewinn);
+            spitze = spitze > 4095 ? 32767 : spitze * 8; /* die Anzeige zeigt, was wirklich ankommt */
             s_auf.pegel = spitze < 33 ? 0 : (int)(100 + 20 * log10f(spitze / 32768.0f) * 100 / 60);
             if (nur_messen) continue;
             if (fwrite(p, 2, n, f) != (size_t)n) break;
@@ -452,6 +469,7 @@ static void ausfuehren(const auftrag_t *a)
         s_ton.anfang = s_ton.note = TOENE[ton];
         s_ton.endlos = ton >= SYS_TON_WECKER_1;
         s_ton.still = ton == SYS_TON_RECHTS ? 0 : ton == SYS_TON_LINKS ? 1 : -1;
+        s_ton.klick = ton == SYS_TON_KLICK;
         s_ton.laut = a->wert >> 8 & 255;
         s_ton.schwillt = a->wert >> 16;
         break;
@@ -484,14 +502,17 @@ static void ausfuehren(const auftrag_t *a)
     free(a->pfad);
 }
 
+/* Quadratisch, das Ohr hört Lautstärke nicht linear */
+static int kennlinie(int laut) { return laut * laut * 256 / 10000; }
+
 static void aufgabe(void *arg)
 {
     int16_t *p = heap_caps_malloc(1152 * 4, MALLOC_CAP_INTERNAL);
-    int still = 0;
+    int still = 0, zuletzt = TON_HZ;
     bool an = false;
     for (;;) {
         auftrag_t a;
-        const bool musik = s_m.f && s_stand.zustand == SYS_MUSIK_LAEUFT;
+        bool musik = s_m.f && s_stand.zustand == SYS_MUSIK_LAEUFT;
         const bool zu_tun = musik || s_ton.note || still > 0;
         if (!zu_tun && an) {
             board_ton_stopp();
@@ -501,8 +522,9 @@ static void aufgabe(void *arg)
             ausfuehren(&a);
             break;
         }
-        int n = 0, hz = TON_HZ;
-        if (s_m.f && s_stand.zustand == SYS_MUSIK_LAEUFT) {
+        int n = 0, hz = an ? zuletzt : TON_HZ; /* ein Wechsel der Rate schnitte das Ende der Musik ab */
+        musik = s_m.f && s_stand.zustand == SYS_MUSIK_LAEUFT; /* der Auftrag kann es geändert haben */
+        if (musik) {
             n = dekodieren(p);
             if (n) {
                 hz = s_m.hz;
@@ -523,18 +545,18 @@ static void aufgabe(void *arg)
         const bool schwillt = fest && s_ton.schwillt;
         if (s_ton.note || musik) still = 30; /* danach noch 0,3 s Stille, damit das Ende nicht abreißt */
         else still--;
-        ton_mischen(p, n, hz);
-        /* Quadratische Kennlinie, das Ohr hört Lautstärke nicht linear. Der Wecker hat seine eigene Lautstärke. */
-        int laut = fest ? fest : s_laut;
+        int laut = fest ? fest : s_laut * s_anteil[s_ton.klick ? SYS_LAUT_TIPPEN : SYS_LAUT_HINWEIS] / 100;
         if (schwillt) { /* von einem Viertel in 40 Sekunden auf voll */
             s_ton.gespielt += n;
             const int s = s_ton.gespielt / hz;
             if (s < 40) laut = laut / 4 + laut * 3 * s / 160;
             if (laut < 8) laut = 8;
         }
-        const int faktor = laut * laut * 256 / 10000;
-        for (int i = 0; i < 2 * n; i++) p[i] = p[i] * faktor >> 8;
-        an = board_ton_start(hz) == ESP_OK && board_ton_schreiben(p, n) == ESP_OK;
+        const int m = musik ? kennlinie(s_laut * s_anteil[SYS_LAUT_MUSIK] / 100) : 0;
+        for (int i = 0; i < 2 * n; i++) p[i] = p[i] * m >> 8;
+        ton_mischen(p, n, hz, kennlinie(laut));
+        zuletzt = hz;
+        an = board_ton_start(hz, musik) == ESP_OK && board_ton_schreiben(p, n) == ESP_OK;
         if (!an) {
             ESP_LOGE(TAG, "Lautsprecher antwortet nicht");
             s_ton.note = NULL;
@@ -554,6 +576,7 @@ static void senden(art_t art, int wert, const char *pfad)
 void sys_ton_start(void)
 {
     s_laut = sys_wert("laut", 45);
+    for (int i = 0; i < SYS_LAUT_ARTEN; i++) s_anteil[i] = sys_wert(ANTEIL[i], 100);
     s_sperre = xSemaphoreCreateMutex();
     s_auftraege = xQueueCreate(12, sizeof(auftrag_t));
     if (!s_sperre || !s_auftraege) abort();
@@ -566,6 +589,12 @@ void sys_ton_wecker(int ton, int laut, bool schwillt) { senden(A_TON, (SYS_TON_W
 void sys_ton_stopp(void) { senden(A_TON_STOPP, 0, NULL); }
 int sys_ton_laut(void) { return s_laut; }
 void sys_ton_laut_setzen(int prozent) { s_laut = prozent; }
+int sys_ton_anteil(sys_laut_art_t art) { return s_anteil[art]; }
+void sys_ton_anteil_setzen(sys_laut_art_t art, int prozent, bool merken)
+{
+    s_anteil[art] = prozent;
+    if (merken) sys_wert_setzen(ANTEIL[art], prozent);
+}
 void sys_musik_einlesen(void) { senden(A_EINLESEN, 0, NULL); }
 void sys_musik_spielen(int stelle) { senden(A_SPIELEN, stelle, NULL); }
 void sys_musik_datei(const char *pfad) { senden(A_DATEI, 0, pfad); }

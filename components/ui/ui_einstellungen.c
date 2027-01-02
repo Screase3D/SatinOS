@@ -27,7 +27,7 @@ static const struct { const char *name; const lv_image_dsc_t *icon; } BEREICH[BE
 
 static int s_bereich = B_WLAN;
 static bool s_liste;         /* rechts steht die Netzliste statt der Zeilen */
-static lv_obj_t *s_karte, *s_feld, *s_nav[BEREICHE], *s_hinweis, *s_lebt[2];
+static lv_obj_t *s_karte, *s_feld, *s_nav[BEREICHE], *s_hinweis, *s_lebt[2], *s_anteil[SYS_LAUT_ARTEN];
 static sys_wlan_stand_t s_wlan;
 static char s_netz[33];      /* Netz, für das gerade ein Passwort eingegeben wird */
 static uint32_t s_suche_nr;
@@ -668,6 +668,16 @@ static void timer_ton(lv_event_t *e)
 }
 static void probe_aus(lv_event_t *e) { if (!ui_wecker_klingelt()) sys_ton_stopp(); }
 
+static void anteil(lv_event_t *e)
+{
+    lv_obj_t *r = lv_event_get_current_target(e);
+    const int i = (intptr_t)lv_obj_get_user_data(r);
+    const bool los = lv_event_get_code(e) == LV_EVENT_RELEASED;
+    sys_ton_anteil_setzen(i, lv_slider_get_value(r), los);
+    lv_label_set_text_fmt(s_anteil[i], "%d %%", (int)lv_slider_get_value(r));
+    if (los && i != SYS_LAUT_MUSIK) sys_ton(i == SYS_LAUT_TIPPEN ? SYS_TON_KLICK : SYS_TON_HINWEIS);
+}
+
 static void ton_zeilen(void)
 {
     static const ziel_t hinweis = { "ton_hinweis", NULL };
@@ -676,6 +686,13 @@ static void ton_zeilen(void)
     char z[8];
     snprintf(z, sizeof z, "%d %%", sys_ton_laut());
     s_lebt[0] = ui_text_rechts(s_feld, 921, 60, m, &ui_figtree_600_18, UI_FARBE_TEXT, z);
+    static const char *const arten[] = { "Musik", "Mitteilungen", "Tippen" };
+    for (int i = 0; i < SYS_LAUT_ARTEN; i++) {
+        m = zeile(arten[i], i ? NULL : "Anteil an der Lautstärke", NULL);
+        lv_obj_set_user_data(ui_regler(s_feld, 640, m, 260, 0, 100, sys_ton_anteil(i), anteil), (void *)(intptr_t)i);
+        snprintf(z, sizeof z, "%d %%", sys_ton_anteil(i));
+        s_anteil[i] = ui_text_rechts(s_feld, 921, 60, m, &ui_figtree_600_18, UI_FARBE_TEXT, z);
+    }
     schalter("Ton bei Mitteilungen", NULL, 1, &hinweis);
 }
 
@@ -1043,7 +1060,7 @@ static const ui_einstellung_t EINSTELLUNG[] = {
     { "Schwarzer Grund", "Ruhemodus", "dunkel hintergrund" }, { "Fotos wechseln", "Ruhemodus", "diashow bilderrahmen dauer" }, { "Hintergrund", "Design", "hintergrundbild bild wallpaper" },
     { "Akzentfarbe", "Design", "farbe aussehen thema" }, { "Farbe aus dem Hintergrund", "Design", "akzent farbton" }, { "Glasflächen", "Design", "transparenz durchsichtig" },
     { "Große Karte links", "Startseite", "widget startseite karten termine fotos monat" }, { "Unten links", "Startseite", "widget startseite karten" },
-    { "Leiste, 1. Platz", "Startseite", "knöpfe links apps anheften favoriten" }, { "Lautstärke", "Ton", "laut leise stumm lautsprecher" },
+    { "Leiste, 1. Platz", "Startseite", "knöpfe links apps anheften favoriten" }, { "Musik", "Ton", "lautstärke anteil" }, { "Mitteilungen", "Ton", "lautstärke hinweis" }, { "Tippen", "Ton", "lautstärke tastenton" }, { "Lautstärke", "Ton", "laut leise stumm lautsprecher" },
     { "Ton bei Mitteilungen", "Ton", "hinweis klang" }, { "Lautstärke", "Wecker", "wecker alarm laut" }, { "Langsam lauter", "Wecker", "alarm sanft" },
     { "Schlummern", "Wecker", "snooze pause alarm" }, { "Ton des Timers", "Wecker", "melodie klang" }, { "Nicht stören", "Mitteilungen", "ruhe still lautlos" },
     { "Nachtruhe", "Mitteilungen", "nacht still dunkel zeitplan" }, { "Touch kalibrieren", "Bedienung", "finger genau daneben kreuze" },

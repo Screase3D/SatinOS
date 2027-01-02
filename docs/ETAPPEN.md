@@ -138,6 +138,8 @@ dort selbst auf die veröffentlichte 0.7.0-beta.1 aktualisiert.
 
 Vom Nutzer am 02.01.2027 gewünscht. „Ansatz“ ist beim Lesen des Codes aufgefallen und noch **nicht geprüft**.
 
+In 0.7.3 gebaut, am Gerät noch nicht geprüft: Touch (abgerollte Tipps), Puffer für Musik, Aufnahme, getrennte Lautstärken, runde Vorschaubilder.
+
 - [ ] **Fotos:** Foto und Vorschau sind eckig und liegen auf abgerundetem Glas. Ansatz: Bilder mit demselben Radius beschneiden, die Fläche
   ganz füllen, kein Glasrand
 - [ ] **Aufnahme leise und undeutlich.** Ansatz: `aufnahme()` verstärkt fest um 4 und schreibt im selben Task auf die Karte. Stockt sie, fehlen

@@ -14,6 +14,10 @@ void sys_ton_wecker(int ton, int laut, bool schwillt);
 void sys_ton_stopp(void);
 int sys_ton_laut(void); /* 0 bis 100 */
 void sys_ton_laut_setzen(int prozent);
+/* Anteile an der Lautstärke, 0 bis 100. Der Wecker hat seine eigene. */
+typedef enum { SYS_LAUT_MUSIK, SYS_LAUT_HINWEIS, SYS_LAUT_TIPPEN, SYS_LAUT_ARTEN } sys_laut_art_t;
+int sys_ton_anteil(sys_laut_art_t art);
+void sys_ton_anteil_setzen(sys_laut_art_t art, int prozent, bool merken);
 
 typedef enum { SYS_MUSIK_AUS, SYS_MUSIK_LAEUFT, SYS_MUSIK_PAUSE } sys_musik_zustand_t;
 

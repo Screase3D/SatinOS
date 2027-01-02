@@ -69,7 +69,7 @@ bool sys_lader_start(const sys_auftrag_t *a) { if (s_lad_da) return false; sys_a
 bool sys_lader_holen(sys_bild_fehler_t *f, sys_bild_t *b) { if (!s_lad_da || s_lader_lahm) return false; *f = s_lad_f; *b = s_lad_b; s_lad_da = false; return true; }
 void sys_lader_abbrechen(bool w) { if (s_lad_da && s_lad_f == SYS_BILD_OK && s_lad_b.punkte) { free(s_lad_b.punkte); s_lad_b = (sys_bild_t){ 0 }; s_lad_f = SYS_BILD_ABGEBROCHEN; } }
 void sys_werkszustand(void) {}
-int s_laut_ = 45; void sys_ton(sys_ton_t t) { s_ton_zuletzt = t; } void sys_ton_stopp(void) { s_ton_stopps++; } int sys_ton_laut(void) { return s_laut_; } void sys_ton_laut_setzen(int p) { s_laut_ = p; }
+int s_laut_ = 45; int s_anteil_[3] = { 100, 100, 100 }; int sys_ton_anteil(sys_laut_art_t a) { return s_anteil_[a]; } void sys_ton_anteil_setzen(sys_laut_art_t a, int p, bool m) { s_anteil_[a] = p; } void sys_ton(sys_ton_t t) { s_ton_zuletzt = t; } void sys_ton_stopp(void) { s_ton_stopps++; } int sys_ton_laut(void) { return s_laut_; } void sys_ton_laut_setzen(int p) { s_laut_ = p; }
 sys_musik_stand_t s_mu = { .stelle = -1, .anzahl = 57, .liste_nr = 1 };
 void sys_musik_stand(sys_musik_stand_t *z) { *z = s_mu; } void sys_musik_einlesen(void) {}
 bool sys_musik_name(int i, char *z, int n) { snprintf(z, n, "%02d Ein Lied mit Titel %d", i + 1, i); return i < 57; }

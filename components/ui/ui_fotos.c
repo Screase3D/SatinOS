@@ -339,6 +339,7 @@ static lv_obj_t *uebersicht(void)
         lv_obj_t *o = s_k[i].o = ui_flaeche(s_raster, 424, 94, KACHEL, KACHEL, 0xFFFFFF, 16, 0);
         s_k[i].nr = -1;
         s_k[i].bild = lv_image_create(o);
+        lv_obj_set_style_radius(s_k[i].bild, 16, 0); /* wie die Kachel, sonst stehen die Ecken über */
         lv_obj_center(s_k[i].bild);
         s_k[i].icon = ui_icon(o, 424 + KACHEL / 2, 94 + KACHEL / 2, &ui_icon_photo, 0x8496A2);
         lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);

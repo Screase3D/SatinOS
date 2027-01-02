@@ -454,6 +454,7 @@ static void datei(lv_obj_t *r)
     lv_obj_t *v = ui_flaeche(r, 436, 166, 556, 258, 0xFFFFFF, 14, 20);
     if (bild) {
         s_bild_o = lv_image_create(v);
+        lv_obj_set_style_radius(s_bild_o, 14, 0);
         lv_obj_center(s_bild_o);
         lv_obj_add_event_cb(s_bild_o, vorschau_weg, LV_EVENT_DELETE, NULL);
         s_bild_text = ui_text(v, 460, 196, &ui_figtree_400_16, UI_FARBE_TEXT, "Vorschau wird geladen");

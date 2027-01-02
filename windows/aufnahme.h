@@ -28,6 +28,7 @@ public:
     const uint8_t *bild() const { return punkte; }
     Abbildung abbildung() const { return { m.r, ziel(letzte) }; }          // des zuletzt geholten Bildes
     void festhalten(bool an) { fest = an; } // solange ein Finger liegt, bleibt der Ausschnitt stehen. Aus jedem Thread
+    double anteil() const { return geaendert; } // des Bildes, der sich gegenüber dem vorigen geändert hat, 0 bis 1
     bool schnell() const { return d != nullptr; }
     static bool selbsttest(std::string &bericht);
 private:
@@ -43,9 +44,11 @@ private:
     POINT ecke = {}, maus = { -1, -1 }; // des Ausschnitts im Monitor
     bool nachfuehren();
     bool erstes = true;
+    double geaendert = 1;
+    bool vergleichen();
     RECT ziel(Lage lage) const; // wohin der ganze Monitor im Bild fällt, darf darüber hinausragen
     bool d3d_start();
     Ergebnis d3d_holen(Lage lage, int warten_ms);
-    Ergebnis gdi_holen(Lage lage, int warten_ms);
+    Ergebnis gdi_holen(Lage lage);
     void zeiger(Lage lage);
 };

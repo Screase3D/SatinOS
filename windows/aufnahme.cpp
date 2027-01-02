@@ -311,7 +311,7 @@ Aufnahme::Ergebnis Aufnahme::d3d_holen(Lage lage, int warten_ms)
     return NEU;
 }
 
-Aufnahme::Ergebnis Aufnahme::gdi_holen(Lage lage, int warten_ms)
+Aufnahme::Ergebnis Aufnahme::gdi_holen(Lage lage)
 {
     const HDC schirm = GetDC(nullptr);
     if (!schirm) return FEHLER;
@@ -322,12 +322,29 @@ Aufnahme::Ergebnis Aufnahme::gdi_holen(Lage lage, int warten_ms)
     if (!ok) return FEHLER;
     GdiFlush();
     zeiger(lage);
-    if (!erstes && vorher.size() == size_t(BREIT) * HOCH * 4 && !memcmp(vorher.data(), punkte, vorher.size())) {
-        Sleep(DWORD(std::min(warten_ms, 15)));
-        return NICHTS;
-    }
-    vorher.assign(punkte, punkte + size_t(BREIT) * HOCH * 4);
     return NEU;
+}
+
+// Zählt geänderte Kacheln von 16 x 16 Punkten. false: alles gleich. Windows meldet auch dann Neues, wenn es nur dasselbe noch
+// einmal gezeichnet hat oder der Unterschied beim Verkleinern verschwindet.
+bool Aufnahme::vergleichen()
+{
+    constexpr size_t ZEILE = size_t(BREIT) * 4, KACHEL = 16 * 4;
+    geaendert = 1;
+    if (vorher.size() == ZEILE * HOCH) {
+        int n = 0, alle = 0;
+        for (int y = 0; y < HOCH; y += 16) for (size_t x = 0; x < ZEILE; x += KACHEL, alle++) {
+            for (int i = y; i < std::min(y + 16, HOCH); i++) {
+                const size_t p = size_t(i) * ZEILE + x;
+                if (!memcmp(&vorher[p], punkte + p, KACHEL)) continue;
+                n++;
+                break;
+            }
+        }
+        geaendert = double(n) / alle;
+    }
+    if (geaendert > 0) vorher.assign(punkte, punkte + ZEILE * HOCH);
+    return geaendert > 0;
 }
 
 Aufnahme::Ergebnis Aufnahme::holen(Lage lage, int warten_ms)
@@ -335,7 +352,11 @@ Aufnahme::Ergebnis Aufnahme::holen(Lage lage, int warten_ms)
     if (lage != letzte) erstes = true;
     if (lage == ORIGINAL && nachfuehren()) erstes = true;
     letzte = lage;
-    const Ergebnis e = d ? d3d_holen(lage, warten_ms) : gdi_holen(lage, warten_ms);
+    const Ergebnis e = d ? d3d_holen(lage, warten_ms) : gdi_holen(lage);
+    if (e == NEU && !vergleichen() && !erstes) {
+        Sleep(DWORD(std::min(warten_ms, d ? 5 : 15)));
+        return NICHTS;
+    }
     if (e == NEU) erstes = false;
     return e;
 }

@@ -191,6 +191,8 @@ Bremsen, in 0.7 angegangen, Wirkung am Gerät noch nicht gemessen:
   jede Übertragung mit einem kurzen Paket beenden (`SHORT_PACKET_TERMINATE` in `weg.cpp`).
 - LVGL malte jedes Bild mit dem Prozessor, siehe oben.
 - Der PC schickte über USB immer volle Güte. Jetzt regelt er auf beiden Wegen Güte und Farbauflösung, in Ruhe kommt ein scharfes Bild nach.
+  In 0.7.0 pulsierte dadurch am Gerät das ganze Bild, wenn sich einmal je Sekunde eine Kleinigkeit änderte. Seit 0.7.1 gibt es weniger Güte
+  nur in anhaltender Bewegung (`bewegt()` in `sitzung.cpp`).
 
 **Am PC.** `windows/` ist reines Win32 mit C++20 und braucht keine Laufzeit dazu. Aufnahme über DXGI Desktop Duplication, verkleinert
 wird auf der Grafikkarte, GDI ist der Ausweichweg. Der JPEG-Encoder ist ein eigener mit SSE2 (am Bau-Rechner 1,4 bis 4,4 ms je

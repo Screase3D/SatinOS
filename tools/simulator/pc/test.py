@@ -94,6 +94,16 @@ try:
     eins("1:1, Mitte", 448, 240); setzen(1900, 1000); time.sleep(1); eins("1:1 folgt dem Zeiger", 896, 480)
     finger(1, 30, 40); a = maus(); time.sleep(0.5); eins("steht, solange der Finger liegt", 896, 480); finger(0, 30, 40); pruefe("1:1 trifft", nah(a, (926, 520)), str(a))
     klick(360, Y + 135); warte("wieder verboten", lambda s: s["steuern"] == "0", 5)
+    # Ändert sich nur ab und zu etwas Kleines, darf nicht das ganze Bild zwischen unscharf und scharf pulsieren
+    def guete():
+        for _ in range(5):
+            try: b = Image.open("aus/pc.jpg"); return b.quantization[0][0], b.layer[0][1:3]
+            except (OSError, SyntaxError): time.sleep(0.01) # wird gerade geschrieben
+    g("bild 1 0 0 30"); setzen(600, 500); time.sleep(2.5); arten = {}; ende = time.time() + 6; n = 0
+    while time.time() < ende:
+        if int((ende - time.time()) * 10) % 10 < 2: n += 1; x("xdotool", "mousemove", str(600 + n % 40), "500") # 0,2 s lang, einmal je Sekunde
+        a = guete(); arten[a] = arten.get(a, 0) + 1; time.sleep(0.02)
+    pruefe("Kleinigkeiten lassen das Bild scharf", len(arten) == 1, str(arten))
     frei = 0
     for i in range(12):
         g("bild 1 0 0 30"); time.sleep(0.3 + i % 4 * 0.11); x("xdotool", "mousemove", str(300 + i * 40), "300")

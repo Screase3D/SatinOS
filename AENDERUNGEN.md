@@ -3,6 +3,13 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.7.1-beta.1
+
+- Behoben: Das Bild vom PC wechselte ständig zwischen unscharf und scharf, wenn sich nur eine Kleinigkeit änderte
+- Uhr, Mauszeiger und Tippen kommen jetzt gleich in voller Schärfe, weniger Güte gibt es nur bei anhaltender Bewegung
+- Unveränderte Bilder schickt der PC nicht mehr, das entlastet WLAN und Display
+- Dafür SatinOS.exe am PC aktualisieren, am Display ändert sich nichts
+
 ## 0.7.0-beta.1
 
 - PC vom Display aus bedienen: im Bild tippen und ziehen, als Touch oder Maus. Vorher in SatinOS.exe „Display darf steuern“ einschalten

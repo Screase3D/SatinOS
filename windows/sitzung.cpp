@@ -134,9 +134,10 @@ private:
     HANDLE neu = CreateEventW(nullptr, FALSE, FALSE, nullptr);
 
     struct Wunsch { bool bild = false; int monitor = 0, lage = 0, bilder = 30, guete = 0; } wunsch; // unter m
-    struct Unterwegs { uint32_t nr; double seit; size_t bytes; };
+    struct Unterwegs { uint32_t nr; double seit; bool scharf; };
     Abbildung lage;                                                                                 // unter m, des letzten Bildes
     std::deque<Unterwegs> unterwegs;                                                                // unter m
+    double dauer_scharf = 0;                                                                        // dasselbe für Bilder in voller Güte
     double dauer = 0;                                                                               // ms von der Leitung bis zur Quittung, geglättet
     double frueher = 0;                                                                             // letzte Quittung
 
@@ -217,7 +218,8 @@ private:
                 // War das vorige Bild noch unterwegs, zählt erst die Zeit ab dessen Ankunft
                 // Wartete das Display auf seine Anzeige, hilft ein kleineres Bild nicht
                 const double d = std::max(0.0, jetzt - std::max(unterwegs.front().seit, frueher) - (t.size() >= 8 ? b[6] | b[7] << 8 : 0));
-                dauer = dauer ? dauer * 0.8 + d * 0.2 : d;
+                double &z = unterwegs.front().scharf ? dauer_scharf : dauer;
+                z = z ? z * 0.8 + d * 0.2 : d;
                 unterwegs.pop_front();
             }
             frueher = jetzt;
@@ -306,6 +308,18 @@ private:
         sekunde = t;
     }
 
+    // Weniger Güte gibt es nur in anhaltender Bewegung. Sonst pulsierte das ganze Bild zwischen unscharf und scharf, sobald sich
+    // ab und zu etwas ändert, zum Beispiel eine Uhr. ds: so lange braucht ein Bild in voller Güte
+    std::deque<double> neue; // wann in der letzten Sekunde neue Bilder kamen
+    bool bewegt(double ds, double ziel)
+    {
+        const double t = genau();
+        neue.push_back(t);
+        while (t - neue.front() > 1000) neue.pop_front();
+        if (aufnahme.anteil() > 0.15) return std::count_if(neue.begin(), neue.end(), [t](double x) { return t - x < 300; }) > 2;
+        return neue.size() > 10 && ds > std::max(60.0, ziel * 1.2); // Mauszeiger, Tippen: scharf, solange die Verbindung mitkommt
+    }
+
     // Lieber flüssig als scharf: Dauert ein Bild länger als sein Abstand zum nächsten, wird es kleiner
     void regeln(double d, double ziel, bool usb)
     {
@@ -323,12 +337,13 @@ private:
     {
         Wunsch w;
         size_t offen;
-        double d;
+        double d, ds;
         {
             std::lock_guard l(m);
             w = wunsch;
             offen = unterwegs.size();
             d = dauer;
+            ds = dauer_scharf;
         }
         if (takt != w.bild) (takt = w.bild) ? timeBeginPeriod(1) : timeEndPeriod(1); // sonst wartet Windows in Schritten von 15 ms
         if (!w.bild || liste.empty()) {
@@ -371,18 +386,20 @@ private:
         const bool usb = weg->usb(), stumm = e == Aufnahme::NICHTS;
         if (stumm && (scharf || !nr || genau() - letztes < 300)) return true;
         // Ruht das Bild, kommt es einmal in voller Güte hinterher
-        if (!w.guete && !stumm && d) regeln(d, std::max(usb ? 0.0 : 40.0, abstand), usb);
+        const double ziel = std::max(usb ? 0.0 : 40.0, abstand);
+        const bool fein = w.guete ? w.guete >= 70 : stumm || !bewegt(ds, ziel);
+        if (!w.guete && !fein && d) regeln(d, ziel, usb);
         // Fester Takt: Kam das Bild etwas spät, folgt das nächste früher. Nach einer Pause beginnt er neu.
         const double jetzt = genau();
         naechstes = jetzt - naechstes > abstand ? jetzt + abstand : naechstes + abstand;
-        const bool voll = w.guete ? w.guete >= 70 : stumm || (usb && farbe);
-        int q = w.guete ? w.guete : stumm ? 88 : guete;
+        const bool voll = fein || (!w.guete && usb && farbe);
+        int q = w.guete ? w.guete : fein ? 88 : guete;
         for (;; q = q * 3 / 4) {
             jpeg_schreiben(aufnahme.bild(), BREIT, HOCH, BREIT * 4, q, voll, jpeg);
             if (jpeg.size() <= BILD_HOECHSTENS || q < 15) break;
         }
         if (jpeg.size() > BILD_HOECHSTENS) return true;
-        scharf = voll && (w.guete || q >= 88);
+        scharf = stumm || fein || (voll && q >= 88); // besser wird es nicht, auch wenn es für die volle Güte zu groß war
         nr++;
         paket.assign(12, 0);
         for (int i = 0; i < 4; i++) paket[size_t(8 + i)] = uint8_t(nr >> i * 8);
@@ -390,7 +407,7 @@ private:
         letztes = genau();
         {
             std::lock_guard l(m);
-            unterwegs.push_back({ nr, letztes, jpeg.size() });
+            unterwegs.push_back({ nr, letztes, fein });
         }
         zahl++;
         bytes += paket.size();

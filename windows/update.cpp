@@ -169,7 +169,7 @@ static void suchen()
     std::vector<uint8_t> j;
     const bool ok = holen(L"api.github.com", LISTE, 4 << 20, j);
     // Betaversionen nur, wenn schon eine läuft
-    const std::string v = ok ? neueste_version({ j.begin(), j.end() }, strstr(VERSION, "-beta.") != nullptr) : "";
+    const std::string v = ok ? neueste_version({ j.begin(), j.end() }, std::string(VERSION).find("-beta.") != std::string::npos) : "";
     const bool neu = !v.empty() && versionen_vergleichen(v, VERSION) > 0;
     stand([&](Update &u) { u = { neu ? Update::NEU : ok ? Update::NICHTS : Update::FEHLER, { v.begin(), v.end() }, ok ? L"" : L"GitHub antwortet nicht." }; });
     fertig_damit();

@@ -131,7 +131,7 @@ std::wstring zusatz_einschalten()
             n = ausgang(an);
             if (!n.empty() && kennt_groesse(n)) break;
         }
-        if (n.empty()) return L"Der Treiber ist da, meldet aber keinen Monitor.";
+        if (n.empty()) return L"Der Treiber meldet keinen Monitor. In Virtual Driver Control die Anzahl auf 1 stellen.";
     }
     if (!an) {
         if (!dazunehmen(n)) return L"Windows lehnt ab. In den Anzeigeeinstellungen „Desktop auf diese Anzeige erweitern“ wählen.";

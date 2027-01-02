@@ -177,7 +177,8 @@ static bool koppeln(int fd, koppeln_t *k, const uint8_t nonce[32], const char *n
     mbedtls_sha256(spur, 81, s, 0);
     if (mbedtls_ct_memcmp(s, k->festlegung, 32)) return false;
     if (mbedtls_ecp_point_read_binary(&k->g, &k->p, k->pc, 65) || mbedtls_ecp_check_pubkey(&k->g, &k->p) ||
-        mbedtls_ecdh_compute_shared(&k->g, &k->z, &k->p, &k->d, zufall, NULL) || mbedtls_mpi_write_binary(&k->z, k->wir, 32)) return false;
+        mbedtls_ecdh_compute_shared(&k->g, &k->z, &k->p, &k->d, zufall, NULL) || mbedtls_mpi_write_binary(&k->z, k->wir, 32) ||
+        mbedtls_sha256(k->wir, 32, k->wir, 0)) return false;
     memcpy(spur + 65, k->ich, 65);
     memcpy(spur + 130, nonce, 32);
     mbedtls_sha256(spur, sizeof spur, s, 0);

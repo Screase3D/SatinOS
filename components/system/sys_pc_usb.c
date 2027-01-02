@@ -106,7 +106,7 @@ void tud_vendor_tx_cb(uint8_t nr, uint32_t n)
 
 /* ---- Empfangen ---- */
 
-void tud_vendor_rx_cb(uint8_t nr, const uint8_t *d, uint32_t n) { pc_daten(PC_USB, d, n); }
+void tud_vendor_rx_cb(uint8_t nr, const uint8_t *d, uint16_t n) { pc_daten(PC_USB, d, n); }
 
 bool tud_vendor_control_xfer_cb(uint8_t port, uint8_t stufe, tusb_control_request_t const *r)
 {

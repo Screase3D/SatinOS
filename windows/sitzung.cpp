@@ -13,12 +13,13 @@
 
 #include "aufnahme.h"
 #include "jpeg.h"
+#include "steuern.h"
 #include "text.h"
 #include "version.h"
 #include "werte.h"
 
-enum { HALLO = 1, BILD, WERTE, LEBT };
-enum { ICH = 1, GEZEIGT, WUNSCH, LEBE };
+enum { HALLO = 1, BILD, WERTE, LEBT, TON };
+enum { ICH = 1, GEZEIGT, WUNSCH, LEBE, FINGER, BEFEHL };
 constexpr size_t BILD_HOECHSTENS = 400 * 1024; // am Display ist Platz für 512 KB
 constexpr const wchar_t *ORT = L"Software\\SatinOS";
 
@@ -36,7 +37,7 @@ static double genau()
 static std::mutex s_m;
 static Zustand s_z;
 static void (*s_geaendert)();
-static std::atomic<bool> s_ende{ false };
+static std::atomic<bool> s_ende{ false }, s_steuern{ false };
 static HANDLE s_wecker; // es gibt etwas zu tun
 
 template <class F> static void stand(F aendern)
@@ -69,6 +70,10 @@ static void laden()
     wchar_t t[256] = L"";
     uint8_t b[1024];
     RegGetValueW(HKEY_CURRENT_USER, ORT, L"WLAN", RRF_RT_REG_DWORD, nullptr, &an, &n);
+    DWORD st = 0;
+    n = sizeof st;
+    RegGetValueW(HKEY_CURRENT_USER, ORT, L"Steuern", RRF_RT_REG_DWORD, nullptr, &st, &n);
+    s_z.steuern = s_steuern = st != 0;
     n = sizeof t;
     RegGetValueW(HKEY_CURRENT_USER, ORT, L"Adresse", RRF_RT_REG_SZ, nullptr, t, &n);
     s_z.netz_an = an;
@@ -102,6 +107,7 @@ public:
         std::thread leser([this] { lesen(); });
         std::thread messer([this] { messen(); });
         hallo();
+        steuerung_stellen();
         ULONGLONG geprueft = ms();
         while (!vorbei) {
             if (!bild_schicken()) WaitForSingleObject(neu, 100);
@@ -109,12 +115,13 @@ public:
             geprueft = ms();
             const ULONGLONG da = zuletzt; // zuerst lesen, der andere Thread stellt weiter vor
             if (ms() > da + 5000 || abbrechen()) vorbei = true;
-            if (monitore_neu.exchange(false)) hallo();
+            if (monitore_neu.exchange(false)) hallo(), steuerung_stellen();
         }
         weg->schliessen();
         SetEvent(neu);
         leser.join();
         messer.join();
+        steuerung.reset();
         stand([](Zustand &z) { z.sendet = false, z.bilder = z.kbyte = 0; });
     }
     ~Sitzung() { CloseHandle(neu); }
@@ -128,6 +135,7 @@ private:
 
     struct Wunsch { bool bild = false; int monitor = 0, lage = 0, bilder = 30, guete = 0; } wunsch; // unter m
     struct Unterwegs { uint32_t nr; double seit; size_t bytes; };
+    Abbildung lage;                                                                                 // unter m, des letzten Bildes
     std::deque<Unterwegs> unterwegs;                                                                // unter m
     double dauer = 0;                                                                               // ms von der Leitung bis zur Quittung, geglättet
     double frueher = 0;                                                                             // letzte Quittung
@@ -146,6 +154,35 @@ private:
         if (!vorbei && !weg->senden(b.data(), b.size())) vorbei = true;
     }
 
+    // ---- Das Display steuert den PC ----
+
+    std::mutex m_steuerung;
+    std::unique_ptr<Steuerung> steuerung; // unter m_steuerung, nur da, wenn es erlaubt ist
+    bool verschluckt = false;             // der Finger wurde im schwarzen Rand aufgelegt
+
+    void steuerung_stellen()
+    {
+        std::lock_guard l(m_steuerung);
+        if (!s_steuern) steuerung.reset();
+        else if (!steuerung) steuerung = std::make_unique<Steuerung>([this](const std::string &t) { block(TON, t.data(), t.size()); });
+        else steuerung->ton_melden();
+    }
+    void finger(const uint8_t *b)
+    {
+        std::lock_guard l(m_steuerung);
+        if (!steuerung || !s_steuern) return;
+        const int was = b[0] & 15;
+        POINT p;
+        bool drauf;
+        {
+            std::lock_guard g(m);
+            drauf = lage.punkt(b[1] | b[2] << 8, b[3] | b[4] << 8, p);
+        }
+        aufnahme.festhalten(was != Steuerung::HOCH);
+        if (was == Steuerung::RUNTER) verschluckt = !drauf;
+        if (was <= Steuerung::BEWEGT && !verschluckt) steuerung->finger(was, b[0] >> 4 & 1, p);
+    }
+
     std::vector<Monitor> liste;
     void hallo()
     {
@@ -153,7 +190,7 @@ private:
         wchar_t name[64] = L"";
         DWORD n = 64;
         GetComputerNameExW(ComputerNameDnsHostname, name, &n);
-        std::string t = "name=" + gekappt(utf8(name), 32) + "\nprogramm=" VERSION "\n";
+        std::string t = "name=" + gekappt(utf8(name), 32) + "\nprogramm=" VERSION "\nsteuern=" + (s_steuern ? "1" : "0") + "\n";
         for (size_t i = 0; i < liste.size() && i < 6; i++) t += "monitor=" + gekappt(utf8(liste[i].name), 39) + "\n";
         block(HALLO, t.data(), t.size());
         laeuft = -1;
@@ -178,11 +215,20 @@ private:
             const double jetzt = genau();
             while (!unterwegs.empty() && int32_t(unterwegs.front().nr - nr) <= 0) {
                 // War das vorige Bild noch unterwegs, zählt erst die Zeit ab dessen Ankunft
-                const double d = jetzt - std::max(unterwegs.front().seit, frueher);
+                // Wartete das Display auf seine Anzeige, hilft ein kleineres Bild nicht
+                const double d = std::max(0.0, jetzt - std::max(unterwegs.front().seit, frueher) - (t.size() >= 8 ? b[6] | b[7] << 8 : 0));
                 dauer = dauer ? dauer * 0.8 + d * 0.2 : d;
                 unterwegs.pop_front();
             }
             frueher = jetzt;
+        } else if (art == FINGER && t.size() >= 5) {
+            finger(reinterpret_cast<const uint8_t *>(t.data()));
+            return;
+        } else if (art == BEFEHL) {
+            const size_t g = t.find('='), e = std::min(t.find('\n'), t.size());
+            std::lock_guard l(m_steuerung);
+            if (steuerung && s_steuern && g < e) steuerung->befehl(t.substr(0, g), t.substr(g + 1, e - g - 1));
+            return;
         } else if (art == WUNSCH || art == ICH) {
             std::lock_guard l(m);
             std::wstring version;
@@ -194,7 +240,7 @@ private:
                     if (art == ICH && k == "version") version.assign(w.begin(), w.end());
                     if (art == WUNSCH && k == "bild") wunsch.bild = z;
                     if (art == WUNSCH && k == "monitor") wunsch.monitor = std::max(0, z);
-                    if (art == WUNSCH && k == "lage") wunsch.lage = std::clamp(z, 0, 2);
+                    if (art == WUNSCH && k == "lage") wunsch.lage = std::clamp(z, 0, 3);
                     if (art == WUNSCH && k == "bilder") wunsch.bilder = std::clamp(z, 1, 60);
                     if (art == WUNSCH && k == "guete") wunsch.guete = std::clamp(z, 0, 100);
                 }
@@ -235,9 +281,10 @@ private:
     Aufnahme aufnahme;
     int laeuft = -1;             // dieser Monitor, -1: noch keiner
     uint32_t nr = 0;
-    int guete = 75;              // für WLAN, folgt der Verbindung
+    int guete = 75;              // folgt der Verbindung
+    bool farbe = true;           // über USB auch in Bewegung die volle Farbauflösung, solange es schnell genug geht
     bool scharf = true;          // das letzte Bild war schon so gut wie möglich
-    double letztes = 0, versucht = 0, geschaut = 0;
+    double letztes = 0, naechstes = 0, versucht = 0;
     int fehlversuche = 0;
     int zahl = 0;
     size_t bytes = 0;
@@ -257,6 +304,18 @@ private:
         zahl = 0;
         bytes = 0;
         sekunde = t;
+    }
+
+    // Lieber flüssig als scharf: Dauert ein Bild länger als sein Abstand zum nächsten, wird es kleiner
+    void regeln(double d, double ziel, bool usb)
+    {
+        if (d > ziel * 1.05) {
+            if (usb && farbe && guete <= 76) farbe = false;
+            else guete = std::max(usb ? 50 : 30, guete - (d > ziel * 1.5 ? 6 : 2));
+        } else if (d < ziel * 0.75) {
+            if (guete < (usb ? 88 : 80)) guete++;
+            else if (usb && !farbe && d < ziel * 0.5) farbe = true;
+        }
     }
 
     // false: gerade nichts zu tun, auf neu warten
@@ -294,11 +353,15 @@ private:
             return true;
         }
         const double abstand = 1000.0 / w.bilder, t = genau();
-        if (t - letztes < abstand - 0.5) {
-            Sleep(DWORD(std::max(1.0, abstand - (t - letztes))));
+        if (t < naechstes - 0.5) {
+            Sleep(DWORD(std::clamp(naechstes - t, 1.0, 50.0)));
             return true;
         }
-        const Aufnahme::Ergebnis e = aufnahme.holen(Lage(w.lage), 50);
+        const Aufnahme::Ergebnis e = aufnahme.holen(Lage(w.lage), 25);
+        if (e == Aufnahme::NEU) {
+            std::lock_guard l(m);
+            lage = aufnahme.abbildung();
+        }
         if (e == Aufnahme::FEHLER) {
             Sleep(200);
             versucht = genau();
@@ -308,19 +371,18 @@ private:
         const bool usb = weg->usb(), stumm = e == Aufnahme::NICHTS;
         if (stumm && (scharf || !nr || genau() - letztes < 300)) return true;
         // Ruht das Bild, kommt es einmal in voller Güte hinterher
-        const bool voll = w.guete ? w.guete >= 70 : usb || stumm;
-        int q = w.guete ? w.guete : voll ? 88 : guete;
+        if (!w.guete && !stumm && d) regeln(d, std::max(usb ? 0.0 : 40.0, abstand), usb);
+        // Fester Takt: Kam das Bild etwas spät, folgt das nächste früher. Nach einer Pause beginnt er neu.
+        const double jetzt = genau();
+        naechstes = jetzt - naechstes > abstand ? jetzt + abstand : naechstes + abstand;
+        const bool voll = w.guete ? w.guete >= 70 : stumm || (usb && farbe);
+        int q = w.guete ? w.guete : stumm ? 88 : guete;
         for (;; q = q * 3 / 4) {
             jpeg_schreiben(aufnahme.bild(), BREIT, HOCH, BREIT * 4, q, voll, jpeg);
             if (jpeg.size() <= BILD_HOECHSTENS || q < 15) break;
         }
         if (jpeg.size() > BILD_HOECHSTENS) return true;
-        scharf = voll;
-        if (!usb && !voll && d) { // im WLAN so, dass etwa 20 Bilder je Sekunde durchkommen
-            const double ziel = std::max(50.0, abstand);
-            if (d > ziel * 1.2) guete = std::max(30, guete - 4);
-            else if (d < ziel * 0.7) guete = std::min(80, guete + 1);
-        }
+        scharf = voll && (w.guete || q >= 88);
         nr++;
         paket.assign(12, 0);
         for (int i = 0; i < 4; i++) paket[size_t(8 + i)] = uint8_t(nr >> i * 8);
@@ -486,6 +548,14 @@ void sitzung_vergessen()
 {
     s_will_vergessen = true;
     SetEvent(s_wecker);
+}
+void sitzung_steuern(bool an)
+{
+    const DWORD w = an;
+    schreiben(L"Steuern", REG_DWORD, &w, sizeof w);
+    s_steuern = an;
+    stand([&](Zustand &z) { z.steuern = an; });
+    sitzung_monitore();
 }
 void sitzung_monitore()
 {

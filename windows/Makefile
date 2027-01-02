@@ -3,9 +3,9 @@ CXX = x86_64-w64-mingw32-g++-posix
 WINDRES = x86_64-w64-mingw32-windres
 VERSION ?= entwurf
 AUS ?= bau
-TEILE = haupt sitzung weg krypto aufnahme jpeg werte
+TEILE = haupt sitzung weg krypto aufnahme jpeg werte steuern zusatz update
 CXXFLAGS = -std=c++20 -O2 -Wall -Wextra -Werror -DUNICODE -D_UNICODE -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=0x0A000006 '-DVERSION="$(VERSION)"'
-LIBS = -lgdiplus -ldwmapi -ld3d11 -ldxgi -ldxguid -lpdh -liphlpapi -lws2_32 -lwinusb -lsetupapi -lbcrypt -lcrypt32 -lwinmm -lole32 -luuid
+LIBS = -lgdiplus -ldwmapi -ld3d11 -ldxgi -ldxguid -lpdh -liphlpapi -lws2_32 -lwinusb -lsetupapi -lbcrypt -lcrypt32 -lwinhttp -lwinmm -lole32 -luuid
 
 $(AUS)/SatinOS.exe: $(TEILE:%=$(AUS)/%.o) $(AUS)/satinos.res
 	$(CXX) -static -municode -mwindows -Wl,--dynamicbase,--nxcompat,--high-entropy-va -s $^ $(LIBS) -o $@

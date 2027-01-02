@@ -1,9 +1,10 @@
-/* App "PC": Messwerte eines verbundenen Windows-PCs und sein Bildschirm als Vollbild */
+/* App "PC": Messwerte eines verbundenen Windows-PCs, sein Bildschirm als Vollbild und Tasten zum Steuern */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "board.h"
 #include "sys_bild.h"
 #include "sys_pc.h"
 #include "sys_werte.h"
@@ -11,15 +12,20 @@
 
 static sys_pc_stand_t s_st;
 static bool s_voll; /* der Bildschirm des PCs ist zu sehen */
+static bool s_pult; /* die Seite zum Steuern */
+static bool s_liegt; /* ein Finger bedient gerade den PC */
 
 static void wuenschen(bool bild)
 {
-    sys_pc_wuenschen(&(sys_pc_wunsch_t){ .bild = bild, .monitor = sys_wert("pc_monitor", 0), .lage = LV_CLAMP(0, sys_wert("pc_lage", 0), 2), .bilder = sys_wert("pc_bilder", 30) });
+    sys_pc_wuenschen(&(sys_pc_wunsch_t){ .bild = bild, .monitor = sys_wert("pc_monitor", 0), .lage = LV_CLAMP(0, sys_wert("pc_lage", 0), 3), .bilder = sys_wert("pc_bilder", 30) });
 }
 
 static void weg(lv_event_t *e)
 {
     const ui_bereich_t o = ui_offen();
+    if (s_liegt) sys_pc_finger(SYS_PC_HOCH, 0, 0, sys_wert("pc_tippen", 1) == 2);
+    s_liegt = false;
+    if (o != UI_PC && o != UI_RUHEMODUS && o != UI_SPERRE) s_pult = false;
     if (o == UI_PC && s_voll) return; /* nur neu gezeichnet */
     wuenschen(false);
     sys_pc_bild_weg();
@@ -150,6 +156,12 @@ static void zeigen(lv_event_t *e)
     ui_neu_zeichnen();
 }
 
+static void pult_auf(lv_event_t *e)
+{
+    s_pult = true;
+    ui_neu_zeichnen();
+}
+
 static void einstellen(lv_event_t *e)
 {
     ui_einstellungen_bereich("PC");
@@ -197,10 +209,11 @@ static lv_obj_t *messwerte(void)
         s_kl[i].wert = ui_text_rechts(f, x + 76, 110, y + 62, &ui_figtree_600_18, UI_FARBE_TEXT, "–");
         s_kl[i].dazu = ui_text_rechts(f, x + 76, 110, y + 98, &ui_figtree_600_18, UI_FARBE_TEXT, "–");
     }
-    ui_knopf(k, 128, 492, 260, 76, UI_AKZENT_SYSTEM, &ui_figtree_700_20, "Bildschirm zeigen", zeigen, NULL);
-    s_unten = ui_text_breite(k, 408, 420, 530, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_LEFT);
-    ui_knopf(k, 832, 500, 160, 60, 0, &ui_figtree_600_17, "Einstellungen", einstellen, NULL);
-    s_warte = ui_text_breite(k, 408, 420, 530, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "Wartet auf die ersten Messwerte", LV_TEXT_ALIGN_LEFT);
+    ui_knopf(k, 128, 492, 240, 76, UI_AKZENT_SYSTEM, &ui_figtree_700_20, "Bildschirm zeigen", zeigen, NULL);
+    ui_knopf(k, 380, 492, 150, 76, 0, &ui_figtree_600_19, "Steuern", pult_auf, NULL);
+    s_unten = ui_text_breite(k, 550, 370, 530, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_LEFT);
+    ui_iconknopf(k, 960, 530, 64, 0, &ui_icon_gear, einstellen, NULL);
+    s_warte = ui_text_breite(k, 550, 370, 530, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "Wartet auf die ersten Messwerte", LV_TEXT_ALIGN_LEFT);
     ui_seite_fertig(s);
     s_nr = 0;
     werte_stellen();
@@ -250,29 +263,161 @@ static lv_obj_t *anleitung(void)
     return s;
 }
 
-/* ---- Bildschirm des PCs. Die Leisten verschwinden von selbst, ein Tipp holt sie zurück. ---- */
+/* ---- Steuern: Lautstärke, Wiedergabe, Windows ---- */
+
+static lv_obj_t *s_laut, *s_laut_zahl, *s_stumm[2];
+static uint32_t s_selbst; /* hier gerade verstellt, der PC meldet noch den alten Stand */
+static const char *const STUMM[2][2] = { { "Ton aus", "Ton an" }, { "Mikro aus", "Mikro an" } };
+
+static const char *warum_nicht(void)
+{
+    return s_st.steuern < 0 ? "SatinOS.exe am PC ist älter. Bitte dort aktualisieren." : "Erst am PC erlauben: im Fenster von SatinOS „Display darf steuern“ einschalten.";
+}
+
+static void taste(lv_event_t *e) { sys_pc_befehl("taste", lv_event_get_user_data(e)); }
+
+static void laut_zeigen(int w)
+{
+    char z[12] = "–";
+    if (w >= 0) snprintf(z, sizeof z, "%d", w);
+    ui_text_setzen(s_laut_zahl, z);
+}
+
+static void laut(lv_event_t *e)
+{
+    char z[8];
+    const int w = lv_slider_get_value(s_laut);
+    s_selbst = lv_tick_get() | 1;
+    laut_zeigen(w);
+    snprintf(z, sizeof z, "%d", w);
+    sys_pc_befehl("laut", z);
+}
+
+static void stumm(lv_event_t *e)
+{
+    const int i = (intptr_t)lv_event_get_user_data(e), jetzt = i ? s_st.mikro_stumm : s_st.stumm;
+    if (jetzt < 0) ui_hinweis(i ? "Windows hat kein Mikrofon" : "Windows hat keine Ausgabe");
+    else sys_pc_befehl(i ? "mikro_stumm" : "stumm", jetzt ? "0" : "1");
+}
+
+static void pult_stellen(void)
+{
+    if (s_selbst && lv_tick_elaps(s_selbst) > 1500) s_selbst = 0;
+    if (!s_selbst && !lv_slider_is_dragged(s_laut)) {
+        if (s_st.laut >= 0 && s_st.laut != lv_slider_get_value(s_laut)) lv_slider_set_value(s_laut, s_st.laut, LV_ANIM_OFF);
+        laut_zeigen(s_st.laut);
+    }
+    for (int i = 0; i < 2; i++) ui_text_setzen(lv_obj_get_child(s_stumm[i], 0), STUMM[i][(i ? s_st.mikro_stumm : s_st.stumm) == 1]);
+}
+
+static void pult_takt(lv_timer_t *t)
+{
+    sys_pc_stand_t n;
+    sys_pc_stand(&n);
+    const bool neu = n.verbunden != s_st.verbunden || n.steuern != s_st.steuern;
+    s_st = n;
+    if (neu) ui_neu_zeichnen();
+    else if (s_st.steuern == 1) pult_stellen();
+}
+
+static void pult_zu(lv_event_t *e)
+{
+    s_pult = false;
+    ui_neu_zeichnen();
+}
+
+static lv_obj_t *pult(void)
+{
+    lv_obj_t *s = ui_seite_beginnen();
+    ui_leiste(s, UI_PC);
+    ui_kopf_zurueck(s, "PC steuern", pult_zu);
+    lv_obj_t *k = ui_glas(s, UI_KARTE_GANZ);
+    if (s_st.steuern != 1) {
+        ui_text_breite(k, 160, 800, 310, &ui_sora_600_24, UI_FARBE_TEXT, "Noch nicht möglich", LV_TEXT_ALIGN_CENTER);
+        ui_text_breite(k, 160, 800, 352, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, warum_nicht(), LV_TEXT_ALIGN_CENTER);
+    } else {
+        lv_obj_t *f = ui_flaeche(k, 128, 100, 864, 124, 0xFFFFFF, 16, 22);
+        ui_text(f, 148, 128, &ui_figtree_600_19, UI_AKZENT_BILDSCHIRM, "Lautstärke");
+        s_laut_zahl = ui_text_rechts(f, 560, 108, 128, &ui_sora_600_24, UI_FARBE_TEXT, "–");
+        s_laut = ui_regler(f, 156, 182, 504, 0, 100, LV_MAX(0, s_st.laut), laut);
+        for (int i = 0; i < 2; i++) s_stumm[i] = ui_knopf(f, 692 + i * 148, 128, 136, 68, 0, &ui_figtree_600_18, STUMM[i][0], stumm, (void *)(intptr_t)i);
+
+        f = ui_flaeche(k, 128, 236, 864, 124, 0xFFFFFF, 16, 22);
+        ui_text(f, 148, 278, &ui_figtree_600_19, UI_AKZENT_BILDSCHIRM, "Wiedergabe");
+        ui_text(f, 148, 310, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, "für das Programm, das gerade spielt");
+        static const struct { const lv_image_dsc_t *icon; const char *taste; } SPIEL[] = { { &ui_icon_prv, "zurueck" }, { &ui_icon_play, "pause" }, { &ui_icon_nxt, "weiter" }, { &ui_icon_stopp, "stopp" } };
+        for (int i = 0; i < 4; i++) ui_iconknopf(f, 624 + i * 100, 298, i == 1 ? 88 : 76, i == 1 ? UI_AKZENT_SYSTEM : 0, SPIEL[i].icon, taste, (void *)SPIEL[i].taste);
+
+        static const char *const WINDOWS[][2] = {
+            { "Desktop zeigen", "desktop" }, { "Alle Fenster", "fenster" }, { "Ausschneiden", "ausschnitt" }, { "Explorer", "explorer" },
+            { "Suche", "suche" }, { "Task-Manager", "taskmanager" }, { "Monitore aus", "monitore_aus" }, { "PC sperren", "sperren" },
+        };
+        for (int i = 0; i < 8; i++) ui_knopf(k, 128 + i % 4 * 219, 376 + i / 4 * 98, 207, 86, 0, &ui_figtree_600_19, WINDOWS[i][0], taste, (void *)WINDOWS[i][1]);
+        s_selbst = 0;
+        pult_stellen();
+    }
+    ui_seite_fertig(s);
+    ui_seite_takt(s, pult_takt, 250);
+    return s;
+}
+
+/* ---- Bildschirm des PCs. Die Leisten verschwinden von selbst.
+ *
+ * Solange nichts über dem Bild liegt, zeigt es board_bild_direkt() an LVGL vorbei, das ist viel schneller. Liegt etwas darüber,
+ * zeichnet wieder LVGL. Darf das Display den PC bedienen, gehören Tipps dem PC, und die Leisten kommen mit einem Wisch vom
+ * oberen Rand. Sonst genügt ein Tipp. ---- */
+
+#define RAND_OBEN 22 /* hier aufgelegt ruft der Finger die Leisten */
 
 static lv_obj_t *s_bild, *s_tafeln, *s_titel, *s_messung, *s_text;
 static lv_image_dsc_t s_d;
 static uint32_t s_seit, s_geschaut;
-static bool s_da;
+static bool s_da, s_direkt;
+static int s_zeigen_us; /* geglättet */
+
+static int tippen(void) { return s_st.steuern == 1 ? LV_CLAMP(0, sys_wert("pc_tippen", 1), 2) : 0; }
+
+static void wieder_lvgl(void)
+{
+    if (s_direkt) lv_obj_invalidate(lv_screen_active());
+    s_direkt = false;
+}
+
+static bool leer(lv_obj_t *ebene)
+{
+    for (uint32_t i = 0; i < lv_obj_get_child_count(ebene); i++) if (!lv_obj_has_flag(lv_obj_get_child(ebene, i), LV_OBJ_FLAG_HIDDEN)) return false;
+    return true;
+}
+static bool frei(void) { return s_da && lv_obj_has_flag(s_tafeln, LV_OBJ_FLAG_HIDDEN) && leer(lv_layer_top()) && leer(lv_layer_sys()); }
 
 static void tafeln(bool an)
 {
+    if (an) wieder_lvgl();
     lv_obj_set_flag(s_tafeln, LV_OBJ_FLAG_HIDDEN, !an);
     s_seit = lv_tick_get();
 }
 
 static void bildschirm_stellen(void)
 {
-    char z[72];
+    char z[96];
+    const int durfte = s_st.steuern, hatte = s_st.monitore;
     sys_pc_stand(&s_st);
+    if (s_st.verbunden && (s_st.steuern != durfte || (s_st.monitore > 1) != (hatte > 1))) { /* andere Knöpfe */
+        ui_neu_zeichnen();
+        return;
+    }
     const int m = LV_CLAMP(0, sys_wert("pc_monitor", 0), LV_MAX(0, s_st.monitore - 1));
-    if (!s_st.verbunden) s_da = false;
+    if (!s_st.verbunden) {
+        s_da = false;
+        wieder_lvgl();
+    }
     lv_obj_set_flag(s_bild, LV_OBJ_FLAG_HIDDEN, !s_da);
     ui_text_setzen(s_text, s_da ? "" : s_st.kein_speicher ? "Zu wenig Speicher für das Bild" : s_st.verbunden ? "Wartet auf das Bild" : "Der PC ist nicht mehr verbunden");
     ui_text_setzen(s_titel, s_st.monitore ? s_st.monitor[m] : s_st.name);
-    if (s_st.bilder) snprintf(z, sizeof z, "%d Bilder/s, %d,%d MB/s, %d ms", s_st.bilder, s_st.kbyte / 1000, s_st.kbyte % 1000 / 100, s_st.dekodieren_ms);
+    if (s_st.bilder) {
+        const int n = snprintf(z, sizeof z, "%d Bilder/s, %d,%d MB/s, öffnen %d ms", s_st.bilder, s_st.kbyte / 1000, s_st.kbyte % 1000 / 100, s_st.dekodieren_ms);
+        if (s_zeigen_us) snprintf(z + n, sizeof z - n, ", zeigen %d ms", (s_zeigen_us + 500) / 1000);
+    }
     else snprintf(z, sizeof z, "%s", s_da ? "Bild steht still" : "");
     ui_text_setzen(s_messung, z);
     if (s_da) lv_display_trigger_activity(NULL); /* wer zuschaut, tippt nicht */
@@ -282,8 +427,18 @@ static void bildschirm_stellen(void)
 static void bild_takt(lv_timer_t *t)
 {
     const void *p = sys_pc_bild();
+    if (s_direkt && !frei()) wieder_lvgl();
     if (p) {
-        ui_bild_setzen(s_bild, &s_d, &(sys_bild_t){ .w = 1024, .h = 600, .punkte = (void *)p });
+        const uint32_t los = lv_tick_get();
+        if (frei() && board_bild_direkt(p)) {
+            s_d.data = p; /* zeichnet LVGL wieder, dann dieses */
+            s_direkt = true;
+            const int us = lv_tick_elaps(los) * 1000;
+            s_zeigen_us = s_zeigen_us ? s_zeigen_us + (us - s_zeigen_us) / 8 : us;
+        } else {
+            wieder_lvgl();
+            ui_bild_setzen(s_bild, &s_d, &(sys_bild_t){ .w = 1024, .h = 600, .punkte = (void *)p });
+        }
         if (!s_da) s_da = true, s_geschaut = 0;
     }
     if (s_geschaut && lv_tick_elaps(s_geschaut) < 250) return;
@@ -291,7 +446,33 @@ static void bild_takt(lv_timer_t *t)
     bildschirm_stellen();
 }
 
-static void bild_getippt(lv_event_t *e) { tafeln(lv_obj_has_flag(s_tafeln, LV_OBJ_FLAG_HIDDEN)); }
+static void finger(lv_event_t *e)
+{
+    static bool vom_rand, geschluckt;
+    static int start_y;
+    const lv_event_code_t c = lv_event_get_code(e);
+    const int art = tippen();
+    lv_point_t p;
+    lv_indev_get_point(lv_indev_active(), &p);
+    if (c == LV_EVENT_PRESSED) {
+        const bool offen = !lv_obj_has_flag(s_tafeln, LV_OBJ_FLAG_HIDDEN);
+        start_y = p.y;
+        vom_rand = art && !offen && p.y < RAND_OBEN;
+        geschluckt = offen || !art || !s_da;
+        if (geschluckt) tafeln(!offen);
+        else if (!vom_rand) sys_pc_finger(SYS_PC_RUNTER, p.x, p.y, art == 2), s_liegt = true;
+    } else if (c == LV_EVENT_PRESSING) {
+        if (vom_rand && p.y - start_y > 50) {
+            vom_rand = false;
+            tafeln(true);
+        } else if (s_liegt) {
+            sys_pc_finger(SYS_PC_BEWEGT, p.x, p.y, art == 2);
+        }
+    } else if (s_liegt) { /* losgelassen */
+        sys_pc_finger(SYS_PC_HOCH, p.x, p.y, art == 2);
+        s_liegt = false;
+    }
+}
 
 static void zurueck(lv_event_t *e)
 {
@@ -314,6 +495,19 @@ static void lage(lv_event_t *e)
     tafeln(true);
 }
 
+static void art_waehlen(lv_event_t *e)
+{
+    const int art = (intptr_t)lv_event_get_param(e);
+    sys_wert_setzen("pc_tippen", art);
+    tafeln(true);
+    if (art) ui_hinweis("Leisten zurückholen: vom oberen Rand nach unten wischen");
+}
+static void bedienen(lv_event_t *e)
+{
+    ui_hinweis(warum_nicht());
+    tafeln(true);
+}
+
 static lv_obj_t *tafel(int x, int y, int w, int h)
 {
     lv_obj_t *o = ui_flaeche(s_tafeln, x, y, w, h, 0x18232D, LV_OPA_COVER, h / 2);
@@ -323,26 +517,34 @@ static lv_obj_t *tafel(int x, int y, int w, int h)
 
 static lv_obj_t *bildschirm(void)
 {
-    static const char *const LAGE[] = { "Einpassen", "Füllen", "Strecken" };
+    static const char *const LAGE[] = { "Einpassen", "Füllen", "Strecken", "1:1" }, *const ART[] = { "Ansehen", "Touch", "Maus" };
     lv_obj_t *s = ui_seite_beginnen();
     lv_obj_set_style_bg_color(s, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
     lv_obj_t *f = ui_flaeche(s, 0, 0, 1024, 600, 0, LV_OPA_TRANSP, 0);
-    ui_bei_tipp(f, bild_getippt, NULL);
+    lv_obj_add_flag(f, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(f, LV_OBJ_FLAG_PRESS_LOCK);
+    lv_obj_add_event_cb(f, finger, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(f, finger, LV_EVENT_PRESSING, NULL);
+    lv_obj_add_event_cb(f, finger, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(f, finger, LV_EVENT_PRESS_LOST, NULL);
     s_bild = lv_image_create(f);
     s_text = ui_text_breite(f, 112, 800, 300, &ui_figtree_400_20, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_CENTER);
     s_tafeln = ui_flaeche(s, 0, 0, 1024, 600, 0, LV_OPA_TRANSP, 0);
     lv_obj_t *o = tafel(16, 12, 992, 68);
     ui_iconknopf(o, 52, 46, 52, 0, &ui_icon_links, zurueck, NULL);
-    s_titel = ui_text_breite(o, 96, 480, 46, &ui_figtree_600_20, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_LEFT);
-    s_messung = ui_text_rechts(o, 600, 380, 46, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "");
+    s_titel = ui_text_breite(o, 96, 420, 46, &ui_figtree_600_20, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_LEFT);
+    s_messung = ui_text_rechts(o, 520, 464, 46, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "");
     const bool mehrere = s_st.monitore > 1;
-    const int x = mehrere ? 172 : 272;
-    lv_obj_t *u = tafel(x, 508, mehrere ? 680 : 480, 80);
-    ui_auswahl(u, x + 14, 522, 452, LAGE, 3, LV_CLAMP(0, sys_wert("pc_lage", 0), 2), lage);
-    if (mehrere) ui_knopf(u, x + 482, 520, 184, 56, 0, &ui_figtree_600_18, "Nächster Monitor", naechster, NULL);
-    s_da = false;
+    const int w = mehrere ? 992 : 780, x = (1024 - w) / 2;
+    lv_obj_t *u = tafel(x, 508, w, 80);
+    ui_auswahl(u, x + 14, 522, 440, LAGE, 4, LV_CLAMP(0, sys_wert("pc_lage", 0), 3), lage);
+    if (s_st.steuern == 1) ui_auswahl(u, x + 466, 522, 300, ART, 3, tippen(), art_waehlen);
+    else ui_knopf(u, x + 466, 520, 300, 56, 0, &ui_figtree_600_18, "Bedienen", bedienen, NULL);
+    if (mehrere) ui_knopf(u, x + 778, 520, 200, 56, 0, &ui_figtree_600_18, "Nächster Monitor", naechster, NULL);
+    s_da = s_direkt = false;
     s_geschaut = 0;
+    s_zeigen_us = 0;
     tafeln(true);
     bildschirm_stellen();
     wuenschen(true);
@@ -353,7 +555,7 @@ static lv_obj_t *bildschirm(void)
 lv_obj_t *ui_pc(void)
 {
     sys_pc_stand(&s_st);
-    lv_obj_t *s = s_voll ? bildschirm() : s_st.verbunden ? messwerte() : anleitung();
+    lv_obj_t *s = s_voll ? bildschirm() : s_st.verbunden ? s_pult ? pult() : messwerte() : anleitung();
     lv_obj_add_event_cb(s, weg, LV_EVENT_DELETE, NULL);
     return s;
 }

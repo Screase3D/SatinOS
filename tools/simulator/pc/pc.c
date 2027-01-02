@@ -95,11 +95,11 @@ static int zufall(void)
         /* Gültige Blöcke hintereinander, dann ein paar Bytes verdrehen und in zufälligen Stücken einspielen */
         size_t n = 0;
         for (int i = 0; i < 6; i++) {
-            const int art = rand() % 5 + 1;
+            const int art = rand() % 6 + 1;
             size_t l = art == 2 ? rand() % 60000 + 5 : rand() % 3000;
             const uint8_t k[8] = { 'S', 'P', 1, art, l, l >> 8, l >> 16, 0 };
             memcpy(b + n, k, 8);
-            for (size_t x = 0; x < l; x++) b[n + 8 + x] = "\nabc=1.9monitorcpu_name"[rand() % 23];
+            for (size_t x = 0; x < l; x++) b[n + 8 + x] = "\nabc=1.9monitorcpu_name\nlaut=\nsteuern="[rand() % 38];
             n += 8 + l;
         }
         for (int i = rand() % 4; i > 0; i--) b[rand() % (rand() % 3 ? 60 : n)] = rand();
@@ -136,8 +136,8 @@ int main(int n, char **a)
         if (!strcmp(wort, "stand")) {
             sys_pc_stand_t s;
             sys_pc_stand(&s);
-            printf("verbunden=%d zahl=%s zahl_name=%s name=%s programm=%s monitore=%d monitor0=%s bilder=%d kbyte=%d gezeigt=%d decoder=%d\n", s.verbunden, s.zahl, s.zahl_name,
-                   s.name, s.programm, s.monitore, s.monitor[0], s.bilder, s.kbyte, s_bilder, s_decoder);
+            printf("verbunden=%d zahl=%s zahl_name=%s name=%s programm=%s monitore=%d monitor0=%s bilder=%d kbyte=%d gezeigt=%d decoder=%d steuern=%d laut=%d stumm=%d\n", s.verbunden, s.zahl, s.zahl_name,
+                   s.name, s.programm, s.monitore, s.monitor[0], s.bilder, s.kbyte, s_bilder, s_decoder, s.steuern, s.laut, s.stumm);
         } else if (!strcmp(wort, "werte")) {
             sys_pc_werte_t w;
             if (!sys_pc_werte(&w)) puts("keine");
@@ -153,6 +153,14 @@ int main(int n, char **a)
             if (p[1] == 99) usleep(20000); /* wer beim Abbauen der Seite trödelt, darf trotzdem nichts liegen lassen */
             if (!p[0]) sys_pc_bild_weg();
             pthread_mutex_unlock(&s_ui);
+            puts("ok");
+        } else if (!strcmp(wort, "finger")) {
+            sys_pc_finger(p[0], p[1], p[2], p[3]);
+            puts("ok");
+        } else if (!strcmp(wort, "befehl")) {
+            char name[20] = "", wert[20] = "";
+            sscanf(z, "%*s %19s %19s", name, wert);
+            sys_pc_befehl(name, wert);
             puts("ok");
         } else if (!strcmp(wort, "wlan")) {
             sys_pc_schalten(false, p[0]);

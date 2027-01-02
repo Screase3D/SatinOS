@@ -36,6 +36,10 @@ void board_lvgl_unlock(void);
 /* Zuletzt fertig gezeichnetes Bild, RGB565. Nur unter der LVGL-Sperre lesen. */
 const void *board_framebuffer(void);
 
+/* Ein ganzes Bild (1024 x 600, RGB565, aus dem PSRAM) an LVGL vorbei zeigen: Die Grafikeinheit kopiert, der Prozessor bleibt
+ * frei. Wartet auf den Bildwechsel. Nur aus dem LVGL-Task und nur, wenn gerade nichts darüber liegt. Danach muss LVGL alles
+ * neu zeichnen, bevor es wieder selbst etwas zeigt. */
+bool board_bild_direkt(const void *punkte);
 /* Bild und Touch um 180 Grad drehen */
 esp_err_t board_drehen(bool kopfueber);
 /* Chiptemperatur in Grad, NAN wenn der Fühler nicht antwortet */

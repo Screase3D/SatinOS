@@ -20,9 +20,11 @@ typedef struct {
     /* Bildübertragung, gemessen über die letzte Sekunde */
     bool kein_speicher;
     int bilder, kbyte, dekodieren_ms; /* je Sekunde, je Sekunde, je Bild */
+    int steuern;                /* darf das Display den PC bedienen? 1 ja, 0 dort nicht erlaubt, -1 das Programm ist zu alt */
+    int laut, stumm, mikro_stumm; /* Lautstärke in %, 0 oder 1, -1 unbekannt */
 } sys_pc_stand_t;
 
-typedef enum { SYS_PC_EINPASSEN, SYS_PC_FUELLEN, SYS_PC_STRECKEN } sys_pc_lage_t;
+typedef enum { SYS_PC_EINPASSEN, SYS_PC_FUELLEN, SYS_PC_STRECKEN, SYS_PC_ORIGINAL /* 1:1, folgt dem Mauszeiger */ } sys_pc_lage_t;
 typedef struct {
     bool bild;                  /* Bildschirm des PCs schicken */
     int monitor;                /* ab 0 */
@@ -39,6 +41,13 @@ void sys_pc_wuenschen(const sys_pc_wunsch_t *w); /* gilt auch für spätere Verb
 const void *sys_pc_bild(void);
 /* Nach wuenschen() ohne bild: gibt das gezeigte Bild frei */
 void sys_pc_bild_weg(void);
+
+/* ---- Den PC bedienen. Wirkt nur, wenn es dort erlaubt ist (steuern). ---- */
+typedef enum { SYS_PC_HOCH, SYS_PC_RUNTER, SYS_PC_BEWEGT } sys_pc_finger_t;
+/* x und y im gezeigten Bild. Kehrt sofort zurück, gesendet wird im Hintergrund. maus: Zeiger bewegen statt berühren */
+void sys_pc_finger(sys_pc_finger_t was, int x, int y, bool maus);
+/* Zum Beispiel ("laut", "40"), ("stumm", "1"), ("taste", "pause"). Die Liste steht in docs/PC-PROTOKOLL.md. */
+void sys_pc_befehl(const char *name, const char *wert);
 
 void sys_pc_erlauben(bool ja);
 #define SYS_PC_GEKOPPELTE 4

@@ -14,6 +14,7 @@ struct Zustand {
     std::wstring monitor;
     int bilder = 0, kbyte = 0;  // je Sekunde
     bool langsame_aufnahme = false;
+    bool steuern = false;       // das Display darf diesen PC bedienen
     bool netz_an = false, gekoppelt = false;
     std::wstring adresse;
 };
@@ -25,4 +26,5 @@ void sitzung_netz(bool an);
 void sitzung_koppeln(const std::wstring &adresse); // leer: im Netz suchen
 void sitzung_antwort(bool ja);                     // stimmt die Zahl?
 void sitzung_vergessen();
+void sitzung_steuern(bool an);
 void sitzung_monitore();                           // Monitor dazu, weg oder anders

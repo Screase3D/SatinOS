@@ -54,6 +54,43 @@ static void ausgeben(lv_display_t *d, const lv_area_t *a, uint8_t *punkte)
     s_hinten ^= 1;
 }
 
+static esp_err_t ppa_da(void)
+{
+    const ppa_client_config_t c = { .oper_type = PPA_OPERATION_SRM };
+    return s_ppa ? ESP_OK : ppa_register_client(&c, &s_ppa);
+}
+
+bool board_bild_direkt(const void *punkte)
+{
+    if (ppa_da() != ESP_OK) return false;
+    lv_draw_buf_t *const aktiv = s_d->buf_act;
+    void *const ziel = s_flaeche ? s_fb[s_hinten] : aktiv->data;
+    const ppa_srm_oper_config_t c = {
+        .in = { .buffer = punkte, .pic_w = W, .pic_h = H, .block_w = W, .block_h = H, .srm_cm = PPA_SRM_COLOR_MODE_RGB565 },
+        .out = { .buffer = ziel, .buffer_size = GROESSE, .pic_w = W, .pic_h = H, .srm_cm = PPA_SRM_COLOR_MODE_RGB565 },
+        .rotation_angle = s_flaeche ? PPA_SRM_ROTATION_ANGLE_180 : PPA_SRM_ROTATION_ANGLE_0,
+        .scale_x = 1,
+        .scale_y = 1,
+        .mode = PPA_TRANS_MODE_BLOCKING,
+    };
+    const esp_err_t err = ppa_do_scale_rotate_mirror(s_ppa, &c);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "PPA: %s", esp_err_to_name(err));
+        return false;
+    }
+    const lv_area_t alles = { 0, 0, W - 1, H - 1 };
+    s_d->flushing = 1;
+    s_d->flushing_last = 1;
+    s_weiter(s_d, &alles, ziel);
+    if (s_flaeche) {
+        s_hinten ^= 1;
+        s_alt = (band_t){ 0, H - 1 };
+    } else {
+        s_d->buf_act = aktiv == s_d->buf_1 ? s_d->buf_2 : s_d->buf_1;
+    }
+    return true;
+}
+
 void board_bild_start(lv_display_t *d, void *fb_a, void *fb_b)
 {
     s_d = d;
@@ -66,10 +103,7 @@ esp_err_t board_bild_drehen(bool an)
 {
     if (an == (s_flaeche != NULL)) return ESP_OK;
     if (an) {
-        if (!s_ppa) {
-            const ppa_client_config_t c = { .oper_type = PPA_OPERATION_SRM };
-            ESP_RETURN_ON_ERROR(ppa_register_client(&c, &s_ppa), TAG, "PPA anmelden");
-        }
+        ESP_RETURN_ON_ERROR(ppa_da(), TAG, "PPA anmelden");
         s_flaeche = heap_caps_aligned_calloc(128, 1, GROESSE, MALLOC_CAP_SPIRAM);
         ESP_RETURN_ON_FALSE(s_flaeche, ESP_ERR_NO_MEM, TAG, "Puffer");
         /* LVGL zeichnet als Nächstes in den aktiven Puffer, der andere ist zu sehen */

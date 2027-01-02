@@ -22,12 +22,12 @@
 #define AUSGANG (PC_BREIT * PC_ZEILEN * 2)
 #define STILLE_US 5000000 /* so lange ohne Lebenszeichen gilt der PC als weg */
 
-enum { A_HALLO = 1, A_BILD, A_WERTE, A_LEBT };                       /* vom PC */
-enum { A_ICH = 1, A_GEZEIGT, A_WUNSCH, A_LEBE };                     /* zum PC */
+enum { A_HALLO = 1, A_BILD, A_WERTE, A_LEBT, A_TON };                      /* vom PC */
+enum { A_ICH = 1, A_GEZEIGT, A_WUNSCH, A_LEBE, A_FINGER, A_BEFEHL }; /* zum PC */
 
 static const char *TAG = "pc";
 static SemaphoreHandle_t s_m, s_sendet, s_lesen, s_arbeit; /* s_lesen: der Empfang, wird immer zuerst genommen */
-static sys_pc_stand_t s_stand;
+static sys_pc_stand_t s_stand = { .laut = -1, .stumm = -1, .mikro_stumm = -1 };
 static sys_pc_wunsch_t s_wunsch = { .bilder = 30 };
 static _Atomic pc_weg_t s_weg;
 static bool (*s_senden)(const uint8_t *, size_t);
@@ -61,9 +61,10 @@ static void wunsch_senden(void)
     senden(A_WUNSCH, z, n);
 }
 
-static void quittieren(uint32_t nr, int ms)
+/* ms: öffnen, gewartet: so lange war vorher kein Bild frei, weil die Anzeige nicht nachkam */
+static void quittieren(uint32_t nr, int ms, int gewartet)
 {
-    const uint8_t b[] = { nr, nr >> 8, nr >> 16, nr >> 24, ms, ms >> 8 };
+    const uint8_t b[] = { nr, nr >> 8, nr >> 16, nr >> 24, ms, ms >> 8, gewartet, gewartet >> 8 };
     senden(A_GEZEIGT, b, sizeof b);
 }
 
@@ -156,16 +157,19 @@ static void hallo(char *t)
     char z[120];
     sperren();
     s_stand.monitore = 0;
+    s_stand.steuern = -1;
     s_stand.name[0] = s_stand.programm[0] = 0;
     for (char *k, *w; (w = wert_von(&t, &k));) {
         if (!strcmp(k, "name")) strlcpy(s_stand.name, w, sizeof s_stand.name);
         if (!strcmp(k, "programm")) strlcpy(s_stand.programm, w, sizeof s_stand.programm);
+        if (!strcmp(k, "steuern")) s_stand.steuern = atoi(w) != 0;
         if (!strcmp(k, "monitor") && s_stand.monitore < SYS_PC_MONITORE) strlcpy(s_stand.monitor[s_stand.monitore++], w, sizeof s_stand.monitor[0]);
     }
     const bool neu = !s_stand.verbunden;
     s_stand.verbunden = true;
     s_stand.ueber_usb = s_weg == PC_USB;
     if (neu) {
+        s_stand.laut = s_stand.stumm = s_stand.mikro_stumm = -1;
         memset(s_werte.cpu_verlauf, 255, sizeof s_werte.cpu_verlauf);
         memset(s_werte.gpu_verlauf, 255, sizeof s_werte.gpu_verlauf);
         s_werte.cpu[0] = s_werte.gpu[0] = 0;
@@ -177,13 +181,26 @@ static void hallo(char *t)
     wunsch_senden();
 }
 
+static void ton(char *t)
+{
+    sperren();
+    s_stand.laut = s_stand.stumm = s_stand.mikro_stumm = -1; /* ohne Lautsprecher oder Mikrofon fehlt der Wert */
+    for (char *k, *w; (w = wert_von(&t, &k));) {
+        const int z = atoi(w);
+        if (!strcmp(k, "laut")) s_stand.laut = z < 0 ? 0 : z > 100 ? 100 : z;
+        if (!strcmp(k, "stumm")) s_stand.stumm = z != 0;
+        if (!strcmp(k, "mikro_stumm")) s_stand.mikro_stumm = z != 0;
+    }
+    freigeben();
+}
+
 static void block_fertig(empfang_t *e)
 {
     const int art = e->kopf[3];
     if (art == A_BILD) {
         if (e->puffer < 0) {
             /* Kein Platz oder nicht gewünscht. Ohne Quittung würde der PC ewig warten. */
-            quittieren(e->kopf[8] | e->kopf[9] << 8 | e->kopf[10] << 16 | (uint32_t)e->kopf[11] << 24, 0);
+            quittieren(e->kopf[8] | e->kopf[9] << 8 | e->kopf[10] << 16 | (uint32_t)e->kopf[11] << 24, 0, 0);
         } else {
             s_ein[e->puffer].stand = VOLL;
             e->puffer = -1;
@@ -193,6 +210,7 @@ static void block_fertig(empfang_t *e)
         e->text[e->da] = 0;
         if (art == A_HALLO) hallo(e->text);
         else if (art == A_WERTE && s_stand.verbunden) werte_lesen(e->text);
+        else if (art == A_TON && s_stand.verbunden) ton(e->text);
     }
     verwerfen(e);
 }
@@ -342,6 +360,7 @@ static void puffer_stellen(void)
 static void oeffnen(int i)
 {
     int z = -1;
+    const int64_t an = esp_timer_get_time();
     s_ein[i].stand = OFFEN;
     while (s_bereit && s_soll && z < 0) { /* auf ein Bild warten, das weder zu sehen noch fertig ist */
         sperren();
@@ -361,7 +380,56 @@ static void oeffnen(int i)
         s_ms += us;
     }
     freigeben();
-    quittieren(nr, us / 1000);
+    quittieren(nr, us / 1000, (los - an) / 1000);
+}
+
+/* ---- Zum PC: Finger und Befehle. Der LVGL-Task legt sie nur ab, ein stockendes WLAN soll ihn nicht aufhalten. ---- */
+
+typedef struct { uint8_t was; int16_t x, y; } finger_t;
+static finger_t s_finger[16];
+static char s_befehl[6][40];
+static int s_finger_n, s_befehl_n; /* alles unter s_m */
+
+static void post_raus(void)
+{
+    finger_t f[16];
+    char b[6][40];
+    sperren();
+    const int n = s_finger_n, m = s_befehl_n;
+    memcpy(f, s_finger, sizeof f);
+    memcpy(b, s_befehl, sizeof b);
+    s_finger_n = s_befehl_n = 0;
+    freigeben();
+    for (int i = 0; i < n; i++) senden(A_FINGER, (const uint8_t[]){ f[i].was, f[i].x, f[i].x >> 8, f[i].y, f[i].y >> 8 }, 5);
+    for (int i = 0; i < m; i++) senden(A_BEFEHL, b[i], strlen(b[i]));
+}
+
+void sys_pc_finger(sys_pc_finger_t was, int x, int y, bool maus)
+{
+    const finger_t f = { was | maus << 4, x < 0 ? 0 : x >= PC_BREIT ? PC_BREIT - 1 : x, y < 0 ? 0 : y >= PC_HOCH ? PC_HOCH - 1 : y };
+    sperren();
+    if (s_stand.verbunden && s_stand.steuern == 1) {
+        /* Von mehreren Bewegungen zählt die letzte. Auflegen und Loslassen gehen nie verloren. */
+        if (s_finger_n && was == SYS_PC_BEWEGT && s_finger[s_finger_n - 1].was == f.was) s_finger[s_finger_n - 1] = f;
+        else if (s_finger_n < 15 || (s_finger_n < 16 && was == SYS_PC_HOCH)) s_finger[s_finger_n++] = f;
+    }
+    freigeben();
+    xSemaphoreGive(s_arbeit);
+}
+
+void sys_pc_befehl(const char *name, const char *wert)
+{
+    char z[40];
+    snprintf(z, sizeof z, "%s=%s\n", name, wert);
+    const size_t vorn = strlen(name) + 1;
+    sperren();
+    if (s_stand.verbunden && s_stand.steuern == 1) {
+        /* Beim Ziehen am Regler zählt der letzte Stand */
+        if (s_befehl_n && strcmp(name, "taste") && !strncmp(s_befehl[s_befehl_n - 1], z, vorn)) s_befehl_n--;
+        if (s_befehl_n < 6) strlcpy(s_befehl[s_befehl_n++], z, sizeof z);
+    }
+    freigeben();
+    xSemaphoreGive(s_arbeit);
 }
 
 static void aufgabe(void *arg)
@@ -369,6 +437,7 @@ static void aufgabe(void *arg)
     int64_t sekunde = esp_timer_get_time();
     while (true) {
         puffer_stellen();
+        post_raus();
         int i = -1;
         for (int k = 0; k < 2; k++) if (s_ein[k].stand == VOLL && (i < 0 || (int32_t)(s_ein[k].nr - s_ein[i].nr) < 0)) i = k;
         if (s_bereit && i >= 0) oeffnen(i);

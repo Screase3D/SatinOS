@@ -124,7 +124,10 @@ const vt_t *sys_term_sperren(void) { return s_vt; } void sys_term_freigeben(void
 bool sys_wlan_hat_bekannte(void) { return false; }
 
 /* PC: das Protokoll prüft pc/test.py, hier geht es um die Oberfläche */
-sys_pc_stand_t s_pc = { .usb_an = true }; sys_pc_wunsch_t s_pc_wunsch; int s_pc_antwort = -1, s_pc_gekoppelt; bool s_pc_frei = true;
+sys_pc_stand_t s_pc = { .usb_an = true, .steuern = -1, .laut = -1, .stumm = -1, .mikro_stumm = -1 }; char s_pc_post[400]; int s_pc_finger_n;
+void sys_pc_finger(sys_pc_finger_t w, int x, int y, bool m) { if (w == SYS_PC_BEWEGT) { s_pc_finger_n++; return; } const size_t l = strlen(s_pc_post); snprintf(s_pc_post + l, sizeof s_pc_post - l, "%c%d,%d%s ", w ? 'r' : 'h', x, y, m ? "m" : ""); }
+void sys_pc_befehl(const char *n, const char *w) { const size_t l = strlen(s_pc_post); snprintf(s_pc_post + l, sizeof s_pc_post - l, "%s=%s ", n, w); }
+ sys_pc_wunsch_t s_pc_wunsch; int s_pc_antwort = -1, s_pc_gekoppelt; bool s_pc_frei = true;
 static sys_pc_werte_t s_pcw; static uint16_t *s_pcb[2]; static int s_pc_neu = -1, s_pc_i;
 void sys_pc_schalten(bool usb, bool an) { *(usb ? &s_pc.usb_an : &s_pc.wlan_an) = an; }
 void sys_pc_stand(sys_pc_stand_t *z) { *z = s_pc; }
@@ -149,3 +152,4 @@ void pc_bild(void)
     for (int y = 0; y < 600; y++) for (int x = 0; x < 1024; x++) s_pcb[s_pc_i][y * 1024 + x] = y > 560 ? 0x2104 : (x - 200) / 500 == 0 && x > 200 && y > 90 && y < 420 ? y < 120 ? 0x4208 : 0xFFFF : (x >> 6) << 11 | (y >> 4) << 5 | 20;
     s_pc_neu = s_pc_i; s_pc_frei = false;
 }
+const uint16_t *pc_punkte(void) { return s_pcb[s_pc_i]; }

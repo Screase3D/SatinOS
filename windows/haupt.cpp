@@ -6,9 +6,12 @@
 #include <objidl.h>
 #include <shellapi.h>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <functional>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 using std::max;
 using std::min;
@@ -18,14 +21,17 @@ using std::min;
 #include "jpeg.h"
 #include "krypto.h"
 #include "sitzung.h"
+#include "steuern.h"
 #include "text.h"
+#include "update.h"
 #include "version.h"
 #include "werte.h"
+#include "zusatz.h"
 
 using namespace Gdiplus;
 
-constexpr UINT WM_STAND = WM_APP + 1, WM_SYMBOL = WM_APP + 2, WM_ZEIGEN = WM_APP + 3;
-constexpr int BREITE = 440, HOEHE = 530; // bei 96 dpi
+constexpr UINT WM_STAND = WM_APP + 1, WM_SYMBOL = WM_APP + 2, WM_ZEIGEN = WM_APP + 3, WM_NEUSTART = WM_APP + 4;
+constexpr int BREITE = 824, HOEHE = 528; // bei 96 dpi
 constexpr const wchar_t *KLASSE = L"SatinOS-Fenster";
 
 // Farben wie am Display, design/tokens.json
@@ -37,7 +43,7 @@ static HBRUSH s_feldgrund;
 static HICON s_symbol;
 static double s_k = 1; // Pixel je Einheit
 static int s_ueber = -1, s_gedrueckt = -1;
-static bool s_autostart, s_feld_da;
+static bool s_autostart, s_feld_da, s_neustart;
 
 struct Flaeche { RectF r; std::function<void()> tun; };
 static std::vector<Flaeche> s_flaechen; // aus dem letzten Zeichnen
@@ -63,6 +69,29 @@ static void autostart_setzen(bool an)
     if (an) RegSetKeyValueW(HKEY_CURRENT_USER, RUN, L"SatinOS", REG_SZ, b.c_str(), DWORD((b.size() + 1) * 2));
     else RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, L"SatinOS");
     s_autostart = autostart();
+}
+
+// ---- Zusatzmonitor: fragen und umschalten dauert, deshalb nebenher ----
+
+static std::mutex s_zusatz_m;
+static Zusatz s_zusatz; // unter s_zusatz_m, ebenso der Hinweis
+static std::wstring s_zusatz_hinweis;
+static std::atomic<bool> s_zusatz_laeuft;
+
+static void zusatz_tun(std::wstring (*was)())
+{
+    if (s_zusatz_laeuft.exchange(true)) return;
+    std::thread([was] {
+        const std::wstring hinweis = was ? was() : L"";
+        const Zusatz z = zusatz_stand();
+        {
+            std::lock_guard l(s_zusatz_m);
+            s_zusatz = z;
+            if (was) s_zusatz_hinweis = hinweis;
+        }
+        s_zusatz_laeuft = false;
+        PostMessageW(s_fenster, WM_STAND, 0, 0);
+    }).detach();
 }
 
 // ---- Zeichnen ----
@@ -146,19 +175,21 @@ static void zeichnen(Graphics &g)
     s_flaechen.clear();
     const SolidBrush grund(GRUND);
     g.FillRectangle(&grund, 0, 0, BREITE, HOEHE);
-    const float x = 24, w = BREITE - 48;
+    float x = 24;
+    const float ganz = BREITE - 48, w = (ganz - 16) / 2;
 
     // Stand
     const bool da = z.lauf == Lauf::VERBUNDEN;
     const SolidBrush punkt(da ? GRUEN : z.lauf == Lauf::KOPPELT ? ORANGE : 0xFF51626F);
     g.FillEllipse(&punkt, x + 2, 35.0f, 12.0f, 12.0f);
-    m.text(da ? z.usb ? L"Verbunden über USB" : L"Verbunden über WLAN" : z.lauf == Lauf::KOPPELT ? L"Kopplung läuft" : L"Kein Display verbunden", { x + 26, 24, w - 26, 34 }, 23, TEXT, true, StringAlignmentNear, false);
+    m.text(da ? z.usb ? L"Verbunden über USB" : L"Verbunden über WLAN" : z.lauf == Lauf::KOPPELT ? L"Kopplung läuft" : L"Kein Display verbunden", { x + 26, 24, ganz - 26, 34 }, 23, TEXT, true, StringAlignmentNear, false);
     std::wstring zeile = da ? L"SatinOS " + z.version : z.lauf == Lauf::KOPPELT ? L"" : L"Verbinde die Buchse „USB2.0“ des Displays mit diesem PC oder nutze WLAN.";
     if (!z.hinweis.empty()) zeile = z.hinweis;
-    float y = 62 + m.text(zeile, { x + 26, 60, w - 26, 80 }, 14, z.hinweis.empty() ? LEISE : ORANGE) + 16;
-    y = std::max(110.0f, y);
+    float y = 62 + m.text(zeile, { x + 26, 60, ganz - 26, 40 }, 14, z.hinweis.empty() ? LEISE : ORANGE) + 16;
+    y = 104;
 
-    // Bildschirm
+    // Links: Bildschirm, Steuern, Zusatzmonitor
+    const float oben = y;
     m.rund({ x, y, w, 92 }, 18, KARTE, RAND);
     m.text(L"Bildschirm", { x + 20, y + 15, w - 40, 24 }, 16, TEXT, true);
     if (z.sendet) {
@@ -171,7 +202,43 @@ static void zeichnen(Graphics &g)
     }
     y += 92 + 14;
 
-    // WLAN
+    m.rund({ x, y, w, 100 }, 18, KARTE, RAND);
+    m.schalter(x + 20, y + 16, w - 40, L"Display darf steuern", z.steuern, [z] { sitzung_steuern(!z.steuern); });
+    m.text(L"Tippen im Bild, Lautstärke, Wiedergabe, Sperren. Gilt für jeden, der am Display steht.", { x + 20, y + 50, w - 40, 42 }, 14, LEISE);
+    y += 100 + 14;
+
+    Zusatz zu;
+    std::wstring zh;
+    {
+        std::lock_guard l(s_zusatz_m);
+        zu = s_zusatz;
+        zh = s_zusatz_hinweis;
+    }
+    const float zhoch = HOEHE - 46 - y;
+    m.rund({ x, y, w, zhoch }, 18, KARTE, RAND);
+    m.text(L"Zusatzmonitor", { x + 20, y + 14, w - 40, 24 }, 16, TEXT, true);
+    const RectF zt(x + 20, y + 38, w - 40, 42), zk(x + 20, y + zhoch - 50, w - 40, 36), zl(zk.X, zk.Y, zk.Width / 2 - 5, 36), zr(zk.X + zk.Width / 2 + 5, zk.Y, zk.Width / 2 - 5, 36);
+    const auto ein = [] { zusatz_tun(zusatz_einschalten); };
+    const auto aus = [] { zusatz_tun(zusatz_ausschalten); };
+    if (s_zusatz_laeuft) {
+        m.text(L"Einen Moment, Windows stellt die Monitore um.", zt, 14, LEISE);
+    } else if (!zu.treiber) {
+        m.text(L"Ein weiterer Monitor, den es nur auf dem Display gibt. Dafür ist ein freier Treiber nötig.", zt, 14, LEISE);
+        m.knopf(zl, L"Treiber holen", false, [] { ShellExecuteW(s_fenster, L"open", ZUSATZ_SEITE, nullptr, nullptr, SW_SHOWNORMAL); });
+        m.knopf(zr, L"Ist installiert", false, [] { zusatz_tun(nullptr); });
+    } else if (!zu.an) {
+        m.text(zh.empty() ? L"Ausgeschaltet. Der Treiber ist da." : zh, zt, 14, zh.empty() ? LEISE : ORANGE);
+        m.knopf(zk, L"Einschalten", true, ein);
+    } else {
+        const std::wstring t = zu.passt ? L"Steht rechts neben deinen Monitoren. Am Display als Monitor wählen." : L"Läuft mit " + std::to_wstring(zu.breit) + L" x " + std::to_wstring(zu.hoch) + L". Am Display wirkt 1024 x 600 schärfer.";
+        m.text(zh.empty() ? t : zh, zt, 14, zh.empty() ? LEISE : ORANGE);
+        if (!zu.passt) m.knopf(zl, L"1024 x 600", true, ein);
+        m.knopf(zu.passt ? zk : zr, L"Ausschalten", false, aus);
+    }
+
+    // Rechts: WLAN, Programm
+    x += w + 16;
+    y = oben;
     const float hoch = 200;
     m.rund({ x, y, w, hoch }, 18, KARTE, RAND);
     const float ix = x + 20, iw = w - 40;
@@ -197,10 +264,21 @@ static void zeichnen(Graphics &g)
             feld_zeigen(false);
         }
     }
-    y += hoch + 20;
+    y += hoch + 14;
 
-    m.schalter(x + 4, y, w - 8, L"Mit Windows starten", s_autostart, [] { autostart_setzen(!s_autostart); });
-    m.text(L"SatinOS für Windows " + std::wstring(VERSION, VERSION + sizeof VERSION - 1) + L". Läuft geschlossen im Infobereich weiter.", { x + 4, HOEHE - 36, w - 8, 20 }, 12, 0xFF6C7F8C, false, StringAlignmentNear, false);
+    const Update u = update_stand();
+    const float phoch = HOEHE - 46 - y;
+    m.rund({ x, y, w, phoch }, 18, KARTE, RAND);
+    m.schalter(ix, y + 16, iw, L"Mit Windows starten", s_autostart, [] { autostart_setzen(!s_autostart); });
+    const std::wstring hier(VERSION, VERSION + sizeof VERSION - 1);
+    m.text(u.lage == Update::NEU ? L"Version " + u.version + L" ist da" : L"Version " + hier, { ix, y + 60, iw, 22 }, 15, TEXT, false, StringAlignmentNear, false);
+    m.text(u.lage == Update::SUCHT ? L"Sucht nach einer neuen Version" : u.lage == Update::LAEDT ? L"Lädt herunter, startet dann neu" : u.lage == Update::FEHLER ? u.fehler : u.lage == Update::NEU ? L"Installiert ist " + hier : L"Sucht einmal am Tag nach einer neuen.",
+           { ix, y + 82, iw, 20 }, 14, u.lage == Update::FEHLER ? ORANGE : LEISE, false, StringAlignmentNear, false);
+    const RectF uk(ix, y + phoch - 50, iw, 36);
+    if (u.lage == Update::NEU) m.knopf(uk, L"Aktualisieren", true, [] { update_laden([] { PostMessageW(s_fenster, WM_NEUSTART, 0, 0); }); });
+    else if (u.lage == Update::NICHTS || u.lage == Update::FEHLER) m.knopf(uk, L"Jetzt suchen", false, [] { update_suchen(); });
+
+    m.text(L"Läuft geschlossen im Infobereich weiter.", { 28, HOEHE - 32, 400, 20 }, 12, 0xFF6C7F8C, false, StringAlignmentNear, false);
 }
 
 static void malen(HWND h)
@@ -248,6 +326,7 @@ static void symbol(DWORD was)
 
 static void zeigen()
 {
+    zusatz_tun(nullptr); // vielleicht ist der Treiber inzwischen da
     ShowWindow(s_fenster, SW_SHOWNORMAL);
     SetForegroundWindow(s_fenster);
 }
@@ -328,7 +407,14 @@ static LRESULT CALLBACK ablauf(HWND h, UINT m, WPARAM w, LPARAM l)
         if (IsWindowVisible(h)) InvalidateRect(h, nullptr, FALSE);
         return 0;
     }
-    case WM_DISPLAYCHANGE: sitzung_monitore(); return 0;
+    case WM_DISPLAYCHANGE:
+        sitzung_monitore();
+        zusatz_tun(nullptr);
+        return 0;
+    case WM_NEUSTART:
+        s_neustart = true;
+        DestroyWindow(h);
+        return 0;
     case WM_ZEIGEN: zeigen(); return 0;
     case WM_SYMBOL:
         if (l == WM_LBUTTONUP) zeigen();
@@ -364,6 +450,8 @@ static int selbsttest(const wchar_t *datei)
 {
     std::string b = "SatinOS " VERSION "\n";
     bool gut = Aufnahme::selbsttest(b);
+    gut = update_selbsttest(b) && gut;
+    gut = Steuerung::selbsttest(b) && gut;
 
     // Zwei Seiten koppeln sich und verstehen einander, ein verändertes Byte fällt auf
     Ecdh a, c;
@@ -384,6 +472,18 @@ static int selbsttest(const wchar_t *datei)
     const std::string w = werte_lesen();
     for (const char *n : { "cpu=", "ram=", "ram_gesamt=", "empfang=", "laufzeit=" }) if (w.find(n) == std::string::npos) gut = false, b += std::string("FEHLER, es fehlt ") + n + "\n";
     b += w;
+
+    // Nur wo der Treiber für den Zusatzmonitor installiert ist: ein, messen, aus, wieder ein
+    const bool zusatz = zusatz_stand().treiber;
+    for (const bool an : { true, false, true }) {
+        if (!zusatz) break;
+        const std::wstring hinweis = an ? zusatz_einschalten() : zusatz_ausschalten();
+        Sleep(2000);
+        const Zusatz z = zusatz_stand();
+        const bool ok = hinweis.empty() && z.treiber && z.an == an && z.passt == an;
+        b += std::string("Zusatzmonitor ") + (an ? "ein: " : "aus: ") + (ok ? "ok, " : "FEHLER, ") + std::to_string(z.breit) + " x " + std::to_string(z.hoch) + " " + utf8(hinweis) + "\n";
+        gut = gut && ok;
+    }
 
     for (const Monitor &m : monitore()) {
         for (const bool gdi : { false, true }) {
@@ -413,6 +513,9 @@ int WINAPI wWinMain(HINSTANCE ich, HINSTANCE, PWSTR, int)
     wchar_t **v = CommandLineToArgvW(GetCommandLineW(), &n);
     const bool leise = n > 1 && !wcscmp(v[1], L"--leise");
     if (n > 2 && !wcscmp(v[1], L"--selbsttest")) return selbsttest(v[2]);
+
+    if (n > 1 && !wcscmp(v[1], L"--zusatz")) return zusatz_einrichten();
+    update_aufraeumen(n > 2 && !wcscmp(v[1], L"--nach-update") ? wcstoul(v[2], nullptr, 10) : 0);
 
     CreateMutexW(nullptr, FALSE, L"SatinOS fuer Windows");
     if (GetLastError() == ERROR_ALREADY_EXISTS) { // läuft schon, dann dessen Fenster zeigen
@@ -449,6 +552,7 @@ int WINAPI wWinMain(HINSTANCE ich, HINSTANCE, PWSTR, int)
     symbol(NIM_ADD);
     PostMessageW(h, WM_STAND, 0, 0);
     if (!leise) zeigen();
+    update_start([] { if (s_fenster) PostMessageW(s_fenster, WM_STAND, 0, 0); });
 
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) {
@@ -456,5 +560,6 @@ int WINAPI wWinMain(HINSTANCE ich, HINSTANCE, PWSTR, int)
         DispatchMessageW(&m);
     }
     sitzung_stopp();
+    if (s_neustart) update_neustart();
     ExitProcess(0);
 }

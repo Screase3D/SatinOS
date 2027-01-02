@@ -49,14 +49,14 @@ try:
         x("xdotool", "mousemove", "--window", f, str(px), str(py)); time.sleep(0.15); x("xdotool", "click", "1"); time.sleep(0.4)
     def fensterbild(name): subprocess.run(f"import -silent -window {f} aus/{name}.png", shell=True, env=umgebung)
     fensterbild("pc_start")
-    Y = int(os.environ.get("KARTE_Y", "216"))  # oberer Rand der Karte WLAN
-    klick(380, Y + 29); fensterbild("pc_wlan")
-    klick(150, Y + 102); x("xdotool", "type", "127.0.0.1"); time.sleep(0.3)
-    klick(220, Y + 162)
+    Y = int(os.environ.get("KARTE_Y", "104"))  # oberer Rand der Karte WLAN
+    klick(760, Y + 29); fensterbild("pc_wlan")
+    klick(546, Y + 102); x("xdotool", "type", "127.0.0.1"); time.sleep(0.3)
+    klick(616, Y + 162)
     warte("Display fragt", lambda s: s["zahl"])
     fensterbild("pc_zahl"); zahl = stand()["zahl"]; print("        Zahl am Display:", zahl, "von", stand()["zahl_name"])
     pruefe("noch nicht verbunden", stand()["verbunden"] == "0")
-    klick(120, Y + 162); fensterbild("pc_bestaetigt")
+    klick(516, Y + 162); fensterbild("pc_bestaetigt")
     pruefe("am PC allein reicht nicht", stand()["verbunden"] == "0")
     g("erlauben 1")
     warte("verbunden", lambda s: s["verbunden"] == "1"); time.sleep(3)
@@ -76,6 +76,24 @@ try:
     while time.time() < ende:
         i += 1; x("xdotool", "mousemove", str(300 + i * 13 % 900), str(200 + i * 7 % 600)); spitze = max(spitze, int(stand()["bilder"]))
     pruefe("flüssig bei Bewegung", spitze >= 15, f"{spitze} Bilder/s")
+    # Steuern: erst verboten, dann erlaubt. 1920 x 1080 eingepasst ist 1024 x 576 mit 12 Zeilen Rand oben.
+    def maus(): return tuple(int(v) for v in re.findall(r"[xy]:(\d+)", x("xdotool", "getmouselocation")))
+    def nah(a, b): return abs(a[0] - b[0]) <= 2 and abs(a[1] - b[1]) <= 2
+    def finger(art, px, py): g(f"finger {art} {px} {py} 1"); time.sleep(0.25)
+    def setzen(px, py): x("xdotool", "mousemove", str(px), str(py)); time.sleep(0.4)
+    g("bild 1 0 0 30"); time.sleep(0.5); setzen(900, 700); finger(1, 100, 100); finger(0, 100, 100)
+    pruefe("ohne Erlaubnis passiert nichts", stand()["steuern"] == "0" and nah(maus(), (900, 700)), str(maus()))
+    klick(360, Y + 135); warte("am PC erlaubt", lambda s: s["steuern"] == "1", 5); fensterbild("pc_erlaubt"); time.sleep(0.5)
+    setzen(900, 700); finger(1, 512, 300); a = maus(); finger(2, 812, 400); b = maus(); finger(0, 812, 400)
+    pruefe("Finger trifft und zieht", nah(a, (961, 541)) and nah(b, (1523, 728)), f"{a} {b}")
+    setzen(900, 700); finger(1, 400, 4); finger(2, 400, 300); finger(0, 400, 300); pruefe("schwarzer Rand zählt nicht", nah(maus(), (900, 700)), str(maus()))
+    setzen(960, 540); g("bild 1 0 3 30"); time.sleep(1.5)
+    def eins(was, l, o):
+        foto("aus/pc_soll.png"); y = Image.open("aus/pc.jpg").convert("YCbCr").split()[0].point(lambda v: min(255, max(0, round((v - 16) * 255 / 219))))
+        d = ImageStat.Stat(ImageChops.difference(Image.open("aus/pc_soll.png").convert("L").crop((l, o, l + 1024, o + 600)), y)).mean[0]; pruefe(was, d < 2, f"Abweichung {d:.2f}")
+    eins("1:1, Mitte", 448, 240); setzen(1900, 1000); time.sleep(1); eins("1:1 folgt dem Zeiger", 896, 480)
+    finger(1, 30, 40); a = maus(); time.sleep(0.5); eins("steht, solange der Finger liegt", 896, 480); finger(0, 30, 40); pruefe("1:1 trifft", nah(a, (926, 520)), str(a))
+    klick(360, Y + 135); warte("wieder verboten", lambda s: s["steuern"] == "0", 5)
     frei = 0
     for i in range(12):
         g("bild 1 0 0 30"); time.sleep(0.3 + i % 4 * 0.11); x("xdotool", "mousemove", str(300 + i * 40), "300")

@@ -47,6 +47,8 @@ void sys_wlan_verbinden(const char *name, const char *passwort);
 void sys_wlan_vergessen(const char *name);
 void sys_wlan_schalten(bool an);
 bool sys_wlan_hat_bekannte(void);
+/* Gespeichertes Passwort, leer bei einem offenen Netz. false, wenn das Netz nicht bekannt ist. */
+bool sys_wlan_passwort(const char *name, char ziel[65]);
 #define SYS_WLAN_BEKANNTE 8
 int sys_wlan_bekannte(char ziel[SYS_WLAN_BEKANNTE][33]); /* Namen der gespeicherten Netze */
 

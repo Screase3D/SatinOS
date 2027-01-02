@@ -1,9 +1,13 @@
 /* Ruhemodus mit großer Uhr und alles rund ums Licht */
+#include <math.h>
+
 #include "board.h"
 #include "sys_werte.h"
 #include "ui_intern.h"
 
-static lv_obj_t *s_datum, *s_uhr, *s_zeile;
+enum { GROSS, KLEIN, ZEIGER, FOTOS };
+const char *const UI_RUHE_STIL[UI_RUHE_STILE] = { "Große Uhr", "Kleine Uhr", "Zeiger", "Fotos" };
+static lv_obj_t *s_datum, *s_uhr, *s_zeile, *s_zeiger;
 static int s_zuletzt;
 static ui_bereich_t s_vorher = UI_START;
 static uint32_t s_seit;
@@ -40,20 +44,85 @@ static void stellen(lv_timer_t *t)
     if (z.stand == s_zuletzt) return;
     s_zuletzt = z.stand;
     lv_label_set_text(s_datum, z.datum);
-    lv_label_set_text(s_uhr, z.uhr);
+    if (s_uhr) lv_label_set_text(s_uhr, z.uhr);
+    if (s_zeiger) lv_obj_invalidate(s_zeiger);
 }
 
 static void getippt(lv_event_t *e) { ui_wecken(); }
 
+static void strich(lv_layer_t *l, float cx, float cy, float grad, float von, float bis, int breit, uint32_t farbe)
+{
+    const float a = grad * 0.01745329f, dx = sinf(a), dy = -cosf(a);
+    lv_draw_line_dsc_t d;
+    lv_draw_line_dsc_init(&d);
+    d.p1.x = cx + dx * von, d.p1.y = cy + dy * von, d.p2.x = cx + dx * bis, d.p2.y = cy + dy * bis;
+    d.width = breit;
+    d.round_start = d.round_end = 1;
+    d.color = lv_color_hex(farbe);
+    lv_draw_line(l, &d);
+}
+
+/* Zifferblatt ohne Sekunden, so wird es nur einmal in der Minute gezeichnet */
+static void zifferblatt(lv_event_t *e)
+{
+    lv_layer_t *l = lv_event_get_layer(e);
+    lv_area_t a;
+    ui_zeit_t z;
+    lv_obj_get_coords(lv_event_get_target_obj(e), &a);
+    const float cx = (a.x1 + a.x2) / 2.0f, cy = (a.y1 + a.y2) / 2.0f;
+    for (int i = 0; i < 60; i++) {
+        const bool stunde = i % 5 == 0;
+        strich(l, cx, cy, i * 6, stunde ? 206 : 222, 230, stunde ? 7 : 3, stunde ? UI_FARBE_TEXT : 0x8496A2);
+    }
+    ui_zeit(&z);
+    if (!z.stand) return;
+    strich(l, cx, cy, z.tm.tm_hour % 12 * 30 + z.tm.tm_min * 0.5f, 0, 128, 15, UI_FARBE_TEXT);
+    strich(l, cx, cy, z.tm.tm_min * 6, 0, 186, 10, UI_FARBE_TEXT);
+    strich(l, cx, cy, 0, 0, 0.5f, 26, UI_AKZENT_SYSTEM);
+}
+
 lv_obj_t *ui_ruhemodus(void)
 {
-    lv_obj_t *s = ui_seite_beginnen();
-    s_datum = ui_text(s, 56, 59, &ui_figtree_600_26, UI_FARBE_TEXT, "");
-    s_zeile = ui_text_breite(s, 56, 912, 98, &ui_figtree_400_20, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_LEFT);
-    s_uhr = ui_text(s, 42, 384, &ui_sora_200_272, UI_FARBE_TEXT, "");
-    lv_obj_set_style_text_letter_space(s_uhr, -22, 0);
+    lv_obj_t *s = ui_seite_beginnen(), *k = s;
+    int stil = sys_wert("ruhe_stil", GROSS);
+    bool schwarz = sys_wert("ruhe_schwarz", 0);
+    s_uhr = s_zeiger = NULL;
+    if (stil == FOTOS) {
+        if (ui_foto_rahmen(s, s, 0, 0, 1024, 600, 0)) {
+            /* Helle Bilder schlucken die Schrift, deshalb liegt sie auf einer dunklen Fläche */
+            schwarz = true;
+            k = ui_flaeche(s, 32, 428, 560, 140, 0x04080C, 150, 30);
+            s_uhr = ui_text(k, 58, 484, &ui_sora_200_92, UI_FARBE_TEXT, "");
+            lv_obj_set_style_text_letter_space(s_uhr, -6, 0);
+            s_datum = ui_text_breite(k, 306, 270, 478, &ui_figtree_600_21, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_LEFT);
+            s_zeile = ui_text_breite(k, 62, 510, 544, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_LEFT);
+        } else {
+            stil = GROSS; /* kein Ordner gewählt oder die Karte fehlt */
+        }
+    }
+    if (stil == KLEIN) {
+        s_uhr = ui_text_breite(s, 112, 800, 280, &ui_sora_200_92, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_CENTER);
+        lv_obj_set_style_text_letter_space(s_uhr, -6, 0);
+        s_datum = ui_text_breite(s, 112, 800, 352, &ui_figtree_600_21, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_CENTER);
+        s_zeile = ui_text_breite(s, 56, 912, 392, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_CENTER);
+    } else if (stil == ZEIGER) {
+        s_zeiger = ui_flaeche(s, 56, 60, 480, 480, 0, LV_OPA_TRANSP, 0);
+        lv_obj_add_event_cb(s_zeiger, zifferblatt, LV_EVENT_DRAW_MAIN, NULL);
+        s_datum = ui_text_breite(s, 592, 400, 284, &ui_figtree_600_26, UI_FARBE_TEXT, "", LV_TEXT_ALIGN_LEFT);
+        s_zeile = ui_text_breite(s, 592, 400, 324, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_LEFT);
+    } else if (stil != FOTOS) {
+        s_datum = ui_text(s, 56, 59, &ui_figtree_600_26, UI_FARBE_TEXT, "");
+        s_zeile = ui_text_breite(s, 56, 912, 98, &ui_figtree_400_20, UI_FARBE_TEXT_LEISE, "", LV_TEXT_ALIGN_LEFT);
+        s_uhr = ui_text(s, 42, 384, &ui_sora_200_272, UI_FARBE_TEXT, "");
+        lv_obj_set_style_text_letter_space(s_uhr, -22, 0);
+    }
     ui_bei_tipp(s, getippt, NULL);
-    ui_seite_fertig(s);
+    if (schwarz) {
+        lv_obj_set_style_bg_color(s, lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(s, LV_OPA_COVER, 0);
+    } else {
+        ui_seite_fertig(s);
+    }
     s_zuletzt = -1;
     stellen(NULL);
     ui_seite_takt(s, stellen, 1000);

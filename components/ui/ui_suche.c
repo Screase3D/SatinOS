@@ -303,6 +303,12 @@ static void getippt(int nr, ui_teil_t teil)
     case A_NOTIZ: ui_notiz_oeffnen(f.nr); break;
     default:
         strlcpy(p, s_t + f.rechts, sizeof p);
+        if (f.art == A_DATEI && sys_bild_name(p)) {
+            char voll[SYS_PFAD];
+            snprintf(voll, sizeof voll, "%s%s", f.sd ? sys_pfad_sd() : sys_pfad_daten(), p);
+            ui_foto_oeffnen(f.sd, p);
+            if (ui_offen() == UI_FOTOS) break;
+        }
         ui_datei_oeffnen(f.sd, p, f.art == A_ORDNER);
         break;
     }

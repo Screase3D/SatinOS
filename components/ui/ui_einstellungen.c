@@ -1,6 +1,7 @@
 /* Einstellungen. Links die Bereiche, rechts die Zeilen dazu. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "board.h"
@@ -16,9 +17,9 @@
 #include "sys_zeit.h"
 #include "ui_intern.h"
 
-enum { B_WLAN, B_ANZEIGE, B_RUHE, B_DESIGN, B_TON, B_WECKER, B_MELDUNGEN, B_BEDIENUNG, B_ZEIT, B_SICHERHEIT, B_SPEICHER, B_UPDATES, B_SYSTEM, BEREICHE };
+enum { B_WLAN, B_ANZEIGE, B_RUHE, B_DESIGN, B_START, B_TON, B_WECKER, B_MELDUNGEN, B_BEDIENUNG, B_ZEIT, B_SICHERHEIT, B_SPEICHER, B_UPDATES, B_SYSTEM, BEREICHE };
 static const struct { const char *name; const lv_image_dsc_t *icon; } BEREICH[BEREICHE] = {
-    { "WLAN", &ui_icon_wlan }, { "Anzeige", &ui_icon_sonne }, { "Ruhemodus", &ui_icon_mond }, { "Design", &ui_icon_design },
+    { "WLAN", &ui_icon_wlan }, { "Anzeige", &ui_icon_sonne }, { "Ruhemodus", &ui_icon_mond }, { "Design", &ui_icon_design }, { "Startseite", &ui_icon_home },
     { "Ton", &ui_icon_ton }, { "Wecker", &ui_icon_wecker }, { "Mitteilungen", &ui_icon_bell }, { "Bedienung", &ui_icon_keys }, { "Datum und Zeit", &ui_icon_timer }, { "Sicherheit", &ui_icon_schloss },
     { "Speicher", &ui_icon_sd }, { "Updates", &ui_icon_neu }, { "System", &ui_icon_chip },
 };
@@ -32,6 +33,7 @@ static uint32_t s_suche_nr;
 static int s_zeilen, s_oben;  /* Zahl der Zeilen, y der ersten */
 static const char *s_sprung;  /* Zeile, die die Suche gefunden hat */
 static lv_obj_t *s_ziel;
+static int s_stelle;          /* so weit war gerollt, bevor sich die Farben geändert haben */
 static int s_schritt = -1;    /* der Ersteinrichtung, -1 sonst */
 
 static void karte_fuellen(void);
@@ -246,6 +248,52 @@ static void netzliste(void)
     lv_obj_set_state(k, LV_STATE_DISABLED, s_wlan.sucht);
 }
 
+/* ---- Das verbundene Netz als QR-Code, den jede Handykamera versteht ---- */
+
+static void teilen_zu(lv_event_t *e) { ui_oeffnen(UI_EINSTELLUNGEN); }
+
+static char *maskiert(char *z, const char *t)
+{
+    for (; *t; *z++ = *t++) if (strchr("\\;,:\"", *t)) *z++ = '\\';
+    *z = 0;
+    return z;
+}
+
+static void teilen_zeigen(void)
+{
+    char passwort[65], code[240], *z = code;
+    sys_wlan_stand(&s_wlan);
+    if (s_wlan.zustand != SYS_WLAN_VERBUNDEN || !sys_wlan_passwort(s_wlan.name, passwort)) {
+        ui_oeffnen(UI_EINSTELLUNGEN);
+        ui_hinweis("Gerade nicht verbunden");
+        return;
+    }
+    z += sprintf(z, "WIFI:T:%s;S:", passwort[0] ? "WPA" : "nopass");
+    z = maskiert(z, s_wlan.name);
+    if (passwort[0]) z = maskiert(z + sprintf(z, ";P:"), passwort);
+    strcpy(z, ";;");
+    lv_obj_t *s = ui_seite_beginnen();
+    ui_leiste(s, UI_EINSTELLUNGEN);
+    ui_kopf(s, "WLAN teilen");
+    lv_obj_t *k = ui_glas(s, UI_KARTE_GANZ);
+    lv_obj_t *q = lv_qrcode_create(k);
+    lv_qrcode_set_size(q, 400);
+    lv_qrcode_set_dark_color(q, lv_color_hex(UI_FARBE_GRUND));
+    lv_qrcode_set_light_color(q, lv_color_white());
+    lv_qrcode_set_quiet_zone(q, true);
+    lv_qrcode_update(q, code, strlen(code));
+    ui_setzen(q, 162, 134);
+    ui_text_breite(k, 612, 370, 210, &ui_sora_600_24, UI_FARBE_TEXT, s_wlan.name, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_width(ui_text(k, 612, 256, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE,
+                             "Mit der Kamera eines Handys oder Tablets scannen, dann verbindet es sich mit diesem Netz.\n\nDer Code enthält das Passwort."), 360);
+    ui_knopf(k, 612, 472, 200, 62, UI_AKZENT_SYSTEM, &ui_figtree_700_20, "Fertig", teilen_zu, NULL);
+    memset(passwort, 0, sizeof passwort);
+    memset(code, 0, sizeof code);
+    ui_seite_fertig(s);
+    ui_zeigen(s);
+}
+static void teilen(lv_event_t *e) { ui_pin_fragen(teilen_zeigen); }
+
 static void wlan_zeilen(void)
 {
     char z[80] = "";
@@ -264,6 +312,8 @@ static void wlan_zeilen(void)
     snprintf(z, sizeof z, "%d dBm", s_wlan.rssi);
     m = zeile("Empfang", s_wlan.rssi ? z : "wird gemessen", &s_hinweis);
     if (s_wlan.rssi) wert(m, staerke(s_wlan.rssi));
+    m = zeile("Netz teilen", "als QR-Code für Handy und Tablet", NULL);
+    aktion(m, "Zeigen", teilen);
     m = zeile("Netz vergessen", "löscht das gespeicherte Passwort", NULL);
     aktion(m, "Vergessen", vergessen);
 }
@@ -327,17 +377,36 @@ static void anzeige_zeilen(void)
 
 /* ---- Ruhemodus ---- */
 
+static void stil_text(int w, char *z, size_t n) { snprintf(z, n, "%s", UI_RUHE_STIL[w]); }
+static void stil_neu(lv_event_t *e)
+{
+    const int w = (intptr_t)lv_event_get_param(e);
+    char z[8];
+    sys_wert_setzen("ruhe_stil", w);
+    sys_wert_text("album", z, sizeof z);
+    if (w == UI_RUHE_STILE - 1 && !z[0]) ui_hinweis("Zeigt den Ordner, der zuletzt in der App Fotos offen war");
+}
+static void sekunden_text(int w, char *z, size_t n) { snprintf(z, n, w % 60 ? "%d Sekunden" : w == 60 ? "1 Minute" : "%d Minuten", w % 60 ? w : w / 60); }
+static const int WECHSEL[] = { 5, 10, 20, 30, 60, 120, 300 };
+static void wechsel_text(int w, char *z, size_t n) { sekunden_text(WECHSEL[w], z, n); }
+static void wechsel_neu(lv_event_t *e) { sys_wert_setzen("foto_s", WECHSEL[(intptr_t)lv_event_get_param(e)]); }
+
 static void ruhe_zeilen(void)
 {
-    static const ziel_t ruhe_hell = { "ruhe_hell", ui_licht_werte }, zeigen = { "ruhe_zeile", ui_licht_werte }, weckt = { "meldung_weckt", NULL };
+    static const ziel_t ruhe_hell = { "ruhe_hell", ui_licht_werte }, zeigen = { "ruhe_zeile", ui_licht_werte }, weckt = { "meldung_weckt", NULL }, schwarz = { "ruhe_schwarz", NULL };
     int m = zeile("Beginnt nach", "zeigt dann nur noch die Uhr", NULL);
     ui_schritte(s_feld, RECHTS, m, 250, minuten_index(sys_wert("ruhe_nach", 5)), 0, 5, 1, false, minuten, minuten_neu, "ruhe_nach");
+    ui_schritte(s_feld, RECHTS, zeile("Aussehen", NULL, NULL), 250, LV_CLAMP(0, sys_wert("ruhe_stil", 0), UI_RUHE_STILE - 1), 0, UI_RUHE_STILE - 1, 1, true, stil_text, stil_neu, NULL);
     m = zeile("Helligkeit", "höchstens so hell wie sonst", NULL);
     ui_schritte(s_feld, RECHTS, m, 250, sys_wert("ruhe_hell", 30), 5, 100, 5, false, prozent, zahl_neu, (void *)&ruhe_hell);
     m = zeile("Display ganz aus", "so lange nach Beginn des Ruhemodus", NULL);
     ui_schritte(s_feld, RECHTS, m, 250, minuten_index(sys_wert("licht_aus", 0)), 0, 5, 1, false, minuten, minuten_neu, "licht_aus");
     schalter("Termin und Wecker zeigen", "eine Zeile über der Uhr", 1, &zeigen);
     schalter("Mitteilungen zeigen", "schaltet das Display dafür kurz an", 1, &weckt);
+    schalter("Schwarzer Grund", "statt des Hintergrundbilds", 0, &schwarz);
+    int i = 0;
+    while (i < 6 && WECHSEL[i] < sys_wert("foto_s", 10)) i++;
+    ui_schritte(s_feld, RECHTS, zeile("Fotos wechseln", "auch in der Diashow und auf der Startseite", NULL), 250, i, 0, 6, 1, false, wechsel_text, wechsel_neu, NULL);
 }
 
 /* ---- Bedienung ---- */
@@ -361,42 +430,176 @@ static void bedienung_zeilen(void)
 
 /* ---- Design ---- */
 
-static void design_laden(void)
+static sys_bild_t s_klein; /* Vorschau des eigenen Bildes */
+static lv_image_dsc_t s_klein_d;
+static lv_obj_t *s_klein_o;
+
+static void klein_da(int nr, sys_bild_fehler_t f, sys_bild_t *b)
 {
-    if (ui_hintergrund_laden(sys_wert("hintergrund", 0), sys_wert("akzent", 0)) != ESP_OK) ui_hinweis("Hintergrund lässt sich nicht laden");
+    if (f != SYS_BILD_OK) return;
+    free(s_klein.punkte);
+    s_klein = *b;
+    if (s_klein_o) ui_bild_setzen(s_klein_o, &s_klein_d, b);
+}
+static void klein_weg(lv_event_t *e)
+{
+    if (s_klein_o != lv_event_get_target(e)) return;
+    s_klein_o = NULL;
+    ui_bild_weg(klein_da);
+    free(s_klein.punkte);
+    s_klein.punkte = NULL;
+}
+
+static void design_neu(void)
+{
+    if (ui_hintergrund_stellen() != ESP_OK) ui_hinweis("Hintergrund lässt sich nicht laden");
+    if (s_feld) s_stelle = lv_obj_get_scroll_y(s_feld);
     ui_neu_zeichnen();
+    s_stelle = 0;
 }
 static void hintergrund(lv_event_t *e)
 {
-    sys_wert_setzen("hintergrund", (intptr_t)lv_event_get_user_data(e));
-    design_laden();
+    const int i = (intptr_t)lv_event_get_user_data(e);
+    if (i == UI_HINTERGRUND_EIGENES && !ui_hintergrund_eigenes_da(NULL, 0)) {
+        ui_oeffnen(UI_FOTOS);
+        ui_hinweis("Ein Bild öffnen und „Als Hintergrund“ antippen");
+        return;
+    }
+    sys_wert_setzen("hintergrund", i);
+    design_neu();
 }
 static void akzent(lv_event_t *e)
 {
     sys_wert_setzen("akzent", (intptr_t)lv_event_get_user_data(e));
-    design_laden();
+    design_neu();
+}
+static void glas(lv_event_t *e)
+{
+    sys_wert_setzen("glas", (intptr_t)lv_event_get_param(e));
+    design_neu();
+}
+static void abdunkeln(lv_event_t *e)
+{
+    const int p = lv_slider_get_value(lv_event_get_current_target(e));
+    lv_label_set_text_fmt(s_lebt[0], "%d %%", p);
+    if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
+    sys_wert_setzen("dunkel", p);
+    design_neu();
+}
+static void farbton(lv_event_t *e)
+{
+    const int g = lv_slider_get_value(lv_event_get_current_target(e));
+    lv_obj_set_style_bg_color(s_lebt[1], lv_color_hex(ui_farbton(g)), 0);
+    if (lv_event_get_code(e) != LV_EVENT_RELEASED) return;
+    sys_wert_setzen("farbton", g);
+    design_neu();
+}
+static void farbe_aus_bild(lv_event_t *e)
+{
+    const int g = ui_hintergrund_farbton();
+    if (g < 0) {
+        ui_hinweis("Der Hintergrund hat keine kräftige Farbe");
+        return;
+    }
+    sys_wert_setzen("farbton", g);
+    sys_wert_setzen("akzent", UI_AKZENT_EIGENER);
+    design_neu();
 }
 
 static void design_zeilen(void)
 {
+    static const char *const dicht[] = { "Klar", "Normal", "Dicht" };
+    const int gewaehlt = sys_wert("hintergrund", 0), farbe = sys_wert("akzent", 0);
+    char pfad[64], z[8];
     ui_text(s_feld, 441, 118, &ui_figtree_600_19, UI_FARBE_TEXT, "Hintergrund");
-    for (int i = 0; i < UI_HINTERGRUND_ANZAHL; i++) {
+    for (int i = 0; i <= UI_HINTERGRUND_EIGENES; i++) {
         const int x = 441 + i % 3 * 184, y = 146 + i / 3 * 140;
-        const bool an = i == sys_wert("hintergrund", 0);
+        const bool an = i == gewaehlt, eigenes = i == UI_HINTERGRUND_EIGENES;
         lv_obj_t *k = ui_flaeche(s_feld, x, y, 172, 102, 0x1C2630, LV_OPA_COVER, 16);
         if (i < (int)(sizeof ui_vorschau / sizeof *ui_vorschau)) lv_obj_set_style_bg_image_src(k, &ui_vorschau[i], 0);
+        if (eigenes) {
+            if (ui_hintergrund_eigenes_da(pfad, sizeof pfad)) {
+                s_klein_o = lv_image_create(k);
+                lv_obj_set_style_radius(s_klein_o, 14, 0);
+                lv_obj_center(s_klein_o);
+                lv_obj_add_event_cb(s_klein_o, klein_weg, LV_EVENT_DELETE, NULL);
+                if (s_klein.punkte) ui_bild_setzen(s_klein_o, &s_klein_d, &s_klein);
+                else ui_bild_holen(klein_da, 0, pfad, 168, 98, true, false);
+            } else {
+                ui_icon(k, x + 86, y + 51, &ui_icon_plus, UI_FARBE_TEXT);
+            }
+        }
         lv_obj_set_style_border_width(k, an ? 3 : 1, 0);
         lv_obj_set_style_border_color(k, lv_color_hex(an ? UI_AKZENT_SYSTEM : 0xFFFFFF), 0);
         lv_obj_set_style_border_opa(k, an ? LV_OPA_COVER : 60, 0);
-        ui_text_breite(s_feld, x, 172, y + 116, &ui_figtree_400_16, an ? UI_FARBE_TEXT : UI_FARBE_TEXT_LEISE, UI_HINTERGRUENDE[i], LV_TEXT_ALIGN_CENTER);
+        ui_text_breite(s_feld, x, 172, y + 116, &ui_figtree_400_16, an ? UI_FARBE_TEXT : UI_FARBE_TEXT_LEISE, eigenes ? "Eigenes Foto" : UI_HINTERGRUENDE[i], LV_TEXT_ALIGN_CENTER);
         ui_bei_tipp(k, hintergrund, (void *)(intptr_t)i);
     }
     ui_text(s_feld, 441, 452, &ui_figtree_600_19, UI_FARBE_TEXT, "Akzentfarbe");
-    for (int i = 0; i < UI_AKZENT_ANZAHL; i++) {
-        const int x = 441 + i * 78;
-        lv_obj_t *k = ui_flaeche(s_feld, x, 482, 60, 60, UI_AKZENTE[i], LV_OPA_COVER, 30);
-        if (UI_AKZENTE[i] == ui_akzent()) ui_icon(k, x + 30, 512, &ui_icon_haken, UI_SCHRIFT_AUF_AKZENT);
+    for (int i = 0; i <= UI_AKZENT_EIGENER; i++) {
+        const int x = 441 + i * 69;
+        const uint32_t f = i < UI_AKZENT_ANZAHL ? UI_AKZENTE[i] : ui_farbton(sys_wert("farbton", 200));
+        lv_obj_t *k = ui_flaeche(s_feld, x, 482, 56, 56, f, LV_OPA_COVER, 28);
+        if (i == farbe) ui_icon(k, x + 28, 510, &ui_icon_haken, UI_SCHRIFT_AUF_AKZENT);
+        else if (i == UI_AKZENT_EIGENER) ui_icon(k, x + 28, 510, &ui_icon_design, UI_SCHRIFT_AUF_AKZENT);
         ui_bei_tipp(k, akzent, (void *)(intptr_t)i);
+    }
+    s_oben = 560;
+    if (farbe == UI_AKZENT_EIGENER) {
+        const int m = zeile("Farbton", NULL, NULL), g = sys_wert("farbton", 200);
+        /* Das Band zeigt dieselben Farben, die später herauskommen */
+        for (int i = 0; i < 36; i++) ui_flaeche(s_feld, 590 + i * 9, m + 20, 9, 6, ui_farbton(i * 10 + 5), LV_OPA_COVER, 0);
+        s_lebt[1] = ui_flaeche(s_feld, RECHTS - 44, m - 22, 44, 44, ui_farbton(g), LV_OPA_COVER, 22);
+        ui_regler(s_feld, 590, m - 4, 324, 0, 359, g, farbton);
+    }
+    aktion(zeile("Farbe aus dem Hintergrund", "nimmt die auffälligste Farbe des Bildes", NULL), "Übernehmen", farbe_aus_bild);
+    ui_auswahl_rechts(s_feld, RECHTS, zeile("Glasflächen", "wie viel vom Hintergrund durchscheint", NULL), dicht, 3, LV_CLAMP(0, sys_wert("glas", 1), 2), glas);
+    if (gewaehlt != UI_HINTERGRUND_EIGENES) return;
+    const int d = sys_wert("dunkel", 35), m = zeile("Foto abdunkeln", NULL, NULL);
+    ui_regler(s_feld, 640, m, 260, 0, 80, d, abdunkeln);
+    snprintf(z, sizeof z, "%d %%", d);
+    s_lebt[0] = ui_text_rechts(s_feld, 921, 60, m, &ui_figtree_600_18, UI_FARBE_TEXT, z);
+}
+
+/* ---- Startseite und Leiste ---- */
+
+static void gross_text(int w, char *z, size_t n) { snprintf(z, n, "%s", UI_KARTEN_GROSS[w]); }
+static void klein_text(int w, char *z, size_t n) { snprintf(z, n, "%s", UI_KARTEN_KLEIN[w]); }
+static void platz_text(int w, char *z, size_t n)
+{
+    const uint8_t *f;
+    snprintf(z, n, "%s", w < ui_apps_liste(&f) ? ui_app(f[w])->name : "Frei");
+}
+static void platz_neu(lv_event_t *e)
+{
+    const uint8_t *f;
+    const int alle = ui_apps_liste(&f), hier = (intptr_t)lv_event_get_user_data(e), w = (intptr_t)lv_event_get_param(e);
+    char z[UI_LEISTE_FREI + 1] = "";
+    for (int i = 0; i < UI_LEISTE_FREI; i++) {
+        const ui_bereich_t b = ui_leiste_platz(i);
+        z[i] = b < UI_BEREICHE ? ui_app_kennung_von(b) : 'x';
+    }
+    z[hier] = w < alle ? ui_app_kennung_von(f[w]) : 'x';
+    sys_wert_text_setzen("leiste", z);
+    ui_leiste_platz(-1); /* zu sehen ab der nächsten Seite, sonst rutscht hier die Zeile unter dem Finger weg */
+}
+
+static void start_zeilen(void)
+{
+    static const ziel_t l = { "start_l", NULL }, r = { "start_r", NULL }, k[] = { { "start_1", NULL }, { "start_2", NULL }, { "start_3", NULL } };
+    static const char *const namen[] = { "Unten links", "Unten in der Mitte", "Unten rechts" };
+    static const char *const plaetze[] = { "Leiste, 1. Platz", "Leiste, 2. Platz", "Leiste, 3. Platz", "Leiste, 4. Platz" };
+    const uint8_t *f;
+    const int alle = ui_apps_liste(&f);
+    ui_schritte(s_feld, RECHTS, zeile("Große Karte links", NULL, NULL), 270, LV_CLAMP(0, sys_wert("start_l", 0), UI_KARTEN_GROSS_ANZAHL - 1), 0, UI_KARTEN_GROSS_ANZAHL - 1, 1, true, gross_text, zahl_neu, (void *)&l);
+    ui_schritte(s_feld, RECHTS, zeile("Große Karte rechts", NULL, NULL), 270, LV_CLAMP(0, sys_wert("start_r", 1), UI_KARTEN_GROSS_ANZAHL - 1), 0, UI_KARTEN_GROSS_ANZAHL - 1, 1, true, gross_text, zahl_neu, (void *)&r);
+    for (int i = 0; i < 3; i++) {
+        ui_schritte(s_feld, RECHTS, zeile(namen[i], NULL, NULL), 270, LV_CLAMP(0, sys_wert(k[i].schluessel, i), UI_KARTEN_KLEIN_ANZAHL - 1), 0, UI_KARTEN_KLEIN_ANZAHL - 1, 1, true, klein_text, zahl_neu, (void *)&k[i]);
+    }
+    for (int i = 0; i < UI_LEISTE_FREI; i++) {
+        int hier = 0;
+        while (hier < alle && f[hier] != ui_leiste_platz(i)) hier++;
+        ui_schritte(s_feld, RECHTS, zeile(plaetze[i], i ? NULL : "die vier mittleren Knöpfe links", NULL), 270, hier, 0, alle, 1, true, platz_text, platz_neu, (void *)(intptr_t)i);
     }
 }
 
@@ -788,12 +991,15 @@ static void geschafft(void)
 /* ---- Was die Suche findet. Nur Zeilen, die immer da sind. ---- */
 
 static const ui_einstellung_t EINSTELLUNG[] = {
-    { "WLAN", "WLAN", "wifi netzwerk internet verbinden passwort ip-adresse empfang" }, { "Helligkeit", "Anzeige", "display licht bildschirm dunkel hell" },
+    { "WLAN", "WLAN", "wifi netzwerk internet verbinden passwort ip-adresse empfang" }, { "Netz teilen", "WLAN", "qr code passwort gast handy" }, { "Helligkeit", "Anzeige", "display licht bildschirm dunkel hell" },
     { "Bild drehen", "Anzeige", "180 grad kopf ausrichtung" }, { "Abends dunkler", "Anzeige", "nacht helligkeit zeitplan" },
     { "Beginnt nach", "Ruhemodus", "ruhemodus bildschirmschoner standby minuten" }, { "Helligkeit", "Ruhemodus", "ruhemodus dunkel" },
     { "Display ganz aus", "Ruhemodus", "abschalten strom sparen" }, { "Termin und Wecker zeigen", "Ruhemodus", "uhr" },
-    { "Mitteilungen zeigen", "Ruhemodus", "wecken einblenden" }, { "Hintergrund", "Design", "hintergrundbild bild wallpaper" },
-    { "Akzentfarbe", "Design", "farbe aussehen thema" }, { "Lautstärke", "Ton", "laut leise stumm lautsprecher" },
+    { "Mitteilungen zeigen", "Ruhemodus", "wecken einblenden" }, { "Aussehen", "Ruhemodus", "uhr stil zeiger analog fotos bilderrahmen zifferblatt" },
+    { "Schwarzer Grund", "Ruhemodus", "dunkel hintergrund" }, { "Fotos wechseln", "Ruhemodus", "diashow bilderrahmen dauer" }, { "Hintergrund", "Design", "hintergrundbild bild wallpaper" },
+    { "Akzentfarbe", "Design", "farbe aussehen thema" }, { "Farbe aus dem Hintergrund", "Design", "akzent farbton" }, { "Glasflächen", "Design", "transparenz durchsichtig" },
+    { "Große Karte links", "Startseite", "widget startseite karten termine fotos monat" }, { "Unten links", "Startseite", "widget startseite karten" },
+    { "Leiste, 1. Platz", "Startseite", "knöpfe links apps anheften favoriten" }, { "Lautstärke", "Ton", "laut leise stumm lautsprecher" },
     { "Ton bei Mitteilungen", "Ton", "hinweis klang" }, { "Lautstärke", "Wecker", "wecker alarm laut" }, { "Langsam lauter", "Wecker", "alarm sanft" },
     { "Schlummern", "Wecker", "snooze pause alarm" }, { "Ton des Timers", "Wecker", "melodie klang" }, { "Nicht stören", "Mitteilungen", "ruhe still lautlos" },
     { "Nachtruhe", "Mitteilungen", "nacht still dunkel zeitplan" }, { "Touch kalibrieren", "Bedienung", "finger genau daneben kreuze" },
@@ -822,7 +1028,7 @@ void ui_einstellung_oeffnen(int i)
 
 static void karte_fuellen(void)
 {
-    static void (*const fuellen[BEREICHE])(void) = { wlan_zeilen, anzeige_zeilen, ruhe_zeilen, design_zeilen, ton_zeilen, wecker_zeilen, meldungen_zeilen,
+    static void (*const fuellen[BEREICHE])(void) = { wlan_zeilen, anzeige_zeilen, ruhe_zeilen, design_zeilen, start_zeilen, ton_zeilen, wecker_zeilen, meldungen_zeilen,
                                                      bedienung_zeilen, zeit_zeilen, sicherheit_zeilen, speicher_zeilen, update_zeilen, system_zeilen };
     lv_obj_clean(s_karte);
     s_hinweis = s_lebt[0] = s_lebt[1] = NULL;
@@ -849,9 +1055,10 @@ static void karte_fuellen(void)
     s_feld = ui_rollfeld(s_karte, 424, 86, 574, 496);
     s_ziel = NULL;
     fuellen[s_bereich]();
-    if (!s_ziel) return;
+    if (!s_ziel && !s_stelle) return;
     lv_obj_update_layout(s_feld);
-    lv_obj_scroll_to_view(s_ziel, LV_ANIM_OFF);
+    if (s_ziel) lv_obj_scroll_to_view(s_ziel, LV_ANIM_OFF);
+    else lv_obj_scroll_to_y(s_feld, s_stelle, LV_ANIM_OFF);
 }
 
 static void nachsehen(lv_timer_t *t)

@@ -53,7 +53,16 @@ static void fangen(void)
     }
 }
 
+/* Erst nach der ersten Bewegung fragen: Bei einem schnellen Wisch ist der Finger schon dann weit weg, und ob daraus ein
+ * Rollen wird, entscheidet LVGL mit genau diesem Punkt. */
 static bool im_feld(lv_point_t p) { return p.x >= s_f.feld.x1 && p.x <= s_f.feld.x2 && p.y >= s_f.feld.y1 && p.y <= s_f.feld.y2; }
+
+static void weggezogen(lv_indev_t *indev)
+{
+    if (!s_f.knopf || lv_indev_get_scroll_obj(indev) || im_feld(s_f.roh)) return;
+    s_f.knopf = false;
+    lv_indev_wait_release(indev);
+}
 
 static void lesen(lv_indev_t *indev, lv_indev_data_t *d)
 {
@@ -83,13 +92,12 @@ static void lesen(lv_indev_t *indev, lv_indev_data_t *d)
             }
         }
     } else if (neu && m.liegt) {
+        const bool vorher = s_f.los;
         s_f.roh = (lv_point_t){ m.x, m.y };
         if (LV_ABS(m.x - s_f.start.x) > s_f.ruhig || LV_ABS(m.y - s_f.start.y) > s_f.ruhig) s_f.los = true;
-        if (s_f.knopf && !lv_indev_get_scroll_obj(indev) && !im_feld(s_f.roh)) {
-            s_f.knopf = false;
-            lv_indev_wait_release(indev);
-        }
+        if (vorher) weggezogen(indev);
     } else if (neu) {
+        weggezogen(indev);
         s_f.liegt = false;
     }
     const lv_point_t p = s_f.los ? s_f.roh : s_f.start;

@@ -462,6 +462,15 @@ void sys_wlan_verbinden(const char *name, const char *passwort) { senden((auftra
 void sys_wlan_vergessen(const char *name) { senden((auftrag_t){ .art = A_VERGESSEN }, name, NULL); }
 void sys_wlan_schalten(bool an) { senden((auftrag_t){ .art = A_SCHALTEN, .wert = an }, NULL, NULL); }
 
+bool sys_wlan_passwort(const char *name, char ziel[65])
+{
+    sperren();
+    const int i = bekannt_finden(name);
+    strlcpy(ziel, i < 0 ? "" : s_bekannt[i].passwort, 65);
+    freigeben();
+    return i >= 0;
+}
+
 void sys_wlan_stand(sys_wlan_stand_t *ziel)
 {
     sperren();

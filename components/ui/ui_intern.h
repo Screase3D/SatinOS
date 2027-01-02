@@ -6,17 +6,25 @@
 
 #include "esp_err.h"
 #include "lvgl.h"
+#include "sys_lader.h"
 #include "ui_assets.h"
 #include "ui_farben.h"
 
 /* ---- Hintergrund und Seiten (ui_hintergrund.c) ---- */
 
 #define UI_HINTERGRUND_ANZAHL 5
+#define UI_HINTERGRUND_EIGENES UI_HINTERGRUND_ANZAHL /* ein Foto */
 #define UI_AKZENT_ANZAHL 7
+#define UI_AKZENT_EIGENER UI_AKZENT_ANZAHL            /* frei gewählter Farbton */
 extern const char *const UI_HINTERGRUENDE[UI_HINTERGRUND_ANZAHL];
 extern const uint32_t UI_AKZENTE[UI_AKZENT_ANZAHL];
-/* Lädt die Vorlagen ins PSRAM: scharf und als Glas (weich, mit Füllung). Darf später für ein anderes Bild erneut kommen. */
-esp_err_t ui_hintergrund_laden(int welcher, int akzent);
+/* Lädt Hintergrund und Akzentfarbe nach den gespeicherten Einstellungen: scharf und als Glas (weich, mit Füllung) ins PSRAM */
+esp_err_t ui_hintergrund_stellen(void);
+bool ui_hintergrund_eigenes_da(char *pfad, size_t platz);
+void ui_hintergrund_foto(const char *pfad); /* ein Foto zum Hintergrund machen, dauert ein paar Sekunden im Hintergrund */
+int ui_hintergrund_farbton(void);           /* auffälligster Farbton des Bildes, -1 wenn es grau ist */
+uint32_t ui_farbton(int grad);
+void ui_seiten_vergessen(void);             /* gibt bis zu 10 MB fertiger Seitenbilder frei. Sie entstehen bei Bedarf neu. */
 
 /* Seite aufbauen: beginnen, Flächen anlegen, fertig. Glas und Schatten landen im Hintergrundbild der Seite. */
 lv_obj_t *ui_seite_beginnen(void);
@@ -26,6 +34,16 @@ void ui_seite_schatten(int x, int y, int w, int h, int radius, int versatz_y, in
 void ui_seite_fertig(lv_obj_t *seite);
 /* Ruft takt regelmäßig auf, solange die Seite besteht */
 void ui_seite_takt(lv_obj_t *seite, lv_timer_cb_t takt, int ms);
+
+/* ---- Bilder im Hintergrund laden (ui_bild.c) ---- */
+
+typedef void (*ui_bild_da_t)(int nr, sys_bild_fehler_t f, sys_bild_t *bild); /* b->punkte gehört dann dem Empfänger */
+/* Bestellt ein Bild. Läuft gerade ein anderes, wird es abgebrochen und meldet das auch. */
+void ui_bild_holen(ui_bild_da_t da, int nr, const char *pfad, int w, int h, bool fuellen, bool vorschau);
+void ui_bild_auftrag(ui_bild_da_t da, int nr, const sys_auftrag_t *a);
+bool ui_bild_frei(void);                   /* nichts bestellt, nichts in Arbeit */
+void ui_bild_weg(ui_bild_da_t da);         /* dieser Empfänger bekommt nichts mehr */
+void ui_bild_setzen(lv_obj_t *o, lv_image_dsc_t *d, const sys_bild_t *b); /* o darf fehlen */
 
 /* ---- Finger (ui_finger.c, ui_eichung.c) ---- */
 
@@ -123,13 +141,19 @@ void ui_liste_zeigen(lv_obj_t *liste, int nr);     /* hinrollen */
 /* ---- Bereiche und Apps (ui_leiste.c, ui_apps.c) ---- */
 
 typedef enum {
-    UI_START, UI_APPS, UI_MITTEILUNGEN, UI_UHR, UI_TOOLS, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF, UI_LEISTE, /* Knöpfe der Leiste */
-    UI_KALENDER = UI_LEISTE, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_TERMINAL, UI_SUCHE,
+    UI_START, UI_APPS, UI_MITTEILUNGEN, UI_UHR, UI_TOOLS, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF, UI_KALENDER, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_FOTOS, UI_TERMINAL, UI_SUCHE,
     UI_RUHEMODUS, UI_SPERRE, UI_BEREICHE
 } ui_bereich_t;
 
 typedef struct { const char *name; const lv_image_dsc_t *icon, *gross; uint32_t farbe; } ui_app_t;
 const ui_app_t *ui_app(ui_bereich_t bereich); /* NULL, wenn es kein Symbol in der App-Übersicht hat */
+
+/* Ein fester Buchstabe je App für die Einstellungen. UI_BEREICHE, wenn es ihn nicht gibt. */
+ui_bereich_t ui_app_kennung(char kennung);
+char ui_app_kennung_von(ui_bereich_t bereich);
+int ui_apps_liste(const uint8_t **folge); /* alle Apps in der Reihenfolge ab Werk */
+#define UI_LEISTE_FREI 4
+ui_bereich_t ui_leiste_platz(int i);      /* -1 liest die Einstellung neu */
 
 void ui_leiste(lv_obj_t *seite, ui_bereich_t aktiv);
 /* Titel oben, rechts Uhr und WLAN. Liefert die x-Stelle, an der freie Knöpfe enden dürfen. */
@@ -157,6 +181,7 @@ lv_obj_t *ui_rechner(void);
 lv_obj_t *ui_musik(void);
 lv_obj_t *ui_rekorder(void);
 lv_obj_t *ui_dateien(void);
+lv_obj_t *ui_fotos(void);
 lv_obj_t *ui_terminal(void);
 lv_obj_t *ui_suche(void);
 lv_obj_t *ui_ruhemodus(void);
@@ -166,6 +191,13 @@ void ui_einstellungen_bereich(const char *name); /* welcher Bereich beim Öffnen
 int ui_updates_oben(lv_obj_t *feld, int y);
 bool ui_updates_takt(void);
 void ui_einrichten(bool an);   /* Ersteinrichtung, Schritt für Schritt auf der Seite der Einstellungen */
+
+/* Was auf die Startseite passt. Die Nummern stehen in den Einstellungen, neue kommen ans Ende. */
+extern const char *const UI_KARTEN_GROSS[], *const UI_KARTEN_KLEIN[];
+#define UI_KARTEN_GROSS_ANZAHL 5
+#define UI_KARTEN_KLEIN_ANZAHL 7
+#define UI_RUHE_STILE 4
+extern const char *const UI_RUHE_STIL[UI_RUHE_STILE];
 
 /* ---- Licht, Ruhemodus, Sperre (ui_ruhemodus.c, ui_sperre.c) ---- */
 
@@ -180,6 +212,7 @@ void ui_entsperrt(void);       /* zurück zur Seite vor dem Schlafen */
 bool ui_gesperrt(void);
 void ui_sperren(void);         /* nur, wenn eine PIN gesetzt ist */
 lv_obj_t *ui_sperre(void);
+void ui_pin_fragen(void (*danach)(void)); /* gleich weiter, wenn keine PIN gesetzt ist */
 void ui_pin_waehlen(void);     /* neue PIN zweimal eingeben */
 
 /* ---- Eingabe (ui_eingabe.c) ---- */
@@ -227,6 +260,8 @@ int ui_timer_rest(void);       /* Sekunden, 0 wenn keiner läuft */
 bool ui_wecker_klingelt(void);
 
 void ui_kalender_laden(void);
+/* Monatsblatt ohne Bedienung: Tage mit Termin haben einen Punkt */
+void ui_monatsblatt(lv_obj_t *eltern, int x, int y, int w, int h);
 void ui_kalender_takt(void);
 /* Nächste Termine ab jetzt als Zeilen. Liefert die Anzahl. */
 int ui_termine_naechste(ui_eintrag_t *ziel, int platz);
@@ -252,6 +287,12 @@ void ui_server_seite(lv_obj_t *s);      /* Auswahl, wohin */
 void ui_server_verbinden(void);         /* noch einmal zum zuletzt gewählten Ziel */
 void ui_befehle(void);                  /* gespeicherte Befehle zum Antippen */
 
+/* ---- Fotos (ui_fotos.c) ---- */
+
+void ui_foto_oeffnen(bool sd, const char *pfad); /* Vollbild, zurück geht es zur offenen Seite. pfad ab der Wurzel, mit / am Anfang */
+/* Zeigt Bilder des zuletzt gewählten Ordners, eins nach dem anderen. false, wenn es keine gibt. */
+bool ui_foto_rahmen(lv_obj_t *seite, lv_obj_t *eltern, int x, int y, int w, int h, int radius);
+
 /* ---- Suche (ui_suche.c). Jeder Bereich liefert seine Einträge und öffnet sie. ---- */
 
 void ui_suchknopf(lv_obj_t *seite);     /* Lupe im Kopf */
@@ -262,6 +303,8 @@ const ui_werkzeug_t *ui_werkzeug_nr(int i);
 bool ui_termin(int i, ui_eintrag_t *ziel);
 void ui_termin_oeffnen(int i);
 bool ui_aufgabe(int i, ui_eintrag_t *ziel);
+int ui_notizen_letzte(ui_eintrag_t *ziel, int *nummern, int platz);
+void ui_text_bearbeiten(const char *pfad); /* kleine Textdatei, danach geht es zu den Dateien */
 void ui_notiz_oeffnen(int nummer);      /* die des Dateinamens */
 void ui_server_waehlen(int i);
 void ui_datei_oeffnen(bool sd, const char *pfad, bool ordner); /* pfad ab der Wurzel, mit / am Anfang */

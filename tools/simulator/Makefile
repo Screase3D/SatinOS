@@ -6,14 +6,15 @@ PYTHON ?= python3
 S := -O1 -g -fsanitize=address,undefined -D_GNU_SOURCE
 L := -DLV_CONF_SKIP -DLV_USE_QRCODE=1 -DLV_COLOR_DEPTH=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB -DLV_STDLIB_CLIB=1
 W := -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
-I := -Iinc -I$(R)/components/ui/include -I$(R)/components/ui/assets -I$(R)/components/ui -I$(R)/components/board -I$(R)/components/board/include -I$(R)/components/system/include
+MINIZ ?= bau/miniz
+I := -Iinc -I$(MINIZ) -I$(R)/components/ui/include -I$(R)/components/ui/assets -I$(R)/components/ui -I$(R)/components/board -I$(R)/components/board/include -I$(R)/components/system/include
 Q := $(filter-out %flackertest.c,$(wildcard $(R)/components/ui/*.c)) $(wildcard $(R)/components/ui/assets/*.c) \
-     $(R)/components/system/sys_meldung.c $(R)/components/system/sys_datei.c $(R)/components/system/sys_vt.c $(R)/components/board/board_bild.c attrappen.c sim.c
+     $(R)/components/system/sys_meldung.c $(R)/components/system/sys_datei.c $(R)/components/system/sys_vt.c $(R)/components/system/sys_bild.c $(R)/components/board/board_bild.c attrappen.c sim.c $(MINIZ)/miniz_tinfl.c
 O := $(patsubst %.c,bau/o/%.o,$(notdir $(Q)))
-VPATH := $(R)/components/ui:$(R)/components/ui/assets:$(R)/components/system:$(R)/components/board:.
+VPATH := $(MINIZ):$(R)/components/ui:$(R)/components/ui/assets:$(R)/components/system:$(R)/components/board:.
 export ASAN_OPTIONS := detect_leaks=0
 
-pruefen: streng oberflaeche ton
+pruefen: streng oberflaeche ton bilddatei
 
 # Mit -O2 wie in der Firmware, dabei findet gcc andere Fehler als mit -O1
 streng: $(patsubst %.c,bau/o2/%.o,$(notdir $(Q)))
@@ -28,6 +29,19 @@ oberflaeche: bau/sim
 
 ton: bau/ton
 	cd ton && $(PYTHON) mach.py && ../bau/ton
+
+# Fotos lesen und schreiben, verglichen mit Pillow
+bau/miniz:
+	git -c advice.detachedHead=false clone -q --depth 1 -b 3.0.2 https://github.com/richgel999/miniz $@
+bilddatei: bau/bild bau/datei
+	bau/datei
+	cd bild && $(PYTHON) mach.py
+bau/datei: bild/datei.c $(R)/components/system/sys_datei.c $(R)/components/system/include/sys_speicher.h
+	@mkdir -p bau
+	gcc -std=gnu17 $(S) $(W) -I$(R)/components/system/include bild/datei.c $(R)/components/system/sys_datei.c -o $@
+bau/bild: bild/bild.c $(R)/components/system/sys_bild.c $(R)/components/system/include/sys_bild.h | $(MINIZ)
+	@mkdir -p bau
+	gcc -std=gnu17 $(S) -O2 $(W) -Iinc -I$(MINIZ) -I$(R)/components/system/include bild/bild.c $(R)/components/system/sys_bild.c $(MINIZ)/miniz_tinfl.c -o $@ -lm
 
 # Browserzugriff zum Ausprobieren: make web && bau/web, dann http://127.0.0.1:8088 (Code 123456)
 web: bau/web
@@ -78,4 +92,4 @@ bau/lv/%.o: $(LVGL)/%.c
 	@gcc -O2 -g $(L) -I$(LVGL) -w -c $< -o $@
 
 -include $(wildcard bau/o/*.d)
-.PHONY: pruefen streng oberflaeche ton web ssh bilder
+.PHONY: pruefen streng oberflaeche ton bilddatei web ssh bilder

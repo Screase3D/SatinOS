@@ -13,6 +13,7 @@
 static int s_nr[NOTIZEN];
 static char (*s_titel)[64];
 static int s_anzahl, s_offen;   /* s_offen ist die Nummer der Datei, 0 ohne */
+static char s_datei[SYS_PFAD];   /* der Editor bearbeitet diese Textdatei statt einer Notiz */
 static lv_obj_t *s_feld;
 static bool s_geaendert;
 
@@ -57,6 +58,10 @@ static void editor_zu(lv_event_t *e)
     char p[48];
     if (!s_geaendert) return;
     s_geaendert = false;
+    if (s_datei[0]) {
+        if (!sys_datei_schreiben(s_datei, text, strlen(text))) ui_hinweis("Nicht gespeichert, Speicher voll?");
+        return;
+    }
     if (!*text) {
         if (!s_offen) return;
         pfad(s_offen, p, sizeof p);
@@ -94,20 +99,14 @@ static void speichern_zu(lv_event_t *e)
     lv_obj_t *f = s_feld;
     s_feld = NULL;
     lv_obj_delete(f); /* speichert */
-    ui_oeffnen(UI_NOTIZEN);
+    ui_oeffnen(s_datei[0] ? UI_DATEIEN : UI_NOTIZEN);
 }
 
-static void schreiben(bool neu)
+static void editor(char *text, bool gross)
 {
-    char p[48], *text = NULL;
-    if (neu) s_offen = 0;
-    if (s_offen) {
-        pfad(s_offen, p, sizeof p);
-        text = sys_datei_lesen(p, LAENGE + 1, NULL);
-    }
     s_geaendert = false;
     lv_obj_t *s = ui_seite_beginnen();
-    ui_leiste(s, UI_NOTIZEN);
+    ui_leiste(s, s_datei[0] ? UI_DATEIEN : UI_NOTIZEN);
     lv_obj_t *k = ui_glas(s, 112, 16, 896, 260, 30);
     lv_obj_t *f = s_feld = lv_textarea_create(k);
     lv_obj_remove_style_all(f);
@@ -129,9 +128,47 @@ static void schreiben(bool neu)
     ui_iconknopf(k, 950, 66, 60, UI_AKZENT_SYSTEM, &ui_icon_haken, speichern_zu, NULL);
     ui_tastatur(s, "Zeile", taste);
     ui_seite_fertig(s);
-    ui_tastatur_gross(!s_offen);
+    ui_tastatur_gross(gross);
     lv_obj_add_state(f, LV_STATE_FOCUSED); /* zeigt die Schreibmarke */
     ui_zeigen(s);
+}
+
+static void schreiben(bool neu)
+{
+    char p[48], *text = NULL;
+    if (neu) s_offen = 0;
+    if (s_offen) {
+        pfad(s_offen, p, sizeof p);
+        text = sys_datei_lesen(p, LAENGE + 1, NULL);
+    }
+    s_datei[0] = 0;
+    editor(text, !s_offen);
+}
+
+/* Nur reiner Text in UTF-8. Alles andere käme verändert zurück auf die Karte. */
+static bool lesbar(const char *t, size_t n)
+{
+    for (size_t i = 0; i < n;) {
+        const uint8_t c = t[i++];
+        if (c < 32 && c != '\n' && c != '\t' && c != '\r') return false;
+        int mehr = c < 0x80 ? 0 : c >= 0xC2 && c < 0xE0 ? 1 : c >= 0xE0 && c < 0xF0 ? 2 : c >= 0xF0 && c < 0xF5 ? 3 : -1;
+        if (mehr < 0) return false;
+        while (mehr--) if (i >= n || ((uint8_t)t[i++] & 0xC0) != 0x80) return false;
+    }
+    return true;
+}
+
+void ui_text_bearbeiten(const char *pfad)
+{
+    size_t n = 0;
+    char *text = sys_datei_lesen(pfad, LAENGE + 1, &n);
+    if (!text || n > LAENGE || !lesbar(text, n)) {
+        ui_hinweis(!text ? "Lässt sich nicht lesen" : n > LAENGE ? "Zu lang, hier gehen höchstens 8000 Zeichen" : "Die Datei enthält mehr als reinen Text");
+        free(text);
+        return;
+    }
+    strlcpy(s_datei, pfad, sizeof s_datei);
+    editor(text, false);
 }
 
 /* ---- Übersicht ---- */
@@ -146,6 +183,18 @@ void ui_notiz_oeffnen(int nr)
 {
     s_offen = nr;
     ui_oeffnen(UI_NOTIZEN);
+}
+
+int ui_notizen_letzte(ui_eintrag_t *z, int *nummern, int platz)
+{
+    einlesen();
+    const int n = LV_MIN(platz, s_anzahl);
+    for (int i = 0; s_titel && i < n; i++) {
+        strlcpy(z[i].titel, s_titel[i], sizeof z->titel);
+        nummern[i] = s_nr[i];
+    }
+    weg(NULL);
+    return n;
 }
 
 static void getippt(int nr, ui_teil_t teil) { ui_notiz_oeffnen(s_nr[nr]); }

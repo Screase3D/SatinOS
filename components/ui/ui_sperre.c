@@ -6,7 +6,8 @@
 
 #define STELLEN 4
 
-static enum { ENTSPERREN, NEU, WIEDERHOLEN } s_art;
+static enum { ENTSPERREN, NEU, WIEDERHOLEN, FRAGEN } s_art;
+static void (*s_danach)(void);
 static bool s_gesperrt;
 static char s_pin[STELLEN + 1], s_erste[STELLEN + 1];
 static int s_falsch;
@@ -50,6 +51,10 @@ static void fertig(void)
     memset(s_pin, 0, sizeof s_pin);
     if (ok) {
         s_falsch = 0;
+        if (s_art == FRAGEN) {
+            s_danach();
+            return;
+        }
         s_gesperrt = false;
         ui_entsperrt();
     } else {
@@ -61,7 +66,7 @@ static void fertig(void)
 
 static bool warten(void)
 {
-    if (!s_warten_ab || s_art != ENTSPERREN) return false;
+    if (!s_warten_ab || s_art == NEU || s_art == WIEDERHOLEN) return false;
     const uint32_t um = lv_tick_elaps(s_warten_ab);
     if (um >= 30000) {
         s_warten_ab = 0;
@@ -129,6 +134,17 @@ lv_obj_t *ui_sperre(void)
 {
     s_art = ENTSPERREN;
     return seite("PIN eingeben");
+}
+
+void ui_pin_fragen(void (*danach)(void))
+{
+    s_danach = danach;
+    if (!sys_pin_da()) {
+        danach();
+        return;
+    }
+    s_art = FRAGEN;
+    ui_zeigen(seite("PIN eingeben"));
 }
 
 void ui_pin_waehlen(void)

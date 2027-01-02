@@ -131,7 +131,7 @@ static void takt(lv_timer_t *t)
 
 esp_err_t ui_starten(void)
 {
-    ESP_RETURN_ON_ERROR(ui_hintergrund_laden(sys_wert("hintergrund", 0), sys_wert("akzent", 0)), "ui", "Hintergrund");
+    ESP_RETURN_ON_ERROR(ui_hintergrund_stellen(), "ui", "Hintergrund");
     ESP_RETURN_ON_FALSE(board_lvgl_lock(1000), ESP_ERR_TIMEOUT, "ui", "LVGL belegt");
     if (sys_wert("gedreht", 0)) board_drehen(true);
     ui_uhr_laden();

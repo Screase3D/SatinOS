@@ -1,6 +1,7 @@
 #include <stddef.h>
 size_t __sanitizer_get_current_allocated_bytes(void);
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -11,6 +12,7 @@ size_t __sanitizer_get_current_allocated_bytes(void);
 #include "sys_werte.h"
 #include "sys_meldung.h"
 #include "sys_speicher.h"
+#include "sys_lader.h"
 #include "ui.h"
 #include "ui_intern.h"
 static uint32_t tick(void) { return s_tick; }
@@ -41,6 +43,19 @@ static void tipp(const char *t) { lv_obj_t *o = find(lv_layer_top(), t); if (!o)
 static void tasten(const char *t) { for (; *t; t++) { if (*t == ' ') { tipp("Leerzeichen"); continue; } char z[2] = { *t, 0 }; lv_obj_t *o = find(lv_screen_active(), z); if (!o) { z[0] ^= 32; } tipp(z); } }
 static time_t um(int j, int mo, int t, int h, int mi, int s) { struct tm z = { .tm_year = j - 1900, .tm_mon = mo - 1, .tm_mday = t, .tm_hour = h, .tm_min = mi, .tm_sec = s, .tm_isdst = -1 }; return mktime(&z); }
 static void texte(lv_obj_t *o) { if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return; if (lv_obj_check_type(o, &lv_label_class)) printf("          [%s]\n", lv_label_get_text(o)); for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) texte(lv_obj_get_child(o, i)); }
+/* Gemalte Landschaft als Foto: Himmel, Sonne, drei Bergketten */
+typedef struct { int w, h, nr; } motiv_t;
+static void motivzeile(int y, uint8_t *z, void *d)
+{
+    const motiv_t *m = d; const float v = (float)y / m->h; const int ton[3] = { (m->nr * 70 + 210) % 360, (m->nr * 70 + 30) % 360, (m->nr * 70 + 230) % 360 };
+    for (int x = 0; x < m->w; x++, z += 3) {
+        const float u = (float)x / m->w; uint32_t f = ui_farbton(v < 0.45f ? ton[0] : ton[1]); float k = 0.5f + 0.5f * v;
+        const float sx = (u - 0.3f - m->nr * 0.05f) * m->w, sy = (v - 0.3f) * m->h; if (sx * sx + sy * sy < m->h * m->h * 0.008f) f = 0xFFF3D0, k = 1;
+        for (int b = 0; b < 3; b++) if (v > 0.45f + b * 0.15f + 0.08f * sinf(u * (5 + b * 3) + b * 2 + m->nr) + 0.03f * sinf(u * 23 + b)) f = ui_farbton(ton[2]), k = 0.55f - b * 0.17f;
+        z[0] = (f >> 16) * k; z[1] = (f >> 8 & 255) * k; z[2] = (f & 255) * k; } }
+static void foto(const char *p, int w, int h, int nr) { motiv_t m = { w, h, nr }; if (!sys_bild_schreiben(p, w, h, 90, motivzeile, &m)) { printf("FEHLER  Foto %s\n", p); s_fehler++; } }
+static bool gibt(const char *p) { return !access(p, F_OK); }
+extern bool s_arbeit_lang, s_lader_eng; void arbeit_fertig(void);
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -64,8 +79,8 @@ int main(int argc, char **argv)
     tipp("Weiter"); laufen(300, 50); tipp("Weiter"); laufen(300, 50); bild("ein_6"); tipp("Los geht's"); laufen(300, 50); PRUEFE("fertig", sys_wert("eingerichtet", 0) == 1 && ui_offen() == UI_START);
     s_jetzt = um(2027, 1, 1, 13, 52, 0); laufen(2000, 50);
     PRUEFE("Uhr gestellt", da("13:52") && da("Freitag, 1. Januar"));
-    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "server_leer" };
-    for (int i = 0; i < 15; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
+    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "fotos_leer", "server_leer" };
+    for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
 
     /* Suche */
     if (system("mkdir -p fs/daten/notizen fs/sd/Fotos && printf 'Einkauf\nMilch und Brötchen' > fs/daten/notizen/00007.txt && touch 'fs/sd/Fotos/Übersicht Küche.jpg'")) return 1;
@@ -73,7 +88,7 @@ int main(int argc, char **argv)
     ui_einstellung_oeffnen(6); laufen(100, 25); ui_oeffnen(UI_APPS); laufen(100, 20); tippen(866, 42); laufen(300, 20); bild("suche_leer"); PRUEFE("Suche offen", ui_offen() == UI_SUCHE);
     tasten("touch"); laufen(600, 20); bild("suche_touch"); tipp("Touch prüfen"); laufen(200, 20); bild("suche_ziel"); PRUEFE("Einstellung geöffnet", ui_offen() == UI_EINSTELLUNGEN && da("zeigt Stellen")); tippen(866, 42); laufen(300, 20);
     web_text("BROTCHEN"); laufen(600, 20); PRUEFE("Notiz nach Inhalt", da("Einkauf") && da("Notiz")); tipp("Einkauf"); laufen(200, 20); PRUEFE("Notiz geöffnet", ui_offen() == UI_NOTIZEN && da("Milch")); ui_oeffnen(UI_APPS); laufen(50, 10); tippen(866, 42); laufen(300, 20);
-    web_text("ubersicht ku"); laufen(600, 20); PRUEFE("Datei", da("Übersicht Küche.jpg") && da("Fotos")); tipp("Übersicht Küche.jpg"); laufen(200, 20); PRUEFE("Datei geöffnet", ui_offen() == UI_DATEIEN && da("Übersicht Küche.jpg")); bild("suche_datei"); ui_oeffnen(UI_APPS); laufen(50, 10); tippen(866, 42); laufen(300, 20);
+    web_text("ubersicht ku"); laufen(600, 20); PRUEFE("Datei", da("Übersicht Küche.jpg") && da("Fotos")); tipp("Übersicht Küche.jpg"); laufen(200, 20); PRUEFE("Bild gleich in Fotos", ui_offen() == UI_FOTOS && da("Übersicht Küche.jpg")); tippen(52, 46); laufen(200, 20); PRUEFE("zurück zur Suche", ui_offen() == UI_SUCHE && da("ubersicht ku")); ui_oeffnen(UI_APPS); laufen(50, 10); tippen(866, 42); laufen(300, 20); web_text("lies.t"); laufen(600, 20); tipp("lies.txt"); laufen(200, 20); PRUEFE("Datei geöffnet", ui_offen() == UI_DATEIEN && da("lies.txt")); bild("suche_datei"); ui_oeffnen(UI_APPS); laufen(50, 10); tippen(866, 42); laufen(300, 20);
     tasten("t"); laufen(600, 20); tipp("Suchen"); laufen(300, 20); bild("suche_gross"); tippen(500, 52); laufen(100, 20); PRUEFE("Tastatur wieder da", da("Leerzeichen")); tippen(964, 52); laufen(100, 20); tasten("wecker"); laufen(600, 20); tipp("Uhr"); laufen(100, 20); PRUEFE("App über anderes Wort", ui_offen() == UI_UHR);
     { if (system("mkdir -p fs/sd/viel && cd fs/sd/viel && for i in $(seq 4000); do : > datei$i.txt; done")) return 1; ui_oeffnen(UI_SUCHE); laufen(8000, 20); web_text("datei"); laufen(600, 20); PRUEFE("viele Dateien", da("datei")); if (system("rm -r fs/sd/viel")) return 1; }
     { ui_oeffnen(UI_START); laufen(500, 50); size_t vor = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 20; i++) { ui_oeffnen(UI_SUCHE); web_text("e"); laufen(60, 20); ui_oeffnen(UI_START); laufen(60, 20); } laufen(500, 50); size_t nach = __sanitizer_get_current_allocated_bytes(); printf("        Suche: %zd Byte mehr\n", nach - vor); PRUEFE("Suche ohne Leck", nach < vor + 4000); }
@@ -151,8 +166,35 @@ int main(int argc, char **argv)
     /* Musik, Rekorder, Dateien */
     ui_oeffnen(UI_MUSIK); laufen(300, 50); tippen(700, 200); laufen(600, 50); bild("musik"); PRUEFE("spielt", s_mu.stelle == 1);
     ui_oeffnen(UI_REKORDER); laufen(200, 50); tippen(255, 390); laufen(3000, 50); bild("rekorder_laeuft"); tippen(255, 390); laufen(400, 50); bild("rekorder"); PRUEFE("Aufnahme da", da("2027-01-04"));
-    ui_oeffnen(UI_DATEIEN); laufen(100, 50); tipp("SD-Karte"); laufen(50, 10); bild("dateien"); tipp("lies.txt"); bild("datei"); tipp("Ansehen"); PRUEFE("Text", da("Hallo Welt")); tipp("Zurück"); tipp("In den internen Speicher kopieren"); laufen(1500, 50); PRUEFE("kopiert", da("Kopiert"));
-    tipp("Umbenennen"); tasten("x"); tipp("Fertig"); PRUEFE("umbenannt", da("lies.txtx")); tipp("Musik"); PRUEFE("Ordner", da("Album") && da("lied.mp3") && da("3,0 MB")); tipp("Zurück"); PRUEFE("zurück", da("lies.txtx"));
+    ui_oeffnen(UI_DATEIEN); laufen(100, 50); tipp("SD-Karte"); laufen(50, 10); bild("dateien"); tipp("lies.txt"); laufen(50, 10); bild("datei"); PRUEFE("Vorschau des Textes", da("Hallo Welt")); tipp("Ansehen"); PRUEFE("Text", da("Hallo Welt")); tipp("Bearbeiten"); laufen(50, 10); tasten("neu"); bild("datei_schreiben"); tippen(950, 66); laufen(50, 10); PRUEFE("Text geändert", ui_offen() == UI_DATEIEN && da("Hallo Welt") && da("neu")); tipp("Zurück");
+    tipp("Kopieren"); laufen(50, 10); PRUEFE("Ablage", da("Hier einfügen")); laufen(3000, 50); tipp("Intern"); laufen(50, 10); tipp("Hier einfügen"); laufen(1500, 50); PRUEFE("kopiert", gibt("fs/daten/lies.txt") && gibt("fs/sd/lies.txt") && da("Kopiert")); laufen(7000, 50);
+    tipp("SD-Karte"); laufen(50, 10); tipp("lies.txt"); laufen(50, 10); tipp("Umbenennen"); tasten("x"); tipp("Fertig"); PRUEFE("umbenannt", da("lies.txtx")); tipp("Musik"); PRUEFE("Ordner", da("Album") && da("lied.mp3") && da("3,0 MB") && da("SD-Karte/Musik")); tipp("Zurück"); PRUEFE("zurück", da("lies.txtx"));
+    /* mehrere, Ordner, Ordnung, Arbeit mit Fortschritt */
+    tipp("Neuer Ordner"); laufen(50, 10); tasten("ab"); tipp("Anlegen"); laufen(50, 10); PRUEFE("Ordner angelegt", gibt("fs/sd/Ab") && da("Ab")); tipp("Neuer Ordner"); laufen(50, 10); tasten("ab"); tipp("Anlegen"); laufen(50, 10); PRUEFE("Name vergeben", da("Diesen Namen gibt es hier schon")); laufen(3000, 50);
+    if (system("mkdir -p fs/sd/Ab/tief fs/sd/Urlaub && echo eins > fs/sd/Ab/tief/a.txt && echo zwei > fs/sd/b.txt")) return 1;
+    foto("fs/sd/Urlaub/IMG_0001.jpg", 1600, 1000, 0); foto("fs/sd/Urlaub/IMG_0002.jpg", 900, 1400, 1); foto("fs/sd/Urlaub/IMG_0003.jpg", 300, 200, 2); for (int i = 4; i < 48; i++) { char p[60]; snprintf(p, sizeof p, "fs/sd/Urlaub/IMG_%04d.jpg", i); foto(p, 320, 200 + i % 3 * 60, i); } if (system("head -c 5000 fs/sd/Urlaub/IMG_0001.jpg > fs/sd/Urlaub/IMG_0009.jpg && echo kein Bild > fs/sd/Urlaub/IMG_0010.jpg && mkdir -p fs/daten/Bilder && cp fs/sd/Urlaub/IMG_0005.jpg fs/daten/Bilder/Haus.jpg")) return 1;
+    ui_neu_zeichnen(); laufen(50, 10); tipp("Auswählen"); tipp("Ab"); tipp("b.txt"); bild("dateien_wahl"); PRUEFE("zwei ausgewählt", da("2 ausgewählt")); tipp("Umbenennen"); PRUEFE("nur einzeln", da("genau einem")); laufen(3000, 50); tipp("Verschieben"); laufen(3000, 50); bild("dateien_ablage"); tipp("Urlaub"); laufen(50, 10); PRUEFE("zwei einfügen", da("2 hier einfügen")); s_arbeit_lang = true; tipp("2 hier einfügen"); laufen(400, 50); bild("dateien_arbeit"); PRUEFE("Fortschritt", da("Verschiebt 2 von 3") && da("Urlaub am Meer.jpg")); arbeit_fertig(); s_arbeit_lang = false; laufen(1500, 50); PRUEFE("verschoben", gibt("fs/sd/Urlaub/Ab/tief/a.txt") && gibt("fs/sd/Urlaub/b.txt") && !gibt("fs/sd/Ab") && da("b.txt")); laufen(7000, 50);
+    tipp("Nach Name"); laufen(50, 10); PRUEFE("nach Zeit", da("Neueste oben")); tipp("Neueste oben"); laufen(50, 10); bild("dateien_groesse"); PRUEFE("größte zuerst", da("IMG_0001.jpg") || da("IMG_0002.jpg")); tipp("Größte oben"); laufen(50, 10);
+    tipp("Auswählen"); tipp("Ab"); ui_neu_zeichnen(); laufen(50, 10); PRUEFE("Auswahl bleibt beim Neuzeichnen", da("1 ausgewählt")); tipp("Löschen"); laufen(50, 10); PRUEFE("Rückfrage zum Ordner", da("samt allem, was darin liegt")); { lv_obj_t *k = find(lv_layer_top(), "Löschen"); PRUEFE("Löschen", k); } tipp("Löschen"); laufen(1500, 50); PRUEFE("Ordner weg", !gibt("fs/sd/Urlaub/Ab") && gibt("fs/sd/Urlaub/b.txt")); laufen(7000, 50);
+    tipp("Auswählen"); tipp("Alle"); PRUEFE("alle", da("48 ausgewählt")); tipp("Alle"); PRUEFE("keine", da("0 ausgewählt")); tippen(961, 539); laufen(50, 10); tipp("IMG_0002.jpg"); laufen(200, 10); bild("datei_bild"); PRUEFE("Bildvorschau", da("900 x 1400")); tipp("Anzeigen"); laufen(300, 10); PRUEFE("Vollbild aus Dateien", ui_offen() == UI_FOTOS && da("IMG_0002.jpg") && da("2 von 47")); tippen(52, 46); laufen(200, 10); PRUEFE("zurück zur Datei", ui_offen() == UI_DATEIEN && da("IMG_0002.jpg") && da("Umbenennen")); tippen(467, 539); laufen(50, 10);
+
+    /* Fotos */
+    ui_oeffnen(UI_FOTOS); laufen(3000, 20); bild("fotos"); PRUEFE("Alben", da("Urlaub") && da("Bilder") && da("47")); { extern int s_lader_zahl; const int v = s_lader_zahl; laufen(3000, 20); PRUEFE("Vorschauen nur einmal geladen", s_lader_zahl == v); } ziehen(700, 500, 700, 150); laufen(2000, 20); bild("fotos_unten"); ziehen(700, 150, 700, 560); laufen(500, 20);
+    tippen(480, 150); laufen(600, 10); bild("foto"); PRUEFE("Vollbild", da("IMG_0001.jpg") && da("1 von 47")); ziehen(800, 300, 200, 300); laufen(1500, 10); bild("foto_hoch"); PRUEFE("weitergewischt", da("IMG_0002.jpg")); ziehen(200, 300, 800, 300); laufen(1500, 10); PRUEFE("zurückgewischt", da("IMG_0001.jpg")); ziehen(200, 300, 800, 300); laufen(1500, 10); PRUEFE("vor dem ersten ist nichts", da("IMG_0001.jpg"));
+    tippen(500, 300); laufen(100, 10); PRUEFE("Tafeln weg", !da("IMG_0001.jpg")); bild("foto_ohne"); tippen(500, 300); laufen(100, 10); s_lader_eng = true; tipp("Vergrößern"); laufen(500, 10); bild("foto_nah"); ziehen(700, 400, 300, 200); bild("foto_nah2"); tippen(500, 300); laufen(600, 10); PRUEFE("zurück aus der Vergrößerung", da("IMG_0001.jpg"));
+    sys_wert_setzen("foto_s", 5); tipp("Diashow"); laufen(5600, 20); tippen(500, 300); laufen(100, 10); PRUEFE("Diashow", da("IMG_0002.jpg")); laufen(12000, 50); PRUEFE("angehalten", da("IMG_0002.jpg")); sys_wert_setzen("foto_s", 10);
+    for (int i = 0; i < 7; i++) { ziehen(800, 300, 200, 300); laufen(1200, 10); } bild("foto_kaputt"); PRUEFE("kaputtes Bild", da("IMG_0009.jpg")); ziehen(800, 300, 200, 300); laufen(1200, 10); PRUEFE("kein Bild", da("Dieses Bildformat geht nicht")); tipp("Löschen"); laufen(50, 10); tipp("Löschen"); laufen(600, 10); PRUEFE("gelöscht, das nächste steht da", !gibt("fs/sd/Urlaub/IMG_0010.jpg") && da("IMG_0011.jpg") && da("von 46"));
+    for (int i = 0; i < 9; i++) { ziehen(200, 300, 800, 300); laufen(1200, 10); } PRUEFE("wieder beim ersten", da("IMG_0001.jpg")); tipp("Als Hintergrund"); laufen(600, 10); PRUEFE("Hintergrund eingerichtet", sys_wert("hintergrund", 0) == UI_HINTERGRUND_EIGENES && gibt("fs/daten/hintergrund.jpg") && da("Neuer Hintergrund")); tippen(52, 46); laufen(3000, 20); PRUEFE("Übersicht", da("Name A bis Z")); tipp("Name A bis Z"); laufen(1500, 20); tippen(480, 150); laufen(600, 10); PRUEFE("andersherum", da("IMG_0047.jpg")); tippen(52, 46); laufen(600, 10); tipp("Name Z bis A"); laufen(300, 10); tipp("Bilder"); laufen(600, 10); bild("fotos_intern"); tipp("Urlaub"); laufen(600, 10);
+    ui_oeffnen(UI_START); laufen(1100, 50); bild("start_foto"); ui_einstellungen_bereich("Design"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(300, 10); bild("design_eigen"); ziehen(700, 500, 700, 100); laufen(300, 10); bild("design_unten"); tipp("Übernehmen"); laufen(300, 10); PRUEFE("Farbe aus dem Bild", sys_wert("akzent", 0) == UI_AKZENT_EIGENER && da("Farbton")); bild("design_farbton"); ziehen(700, 200, 700, 500); ziehen(700, 500, 700, 100); laufen(300, 10); tipp("Dicht"); laufen(300, 10); bild("design_dicht"); PRUEFE("dicht", sys_wert("glas", 1) == 2); ui_oeffnen(UI_START); laufen(1100, 50); bild("start_dicht"); sys_wert_setzen("glas", 0); ui_hintergrund_stellen(); ui_neu_zeichnen(); laufen(100, 20); bild("start_klar"); sys_wert_setzen("glas", 1);
+    /* Startseite, Leiste, Ruhemodus nach Wunsch */
+    if (system("mkdir -p fs/daten/notizen && printf 'Einkauf\nMilch' > fs/daten/notizen/00003.txt")) return 1;
+    for (int i = 0; i < UI_KARTEN_GROSS_ANZAHL; i++) { sys_wert_setzen("start_l", i); sys_wert_setzen("start_r", (i + 2) % UI_KARTEN_GROSS_ANZAHL); sys_wert_setzen("start_1", (i + 3) % UI_KARTEN_KLEIN_ANZAHL); sys_wert_setzen("start_2", (i + 4) % UI_KARTEN_KLEIN_ANZAHL); sys_wert_setzen("start_3", (i + 5) % UI_KARTEN_KLEIN_ANZAHL); ui_oeffnen(UI_START); laufen(1300, 50); char f[20]; snprintf(f, sizeof f, "karten%d", i); bild(f); if (i == 2) { tipp("Einkauf"); laufen(50, 10); PRUEFE("Notiz von der Startseite", ui_offen() == UI_NOTIZEN && da("Milch")); } }
+    sys_wert_setzen("start_l", 0); sys_wert_setzen("start_r", 1); sys_wert_setzen("start_1", 0); sys_wert_setzen("start_2", 1); sys_wert_setzen("start_3", 2); if (system("rm fs/daten/notizen/00003.txt")) return 1;
+    ui_einstellungen_bereich("Startseite"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(100, 20); bild("e_start"); tippen(957, 129); laufen(50, 10); PRUEFE("Karte links gewählt", sys_wert("start_l", 0) == 1); tippen(734, 129); laufen(50, 10); ziehen(700, 500, 700, 100); ziehen(700, 500, 700, 100); laufen(100, 20); bild("e_leiste"); tippen(957, 520); laufen(50, 10); { char z[8]; sys_wert_text("leiste", z, 8); PRUEFE("Leiste geändert", !strcmp(z, "uwfr")); } ui_oeffnen(UI_START); laufen(50, 10); tippen(54, 424); laufen(50, 10); PRUEFE("vierter Platz öffnet den Rechner", ui_offen() == UI_RECHNER); sys_wert_text_setzen("leiste", ""); ui_leiste_platz(-1);
+    ui_oeffnen(UI_APPS); laufen(50, 10); tipp("Anordnen"); laufen(50, 10); tipp("Uhr"); laufen(50, 10); bild("apps_ordnen"); tipp("Fotos"); laufen(50, 10); tipp("Fertig"); laufen(50, 10); bild("apps_neu"); { char z[32]; sys_wert_text("app_folge", z, 32); PRUEFE("Apps getauscht", !strncmp(z, "fkanu", 5)); } tipp("Fotos"); laufen(50, 10); PRUEFE("öffnet wieder", ui_offen() == UI_FOTOS); sys_wert_text_setzen("app_folge", "");
+    for (int i = 0; i < UI_RUHE_STILE; i++) { sys_wert_setzen("ruhe_stil", i); sys_wert_setzen("ruhe_schwarz", i == 1); ui_oeffnen(UI_RUHEMODUS); laufen(600, 20); char f[20]; snprintf(f, sizeof f, "ruhe%d", i); bild(f); } laufen(20000, 50); tippen(500, 300); laufen(100, 10); sys_wert_setzen("ruhe_stil", 0); sys_wert_setzen("ruhe_schwarz", 0);
+    { ui_oeffnen(UI_START); laufen(500, 50); size_t vor = 0; for (int i = 0; i < 12; i++) { if (i == 4) laufen(300, 20), vor = __sanitizer_get_current_allocated_bytes(); ui_oeffnen(UI_FOTOS); laufen(400, 20); tippen(480, 150); laufen(300, 10); if (i & 1) { ui_schlafen(); laufen(100, 20); ui_wecken(); laufen(200, 20); } ui_oeffnen(UI_DATEIEN); laufen(60, 20); ui_oeffnen(UI_START); laufen(60, 20); if (ui_offen() == UI_START) ui_oeffnen(UI_FOTOS); laufen(60, 20); tippen(52, 46); laufen(50, 10); ui_oeffnen(UI_START); laufen(60, 20); } laufen(300, 20); const size_t nach = __sanitizer_get_current_allocated_bytes(); printf("        Fotos: %zd Byte mehr\n", nach - vor); PRUEFE("Fotos ohne Leck", nach <= vor + 400); }
+    sys_wert_setzen("hintergrund", 0); sys_wert_setzen("akzent", 0); ui_hintergrund_stellen(); ui_neu_zeichnen(); laufen(100, 20);
 
     /* Tools */
 ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(40000, 100); bild("system"); tippen(134, 42); PRUEFE("zurück zur Übersicht", da("Gerätetest"));
@@ -168,13 +210,21 @@ ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(4
     /* Touch: daneben, verrutscht, geschoben, kurz, kalibriert */
     ui_oeffnen(UI_RUHEMODUS); ui_oeffnen(UI_KALENDER); laufen(200, 50); tippen(600, 97 - 20); laufen(50, 10); tipp("Neuer Termin"); laufen(100, 20);
     ui_oeffnen(UI_APPS); laufen(200, 50); tippen(54, 500); PRUEFE("Fangbereich", ui_offen() == UI_EINSTELLUNGEN || ui_offen() == UI_SCHNELLZUGRIFF);
-    ui_einstellungen_bereich("Ruhemodus"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(200, 50); { const int v = sys_wert("ruhe_hell", 30); ziehen(957, 211, 957, 120); PRUEFE("Schieben verstellt nichts", sys_wert("ruhe_hell", 30) == v); sys_wert_setzen("ruhe_hell", v); } ui_neu_zeichnen(); laufen(100, 20); { const int v = sys_wert("ruhe_hell", 30); tippen(957, 211); PRUEFE("Tippen schon", sys_wert("ruhe_hell", 30) == v + 5); sys_wert_setzen("ruhe_hell", v); }
+    ui_einstellungen_bereich("Ruhemodus"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(200, 50); { const int v = sys_wert("ruhe_hell", 30); ziehen(957, 293, 957, 202); PRUEFE("Schieben verstellt nichts", sys_wert("ruhe_hell", 30) == v); sys_wert_setzen("ruhe_hell", v); } ui_neu_zeichnen(); laufen(100, 20); { const int v = sys_wert("ruhe_hell", 30); tippen(957, 293); PRUEFE("Tippen schon", sys_wert("ruhe_hell", 30) == v + 5); sys_wert_setzen("ruhe_hell", v); }
     ui_einstellungen_bereich("Anzeige"); ui_neu_zeichnen(); laufen(100, 20); { const int g = sys_wert("gedreht", 0); ziehen(500, 211, 506, 215); PRUEFE("ganze Zeile, leicht verrutscht", sys_wert("gedreht", 0) != g); tippen(500, 211); PRUEFE("und zurück", sys_wert("gedreht", 0) == g); }
     ui_oeffnen(UI_APPS); laufen(100, 20); finger_roh(54, 54, true); finger_roh(54, 54, false); laufen(20, 10); PRUEFE("kurzer Tipp kommt an", ui_offen() == UI_START);
     ui_oeffnen(UI_APPS); finger_roh(54, 54, true); finger_roh(54, 54, false); laufen(100, 10); PRUEFE("Tipp von vor dem Seitenwechsel zählt nicht", ui_offen() == UI_APPS);
     s_daneben_x = 17; s_daneben_y = -9; ui_eichen(); laufen(100, 20); bild("eichen"); tippen(300, 300); PRUEFE("zu weit weg", da("zu weit weg")); for (int i = 0; i < 9; i++) tippen(90 + i % 3 * 422, 80 + i / 3 * 220); laufen(50, 10); tippen(700, 300); bild("eichen_fertig"); PRUEFE("Kalibrierung", da("im Mittel 19 px daneben, jetzt 0 px")); tipp("Übernehmen"); { char z[40]; sys_wert_text("eichung", z, 40); PRUEFE("gemerkt", !strcmp(z, "1000 -170 1000 90")); } s_daneben_x = 5; s_daneben_y = 3; sys_wert_text_setzen("eichung", ""); ui_eichung_laden(); laufen(2700, 50);
     /* Text aus dem Browser */
     ui_oeffnen(UI_AUFGABEN); laufen(100, 20); tipp("Neue Aufgabe"); laufen(50, 10); web_text("Süß"); web_text("\b"); web_text("ß!\n"); laufen(50, 10); PRUEFE("Text aus dem Browser", ui_offen() == UI_AUFGABEN && da("Süß!")); web_text("x");
+
+    /* Ein schneller Wisch direkt neben einem Knopf rollt, wegziehen ohne Rollen löst nichts aus */
+    ui_einstellungen_bereich("Startseite"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(100, 20); ziehen(700, 500, 700, 100); { lv_area_t a; lv_obj_get_coords(find(lv_screen_active(), "Unten links"), &a); PRUEFE("Wisch neben dem Knopf rollt", a.y1 < 200); }
+    ui_oeffnen(UI_SCHNELLZUGRIFF); laufen(100, 20); { const int v = sys_wert("stoeren", 0); ziehen(390, 170, 390, 560); PRUEFE("weggezogen", sys_wert("stoeren", 0) == v); tippen(390, 170); PRUEFE("getippt", sys_wert("stoeren", 0) != v); sys_wert_setzen("stoeren", v); }
+    /* Bildschirmfoto */
+    tipp("Im Browser"); laufen(100, 20); PRUEFE("Browserzugriff an", da("läuft")); tipp("Im Browser"); laufen(100, 20); tipp("Bildschirmfoto"); laufen(50, 10); bild("schnell_neu"); PRUEFE("kommt gleich", da("kommt gleich")); ui_oeffnen(UI_KALENDER); laufen(5200, 20); PRUEFE("Bildschirmfoto da", da("Bildschirmfoto gespeichert") && !system("ls fs/sd/SatinOS/Bildschirmfotos/2027-*.jpg > /dev/null")); ui_oeffnen(UI_FOTOS); laufen(3000, 20); tipp("Bildschirmfotos"); laufen(600, 20); bild("fotos_schirm"); PRUEFE("Album dazu", da("Bildschirmfotos")); PRUEFE("Hintergrunddatei nicht dabei", gibt("fs/daten/hintergrund.jpg") && !da("Intern"));
+    /* WLAN teilen */
+    ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("Zeigen"); laufen(50, 10); bild("teilen"); PRUEFE("QR-Code", da("WLAN teilen") && da("Testnetz")); tipp("Fertig"); laufen(50, 10); PRUEFE("zurück", da("IP-Adresse"));
 
     /* Einstellungen */
     static const char *const b[] = { "WLAN", "Anzeige", "Ruhemodus", "Design", "Ton", "Wecker", "Mitteilungen", "Bedienung", "Datum und Zeit", "Sicherheit", "Speicher", "System" };
@@ -192,12 +242,13 @@ ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(4
     tipp("Öffnen"); laufen(100, 20); ziehen(700, 450, 700, 110); ziehen(700, 450, 700, 110); bild("netze_alt"); tipp("Altes Netz"); laufen(50, 10); PRUEFE("vergessen?", da("Netz vergessen?")); tipp("Vergessen"); laufen(600, 50); tipp("Verborgenes Netz"); laufen(50, 10); tasten("heim"); tipp("Weiter"); laufen(50, 10); tasten("geheimnis"); tipp("Verbinden"); laufen(50, 10);
     ui_einstellungen_bereich("Datum und Zeit"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("Automatisch"); laufen(100, 20); bild("zeit_von_hand"); PRUEFE("von Hand", da("Uhrzeit")); tippen(957, 375); laufen(50, 10); { struct tm t; localtime_r(&s_jetzt, &t); PRUEFE("Tag weiter", t.tm_mday == 5); }
     ui_einstellungen_bereich("Design"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tippen(711, 200); laufen(200, 20); tippen(549, 512); laufen(200, 20); bild("design"); PRUEFE("Akzent", ui_akzent() == UI_AKZENTE[1]);
-    ui_oeffnen(UI_START); laufen(1100, 50); bild("start_blau"); sys_wert_setzen("hintergrund", 4); ui_hintergrund_laden(4, 4); ui_neu_zeichnen(); laufen(100, 20); bild("start_schlicht"); ui_hintergrund_laden(0, 0); sys_wert_setzen("hintergrund", 0);
+    ui_oeffnen(UI_START); laufen(1100, 50); bild("start_blau"); sys_wert_setzen("hintergrund", 4); ui_hintergrund_stellen(); ui_neu_zeichnen(); laufen(100, 20); bild("start_schlicht"); sys_wert_setzen("hintergrund", 0); ui_hintergrund_stellen();
 
     /* PIN */
     ui_einstellungen_bereich("Sicherheit"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(100, 50); tipp("Einrichten"); laufen(50, 10); tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("wiederholen", da("PIN wiederholen")); tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("gesetzt", ui_offen() == UI_EINSTELLUNGEN && da("PIN entfernen"));
     ui_schlafen(); laufen(100, 50); tippen(500, 300); laufen(100, 20); PRUEFE("gesperrt", ui_offen() == UI_SPERRE); bild("sperre"); ui_oeffnen(UI_NOTIZEN); laufen(50, 10); PRUEFE("kein Weg vorbei", ui_offen() == UI_SPERRE);
     for (int i = 0; i < 20; i++) { tipp("9"); } tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("nach 5 Fehlern gesperrt", ui_offen() == UI_SPERRE && da("Sekunden warten")); laufen(31000, 100); tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("entsperrt, alte Seite", ui_offen() == UI_EINSTELLUNGEN);
+    ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("Zeigen"); laufen(50, 10); PRUEFE("erst die PIN", da("PIN eingeben") && !da("WLAN teilen")); tipp("9"); tipp("9"); tipp("9"); tipp("9"); PRUEFE("falsche PIN zeigt nichts", da("PIN stimmt nicht")); tipp("1"); tipp("2"); tipp("3"); tipp("4"); laufen(50, 10); PRUEFE("mit PIN", da("WLAN teilen")); ui_einstellungen_bereich("Sicherheit"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10);
     tipp("Entfernen"); laufen(50, 10); { lv_obj_t *k = find(lv_layer_top(), "Entfernen"); PRUEFE("Frage", k); } tipp("Entfernen"); laufen(100, 20); PRUEFE("PIN weg", !da("PIN entfernen"));
 
     /* Ruhemodus von selbst, Licht aus */
@@ -207,10 +258,10 @@ ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(4
 
     char um_[120]; for (int i = 0; i < 119; i++) um_[i] = i % 2 ? 0xA4 : 0xC3; um_[118] = 0; sys_meldung_t mt; sys_melden(SYS_MELDUNG_SYSTEM, um_, um_); sys_meldungen(&mt, 1); PRUEFE("Umlaut bleibt ganz", strlen(mt.titel) % 2 == 0 && strlen(mt.titel) > 30);
     /* Leerlauf: wie viel wird gezeichnet? */
-    for (int i = 0; i < 15; i++) { ui_oeffnen(i); laufen(2000, 10); s_gezeichnet = 0; laufen(10000, 10); printf("        %-14s %6ld Bildpunkte je Sekunde im Leerlauf\n", n[i], s_gezeichnet / 10); }
+    for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(2000, 10); s_gezeichnet = 0; laufen(10000, 10); printf("        %-14s %6ld Bildpunkte je Sekunde im Leerlauf\n", n[i], s_gezeichnet / 10); }
     /* Speicher */
     sys_wert_setzen("ruhe_nach", 0); ui_licht_werte();
-    size_t vorher = 0; for (int k = 0; k < 25; k++) { if (k == 5) vorher = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 15; i++) { ui_oeffnen(i); laufen(60, 20); } ui_schlafen(); laufen(40, 20); ui_wecken(); laufen(40, 20); }
+    size_t vorher = 0; for (int k = 0; k < 25; k++) { if (k == 5) vorher = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(60, 20); } ui_schlafen(); laufen(40, 20); ui_wecken(); laufen(40, 20); }
     size_t nach = __sanitizer_get_current_allocated_bytes(); int t = 0; for (lv_timer_t *l = lv_timer_get_next(NULL); l; l = lv_timer_get_next(l)) t++;
     printf("        Speicher %zu, nach 20 Runden mehr %zu, Timer %d\n", vorher, nach, t); PRUEFE("kein Leck", nach <= vorher + 200);
     (void)texte; printf("%d Fehler\n", s_fehler); return s_fehler;

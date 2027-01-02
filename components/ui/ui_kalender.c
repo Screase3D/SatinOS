@@ -247,6 +247,30 @@ static void monat(lv_obj_t *k)
     }
 }
 
+void ui_monatsblatt(lv_obj_t *k, int x, int y, int w, int h)
+{
+    ui_zeit_t z;
+    ui_zeit(&z);
+    if (!z.stand) {
+        ui_text(k, x + 12, y + 20, &ui_figtree_400_18, UI_FARBE_TEXT_LEISE, "Die Uhr ist noch nicht gestellt");
+        return;
+    }
+    const int j = z.tm.tm_year + 1900, m = z.tm.tm_mon + 1, erster = wochentag(j, m, 1), tage = monatstage(j, m);
+    const int b = w / 7, zh = (h - 26) / ((erster + tage + 6) / 7), d = LV_MIN(40, zh);
+    uint32_t belegt = 0;
+    for (int i = 0; i < s_anzahl; i++) for (int t = 1; t <= tage; t++) if (am(&s_termine[i], j, m, t)) belegt |= 1u << t;
+    for (int i = 0; i < 7; i++) ui_text_breite(k, x + i * b, b, y + 10, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, UI_TAGE_KURZ[(i + 1) % 7], LV_TEXT_ALIGN_CENTER);
+    for (int t = 1; t <= tage; t++) {
+        const int p = erster + t - 1, tx = x + p % 7 * b, ty = y + 26 + p / 7 * zh + zh / 2;
+        const bool heute = t == z.tm.tm_mday;
+        char n[4];
+        if (heute) ui_flaeche(k, tx + (b - d) / 2, ty - d / 2, d, d, UI_AKZENT_SYSTEM, LV_OPA_COVER, d / 2);
+        snprintf(n, sizeof n, "%d", t);
+        ui_text_breite(k, tx, b, ty, &ui_figtree_600_18, heute ? UI_SCHRIFT_AUF_AKZENT : p % 7 > 4 ? UI_FARBE_TEXT_LEISE : UI_FARBE_TEXT, n, LV_TEXT_ALIGN_CENTER);
+        if (belegt >> t & 1) ui_flaeche(k, tx + b / 2 - 3, ty + 12, 6, 6, heute ? UI_SCHRIFT_AUF_AKZENT : UI_AKZENT_SYSTEM, LV_OPA_COVER, 3);
+    }
+}
+
 /* -- Termin bearbeiten -- */
 
 static termin_t s_entwurf;

@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "sys_meldung.h"
+#include "sys_werte.h"
 #include "sys_wlan.h"
 #include "ui_intern.h"
 
@@ -9,7 +10,7 @@ static lv_obj_t *(*const SEITEN[UI_BEREICHE])(void) = {
     [UI_START] = ui_startseite, [UI_APPS] = ui_apps, [UI_MITTEILUNGEN] = ui_mitteilungen, [UI_UHR] = ui_uhr, [UI_TOOLS] = ui_tools,
     [UI_EINSTELLUNGEN] = ui_einstellungen, [UI_SCHNELLZUGRIFF] = ui_schnellzugriff, [UI_KALENDER] = ui_kalender,
     [UI_AUFGABEN] = ui_aufgaben, [UI_NOTIZEN] = ui_notizen, [UI_RECHNER] = ui_rechner, [UI_MUSIK] = ui_musik,
-    [UI_REKORDER] = ui_rekorder, [UI_DATEIEN] = ui_dateien, [UI_RUHEMODUS] = ui_ruhemodus,
+    [UI_REKORDER] = ui_rekorder, [UI_DATEIEN] = ui_dateien, [UI_FOTOS] = ui_fotos, [UI_RUHEMODUS] = ui_ruhemodus,
     [UI_SPERRE] = ui_sperre, [UI_TERMINAL] = ui_terminal, [UI_SUCHE] = ui_suche,
 };
 static ui_bereich_t s_offen = UI_BEREICHE;
@@ -61,24 +62,41 @@ static void getippt(lv_event_t *e)
     else ui_oeffnen(b);
 }
 
+/* Vier Plätze in der Mitte belegt jeder selbst, 'x' bleibt frei */
+ui_bereich_t ui_leiste_platz(int i)
+{
+    static char s_platz[UI_LEISTE_FREI + 1];
+    if (i < 0 || !s_platz[0]) {
+        sys_wert_text("leiste", s_platz, sizeof s_platz);
+        if (strlen(s_platz) != UI_LEISTE_FREI) strcpy(s_platz, "uwfd");
+    }
+    return i < 0 ? UI_BEREICHE : ui_app_kennung(s_platz[i]);
+}
+
 void ui_leiste(lv_obj_t *seite, ui_bereich_t aktiv)
 {
-    static const struct { const lv_image_dsc_t *icon; int y; } knoepfe[UI_LEISTE] = {
-        { &ui_icon_home, 28 }, { &ui_icon_apps, 90 }, { &ui_icon_bell, 152 }, { &ui_icon_timer, 214 },
-        { &ui_icon_tools, 276 }, { &ui_icon_gear, 458 }, { &ui_icon_quick, 520 },
-    };
+    static const ui_bereich_t fest[] = { UI_START, UI_APPS, UI_MITTEILUNGEN, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF };
     lv_obj_t *leiste = ui_glas(seite, 16, 16, 76, 568, 28);
-    for (int i = 0; i < UI_LEISTE; i++) {
-        const bool an = i == (aktiv < UI_LEISTE ? aktiv : UI_APPS); /* alles andere kommt aus der App-Übersicht */
-        const int m = knoepfe[i].y + 26;
+    ui_bereich_t k[9];
+    bool da = false;
+    for (int i = 0; i < 9; i++) {
+        k[i] = i < 3 ? fest[i] : i < 3 + UI_LEISTE_FREI ? ui_leiste_platz(i - 3) : fest[i - UI_LEISTE_FREI];
+        da |= k[i] == aktiv;
+    }
+    if (!da) aktiv = UI_APPS; /* alles andere kommt aus der App-Übersicht */
+    for (int i = 0; i < 9; i++) {
+        if (k[i] == UI_BEREICHE) continue;
+        const bool an = k[i] == aktiv;
+        const int y = 26 + i * 62, m = y + 26;
+        const lv_image_dsc_t *icon = k[i] == UI_START ? &ui_icon_home : k[i] == UI_APPS ? &ui_icon_apps : k[i] == UI_SCHNELLZUGRIFF ? &ui_icon_quick : ui_app(k[i])->icon;
         if (an) ui_icon(leiste, 54, m, &ui_icon_leuchten, UI_AKZENT_SYSTEM);
-        lv_obj_t *k = ui_flaeche(leiste, 28, knoepfe[i].y, 52, 52, an ? UI_AKZENT_SYSTEM : 0xFFFFFF, an ? LV_OPA_COVER : LV_OPA_TRANSP, 18);
-        if (!an) lv_obj_set_style_bg_opa(k, 31, LV_STATE_PRESSED);
-        ui_icon(k, 54, m, knoepfe[i].icon, an ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT);
-        lv_obj_set_ext_click_area(k, 5);
-        ui_bei_tipp(k, getippt, (void *)(intptr_t)i);
-        if (i == UI_MITTEILUNGEN) {
-            merken(&s_punkt, ui_flaeche(k, 62, m - 15, 10, 10, UI_AKZENT_GAMING, LV_OPA_COVER, 5));
+        lv_obj_t *o = ui_flaeche(leiste, 28, y, 52, 52, an ? UI_AKZENT_SYSTEM : 0xFFFFFF, an ? LV_OPA_COVER : LV_OPA_TRANSP, 18);
+        if (!an) lv_obj_set_style_bg_opa(o, 31, LV_STATE_PRESSED);
+        ui_icon(o, 54, m, icon, an ? UI_SCHRIFT_AUF_AKZENT : UI_FARBE_TEXT);
+        lv_obj_set_ext_click_area(o, 5);
+        ui_bei_tipp(o, getippt, (void *)(intptr_t)k[i]);
+        if (k[i] == UI_MITTEILUNGEN) {
+            merken(&s_punkt, ui_flaeche(o, 62, m - 15, 10, 10, UI_AKZENT_GAMING, LV_OPA_COVER, 5));
             lv_obj_add_flag(s_punkt, LV_OBJ_FLAG_HIDDEN);
         }
     }

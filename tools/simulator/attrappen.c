@@ -11,6 +11,7 @@
 #include "sys_netz.h"
 #include "sys_pin.h"
 #include "sys_speicher.h"
+#include "sys_lader.h"
 #include "sys_meldung.h"
 #include "sys_protokoll.h"
 #include "sys_test.h"
@@ -31,8 +32,8 @@ void board_touch_melden(int x, int y, bool l) { s_fq[s_fb++ % 400] = (board_fing
 void finger_roh(int x, int y, bool l) { x += s_daneben_x; y += s_daneben_y; board_touch_melden((x * s_eich.mx + s_eich.vx * 100 + 500) / 1000, (y * s_eich.my + s_eich.vy * 100 + 500) / 1000, l); }
 int board_i2c_suchen(uint8_t *a, int n) { a[0] = 0x2F; a[1] = 0x5D; return 2; }
 void esp_restart(void) { s_neustart = true; }
-static struct { char k[16]; int w; char t[100]; } s_w[64]; static int s_wn;
-static int platz(const char *k) { for (int i = 0; i < s_wn; i++) if (!strcmp(s_w[i].k, k)) return i; if (strlen(k) > 15 || s_wn == 64) { printf("FEHLER Schluessel %s\n", k); abort(); } strcpy(s_w[s_wn].k, k); return s_wn++; }
+static struct { char k[16]; int w; char t[100]; } s_w[96]; static int s_wn;
+static int platz(const char *k) { for (int i = 0; i < s_wn; i++) if (!strcmp(s_w[i].k, k)) return i; if (strlen(k) > 15 || s_wn == 96) { printf("FEHLER Schluessel %s\n", k); abort(); } strcpy(s_w[s_wn].k, k); return s_wn++; }
 int sys_wert(const char *k, int std) { for (int i = 0; i < s_wn; i++) if (!strcmp(s_w[i].k, k)) return s_w[i].w; return std; }
 void sys_wert_setzen(const char *k, int w) { s_w[platz(k)].w = w; }
 void sys_wert_text(const char *k, char *z, size_t n) { z[0] = 0; for (int i = 0; i < s_wn; i++) if (!strcmp(s_w[i].k, k)) strlcpy(z, s_w[i].t, n); }
@@ -57,7 +58,16 @@ static char s_pin[8]; bool sys_pin_da(void) { return s_pin[0]; } bool sys_pin_st
 const char *sys_pfad_daten(void) { return "fs/daten"; } const char *sys_pfad_sd(void) { return "fs/sd"; }
 bool sys_daten_da(void) { return true; } bool sys_sd_da(void) { return s_sd_da; } bool sys_sd_suchen(void) { return s_sd_da; } void sys_sd_auswerfen(void) { s_sd_da = false; }
 bool sys_speicher_platz(bool sd, uint64_t *b, uint64_t *g) { if (sd && !s_sd_da) return false; *g = sd ? 31900000000 : 3932160; *b = sd ? 9100000000 : 524288; return true; }
-bool sys_speicher_arbeit(sys_arbeit_t w, const char *v, const char *n) { if (w == SYS_KOPIEREN) { sys_datei_kopieren(v, n); sys_melden(SYS_MELDUNG_SPEICHER, "Kopiert", n); } return true; }
+bool s_arbeit_lang; static sys_arbeit_stand_t s_arb; static char *s_arb_liste, s_arb_ziel[360]; /* lang: läuft weiter, bis arbeit_fertig() kommt */
+void arbeit_fertig(void) { static const char *const w[] = { "Kopiert", "Verschoben", "Gelöscht" }; const char *f = sys_dateien_arbeit(s_arb.was, s_arb_liste, s_arb_ziel, 1 << 30, &s_arb); free(s_arb_liste); s_arb_liste = NULL; s_arb.laeuft = false; sys_melden(SYS_MELDUNG_SPEICHER, f ? "Nicht fertig geworden" : w[s_arb.was], f ? f : s_arb.name); }
+bool sys_speicher_arbeit(sys_arbeit_t w, char *l, const char *z) { if (w >= SYS_SICHERN) return true; if (s_arb.laeuft) { free(l); return false; } s_arb = (sys_arbeit_stand_t){ .laeuft = true, .was = w }; s_arb_liste = l; strlcpy(s_arb_ziel, z ? z : "", 360); if (!s_arbeit_lang) arbeit_fertig(); else { s_arb.stueck = 3; s_arb.nr = 2; s_arb.fertig = 45; s_arb.alle = 100; strcpy(s_arb.name, "Urlaub am Meer.jpg"); } return true; }
+bool sys_wlan_passwort(const char *n, char z[65]) { strcpy(z, "ge;heim"); return true; }
+void sys_speicher_stand(sys_arbeit_stand_t *z) { *z = s_arb; } void sys_speicher_abbrechen(void) { s_arb.halt = true; }
+/* Lader: rechnet sofort, liefert aber erst beim nächsten Nachsehen. Die Zahl sagt, wie viele Aufträge liefen. */
+static bool s_lad_da; static sys_bild_t s_lad_b; static sys_bild_fehler_t s_lad_f; int s_lader_zahl; bool s_lader_eng;
+bool sys_lader_start(const sys_auftrag_t *a) { if (s_lad_da) return false; sys_auftrag_t k = *a; s_lader_zahl++; if (s_lader_eng) { s_lad_f = SYS_BILD_SPEICHER; s_lad_b = (sys_bild_t){ 0 }; s_lader_eng = false; } else s_lad_f = sys_lader_arbeit(&k, &s_lad_b); return s_lad_da = true; }
+bool sys_lader_holen(sys_bild_fehler_t *f, sys_bild_t *b) { if (!s_lad_da) return false; *f = s_lad_f; *b = s_lad_b; s_lad_da = false; return true; }
+void sys_lader_abbrechen(bool w) { if (s_lad_da && s_lad_f == SYS_BILD_OK && s_lad_b.punkte) { free(s_lad_b.punkte); s_lad_b = (sys_bild_t){ 0 }; s_lad_f = SYS_BILD_ABGEBROCHEN; } }
 void sys_werkszustand(void) {}
 int s_laut_ = 45; void sys_ton(sys_ton_t t) { s_ton_zuletzt = t; } void sys_ton_stopp(void) { s_ton_stopps++; } int sys_ton_laut(void) { return s_laut_; } void sys_ton_laut_setzen(int p) { s_laut_ = p; }
 sys_musik_stand_t s_mu = { .stelle = -1, .anzahl = 57, .liste_nr = 1 };

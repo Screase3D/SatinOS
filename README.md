@@ -27,8 +27,8 @@ apps and settings, and a companion for the PC over USB and Wi-Fi (second screen,
 | ![Quick settings](docs/bilder/schnell.jpg) | ![Tools](docs/bilder/tools.jpg) |
 | **Access from a browser** | **Terminal** |
 | ![Browser access](docs/bilder/browser.jpg) | ![Terminal](docs/bilder/terminal.jpg) |
-| **Search** | |
-| ![Search](docs/bilder/suche.jpg) | |
+| **Search** | **Controlling the PC** |
+| ![Search](docs/bilder/suche.jpg) | ![Controlling the PC](docs/bilder/pc_steuern.jpg) |
 
 ## What is here
 

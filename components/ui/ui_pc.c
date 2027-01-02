@@ -14,6 +14,7 @@ static sys_pc_stand_t s_st;
 static bool s_voll; /* der Bildschirm des PCs ist zu sehen */
 static bool s_pult; /* die Seite zum Steuern */
 static bool s_liegt; /* ein Finger bedient gerade den PC */
+static lv_point_t s_wo; /* zuletzt */
 
 static void wuenschen(bool bild)
 {
@@ -23,7 +24,7 @@ static void wuenschen(bool bild)
 static void weg(lv_event_t *e)
 {
     const ui_bereich_t o = ui_offen();
-    if (s_liegt) sys_pc_finger(SYS_PC_HOCH, 0, 0, sys_wert("pc_tippen", 1) == 2);
+    if (s_liegt) sys_pc_finger(SYS_PC_HOCH, s_wo.x, s_wo.y, sys_wert("pc_tippen", 1) == 2);
     s_liegt = false;
     if (o != UI_PC && o != UI_RUHEMODUS && o != UI_SPERRE) s_pult = false;
     if (o == UI_PC && s_voll) return; /* nur neu gezeichnet */
@@ -448,26 +449,29 @@ static void bild_takt(lv_timer_t *t)
 
 static void finger(lv_event_t *e)
 {
-    static bool vom_rand, geschluckt;
-    static int start_y;
+    static bool vom_rand;
+    static lv_point_t start;
     const lv_event_code_t c = lv_event_get_code(e);
     const int art = tippen();
     lv_point_t p;
     lv_indev_get_point(lv_indev_active(), &p);
+    s_wo = p;
     if (c == LV_EVENT_PRESSED) {
         const bool offen = !lv_obj_has_flag(s_tafeln, LV_OBJ_FLAG_HIDDEN);
-        start_y = p.y;
+        start = p;
         vom_rand = art && !offen && p.y < RAND_OBEN;
-        geschluckt = offen || !art || !s_da;
-        if (geschluckt) tafeln(!offen);
+        if (offen || !art || !s_da) tafeln(!offen);
         else if (!vom_rand) sys_pc_finger(SYS_PC_RUNTER, p.x, p.y, art == 2), s_liegt = true;
     } else if (c == LV_EVENT_PRESSING) {
-        if (vom_rand && p.y - start_y > 50) {
+        if (vom_rand && p.y - start.y > 50) {
             vom_rand = false;
             tafeln(true);
         } else if (s_liegt) {
             sys_pc_finger(SYS_PC_BEWEGT, p.x, p.y, art == 2);
         }
+    } else if (vom_rand) { /* doch kein Wisch, dort oben sitzen die Knöpfe maximierter Fenster */
+        vom_rand = false;
+        if (c == LV_EVENT_RELEASED && LV_ABS(p.x - start.x) < 30) sys_pc_finger(SYS_PC_RUNTER, start.x, start.y, art == 2), sys_pc_finger(SYS_PC_HOCH, start.x, start.y, art == 2);
     } else if (s_liegt) { /* losgelassen */
         sys_pc_finger(SYS_PC_HOCH, p.x, p.y, art == 2);
         s_liegt = false;

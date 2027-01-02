@@ -5,6 +5,7 @@
 #include <math.h>
 #include "board.h"
 #include "attrappen.h"
+#include "board_bild.h"
 #include "sys_werte.h"
 #include "sys_zeit.h"
 #include "sys_netz.h"
@@ -19,7 +20,7 @@ time_t time(time_t *t) { if (t) *t = s_jetzt; return s_jetzt; }
 int64_t esp_timer_get_time(void) { return s_tick * 1000LL + 1; }
 bool board_lvgl_lock(int t) { return true; } void board_lvgl_unlock(void) {} bool board_touch_ok(void) { return true; }
 esp_err_t board_backlight_set(int p) { s_licht = p; return 0; }
-esp_err_t board_drehen(bool k) { return 0; }
+long s_ppa_zeilen; esp_err_t board_drehen(bool k) { return board_bild_drehen(k); }
 /* Wie am Gerät: der Baustein meldet 5 px zu weit rechts und 3 px zu tief, die Eichung zieht es wieder ab */
 int s_daneben_x = 5, s_daneben_y = 3; static board_eichung_t s_eich = BOARD_EICHUNG_WERK; static board_finger_t s_fq[400]; static int s_fv, s_fb;
 void board_touch_eichen(const board_eichung_t *e) { s_eich = *e; }

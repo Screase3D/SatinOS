@@ -12,7 +12,6 @@ static const ui_app_t APPS[UI_BEREICHE] = {
     [UI_DATEIEN] = { "Dateien", &ui_icon_file, &ui_icon_file_g, UI_AKZENT_BILDSCHIRM },
     [UI_TOOLS] = { "Tools", &ui_icon_tools, &ui_icon_tools_g, UI_AKZENT_TOOLS },
     [UI_MITTEILUNGEN] = { "Mitteilungen", &ui_icon_bell, &ui_icon_bell_g, 0xB79BFF },
-    [UI_UPDATES] = { "Updates", &ui_icon_neu, &ui_icon_neu_g, UI_AKZENT_TOOLS },
     [UI_TERMINAL] = { "Terminal", &ui_icon_terminal, &ui_icon_terminal_g, 0xB4C2CC },
     [UI_EINSTELLUNGEN] = { "Einstellungen", &ui_icon_gear, &ui_icon_gear_g, 0xB4C2CC },
 };

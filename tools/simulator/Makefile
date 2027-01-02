@@ -6,11 +6,11 @@ PYTHON ?= python3
 S := -O1 -g -fsanitize=address,undefined -D_GNU_SOURCE
 L := -DLV_CONF_SKIP -DLV_USE_QRCODE=1 -DLV_COLOR_DEPTH=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB -DLV_STDLIB_CLIB=1
 W := -Wall -Wextra -Werror -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers
-I := -Iinc -I$(R)/components/ui/include -I$(R)/components/ui/assets -I$(R)/components/ui -I$(R)/components/board/include -I$(R)/components/system/include
+I := -Iinc -I$(R)/components/ui/include -I$(R)/components/ui/assets -I$(R)/components/ui -I$(R)/components/board -I$(R)/components/board/include -I$(R)/components/system/include
 Q := $(filter-out %flackertest.c,$(wildcard $(R)/components/ui/*.c)) $(wildcard $(R)/components/ui/assets/*.c) \
-     $(R)/components/system/sys_meldung.c $(R)/components/system/sys_datei.c $(R)/components/system/sys_vt.c attrappen.c sim.c
+     $(R)/components/system/sys_meldung.c $(R)/components/system/sys_datei.c $(R)/components/system/sys_vt.c $(R)/components/board/board_bild.c attrappen.c sim.c
 O := $(patsubst %.c,bau/o/%.o,$(notdir $(Q)))
-VPATH := $(R)/components/ui:$(R)/components/ui/assets:$(R)/components/system:.
+VPATH := $(R)/components/ui:$(R)/components/ui/assets:$(R)/components/system:$(R)/components/board:.
 export ASAN_OPTIONS := detect_leaks=0
 
 pruefen: streng oberflaeche ton

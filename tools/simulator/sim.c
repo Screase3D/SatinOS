@@ -5,15 +5,18 @@ size_t __sanitizer_get_current_allocated_bytes(void);
 #include <string.h>
 #include <unistd.h>
 #include "attrappen.h"
+#include "board.h"
+#include "board_bild.h"
+#include "driver/ppa.h"
 #include "sys_werte.h"
 #include "sys_meldung.h"
 #include "sys_speicher.h"
 #include "ui.h"
 #include "ui_intern.h"
 static uint32_t tick(void) { return s_tick; }
-static uint16_t s_px[1024 * 600];
+static uint16_t s_fb[2][1024 * 600] __attribute__((aligned(128))); static const uint16_t *s_px = s_fb[0]; /* was gerade zu sehen ist */
 static long s_gezeichnet;
-static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *p) { s_gezeichnet += lv_area_get_size(a); lv_display_flush_ready(d); }
+static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *p) { s_gezeichnet += lv_area_get_size(a); if (lv_display_flush_is_last(d)) s_px = (const uint16_t *)p; lv_display_flush_ready(d); } /* wie esp_lvgl_port */
 static lv_point_t s_p; static bool s_druck;
 static void lies(void) { while (finger_wartet()) lv_indev_read(lv_indev_get_next(NULL)); }
 static void laufen(long ms, int schritt) { for (long t = 0; t < ms; t += schritt) { s_tick += schritt; s_ms += schritt; while (s_ms >= 1000) { s_ms -= 1000; s_jetzt++; } if (s_druck) finger_roh(s_p.x, s_p.y, true); lies(); lv_timer_handler(); } }
@@ -47,8 +50,8 @@ int main(int argc, char **argv)
     lv_init(); lv_tick_set_cb(tick);
     lv_display_t *d = lv_display_create(1024, 600);
     lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565);
-    lv_display_set_buffers(d, s_px, NULL, sizeof s_px, LV_DISPLAY_RENDER_MODE_DIRECT);
-    lv_display_set_flush_cb(d, flush);
+    lv_display_set_buffers(d, s_fb[0], s_fb[1], sizeof s_fb[0], LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(d, flush); board_bild_start(d, s_fb[0], s_fb[1]);
     sys_meldung_start(); sys_melden(SYS_MELDUNG_SYSTEM, "Nach einem Fehler neu gestartet", "x");
     s_wl.zustand = SYS_WLAN_STARTET;
     PRUEFE("Start", ui_starten() == ESP_OK);
@@ -61,8 +64,8 @@ int main(int argc, char **argv)
     tipp("Weiter"); laufen(300, 50); tipp("Weiter"); laufen(300, 50); bild("ein_6"); tipp("Los geht's"); laufen(300, 50); PRUEFE("fertig", sys_wert("eingerichtet", 0) == 1 && ui_offen() == UI_START);
     s_jetzt = um(2027, 1, 1, 13, 52, 0); laufen(2000, 50);
     PRUEFE("Uhr gestellt", da("13:52") && da("Freitag, 1. Januar"));
-    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "updates", "server_leer" };
-    for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
+    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "server_leer" };
+    for (int i = 0; i < 15; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
 
     /* Suche */
     if (system("mkdir -p fs/daten/notizen fs/sd/Fotos && printf 'Einkauf\nMilch und Brötchen' > fs/daten/notizen/00007.txt && touch 'fs/sd/Fotos/Übersicht Küche.jpg'")) return 1;
@@ -97,6 +100,12 @@ int main(int argc, char **argv)
     tippen(966, 242); laufen(100, 20); PRUEFE("Verlauf gespeichert", !access("fs/sd/SatinOS/Terminal 1.txt", 0)); laufen(3000, 50);
     strcpy(s_term.meldung, "Verbindung verloren"); s_term.zustand = SYS_TERM_ENDE; laufen(100, 20); bild("term_ende"); tipp("Neu verbinden"); laufen(50, 10); tasten("geheim"); tipp("Verbinden"); s_term.zustand = SYS_TERM_LAEUFT; laufen(100, 20); tippen(966, 50); laufen(50, 10); bild("term_trennen"); tipp("Trennen"); laufen(200, 20); PRUEFE("zurück zur Auswahl", da("Neuer Server"));
     { ui_oeffnen(UI_START); laufen(500, 50); size_t vor = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 20; i++) { ui_oeffnen(UI_TERMINAL); laufen(60, 20); ui_befehle(); laufen(60, 20); ui_oeffnen(UI_START); laufen(60, 20); } laufen(500, 50); size_t nach = __sanitizer_get_current_allocated_bytes(); printf("        Terminal: %zd Byte mehr\n", nach - vor); PRUEFE("Terminal ohne Leck", nach < vor + 4000); }
+
+    /* Bild drehen: was zu sehen ist, muss zu jeder Zeit genau das gedrehte aufrechte Bild sein */
+    { ui_oeffnen(UI_UHR); laufen(500, 50); static uint16_t v[1024 * 600]; lv_refr_now(NULL); memcpy(v, s_px, sizeof v); PRUEFE("aufrecht", board_framebuffer() == s_px); board_drehen(true); int falsch = 0; s_ppa_zeilen = 0;
+      for (int i = 0; i < 60; i++) { if (i == 15) ui_oeffnen(UI_RECHNER); if (i == 30) ui_oeffnen(UI_START); if (i == 45) ui_hinweis("Drehtest"); laufen(40, 20); const uint16_t *f = board_framebuffer(); for (int j = 0; j < 1024 * 600; j++) falsch += f[j] != s_px[1024 * 600 - 1 - j]; }
+      PRUEFE("gedreht", !falsch && board_framebuffer() != s_px); laufen(5000, 50); s_ppa_zeilen = 0; laufen(5000, 50); printf("        gedreht im Leerlauf: %ld Zeilen/s\n", s_ppa_zeilen / 5); bild("gedreht");
+      ui_oeffnen(UI_UHR); laufen(500, 50); board_drehen(false); laufen(100, 20); PRUEFE("wieder aufrecht", !memcmp(v, s_px, sizeof v) && board_framebuffer() == s_px); ui_oeffnen(UI_RECHNER); laufen(100, 20); ui_oeffnen(UI_UHR); laufen(500, 50); PRUEFE("bleibt aufrecht", !memcmp(v, s_px, sizeof v)); }
 
     /* Aufgaben */
     ui_oeffnen(UI_AUFGABEN); laufen(100, 20); tipp("Neue Aufgabe"); laufen(50, 10); tasten("Milch holen"); bild("eingabe"); tipp("Fertig");
@@ -171,6 +180,10 @@ ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(4
     static const char *const b[] = { "WLAN", "Anzeige", "Ruhemodus", "Design", "Ton", "Wecker", "Mitteilungen", "Bedienung", "Datum und Zeit", "Sicherheit", "Speicher", "System" };
     sys_wert_setzen("abend", 1); ui_licht_werte();
     for (int i = 0; i < 12; i++) { ui_einstellungen_bereich(b[i]); ui_oeffnen(UI_EINSTELLUNGEN); laufen(100, 20); char f[20]; snprintf(f, sizeof f, "e%d", i); bild(f); }
+    /* Updates stehen in der rechten Karte, die Bereiche links bleiben */
+    ui_einstellungen_bereich("Speicher"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("Updates"); laufen(50, 10); bild("updates"); PRUEFE("Updates in den Einstellungen", ui_offen() == UI_EINSTELLUNGEN && da("Täglich suchen") && da("Speicher"));
+    s_up = (sys_update_stand_t){ .zustand = SYS_UPDATE_VERFUEGBAR, .version = "0.5.0-beta.1", .vorab = true, .groesse = 3312345, .notizen = { "Fotos: Bilder von der SD-Karte ansehen, vergrößern und als Hintergrund nehmen", "Dateien: Ordner anlegen, verschieben, mehrere auf einmal", "Startseite und Ruhemodus nach Wunsch", "Bild drehen dreht jetzt auch das Bild" } };
+    laufen(400, 50); bild("updates_neu"); PRUEFE("Neuigkeiten", da("Installieren") && da("3,3 MB, signiert")); s_up.zustand = SYS_UPDATE_LAEDT; s_up.prozent = 40; laufen(400, 50); s_up.prozent = 61; laufen(400, 50); bild("updates_laedt"); PRUEFE("Prozent", da("61 %")); s_up = (sys_update_stand_t){ .zustand = SYS_UPDATE_FEHLER, .fehler = "GitHub antwortet nicht" }; laufen(400, 50); PRUEFE("Fehler steht da", da("GitHub antwortet nicht")); s_up = (sys_update_stand_t){ 0 };
     ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); ziehen(200, 500, 200, 150); tipp("System"); laufen(50, 10); PRUEFE("System unten in der Liste", da("Werkseinstellungen")); ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10);
     ziehen(200, 500, 200, 200); bild("e_gerollt"); ziehen(200, 200, 200, 500);
     ui_einstellungen_bereich("Anzeige"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); { const time_t alt = s_jetzt; s_jetzt = um(2027, 1, 4, 21, 0, 0); laufen(1100, 50); PRUEFE("abends 25 %", s_licht == 25 && ui_helligkeit() == 25); ui_helligkeit_setzen(35, true); PRUEFE("Tageswert bleibt", sys_wert("helligkeit", 60) == 60 && sys_wert("abend_hell", 0) == 35); s_jetzt = um(2027, 1, 5, 8, 0, 0); laufen(1100, 50); PRUEFE("tags wieder hell", s_licht == 60); s_jetzt = alt; laufen(1100, 50); sys_wert_setzen("abend", 0); ui_licht_werte(); }

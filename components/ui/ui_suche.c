@@ -99,7 +99,7 @@ static void festes(void)
         { UI_TERMINAL, "ssh seriell uart konsole server" }, { UI_TOOLS, "werkzeuge" }, { UI_MITTEILUNGEN, "nachrichten hinweise" },
     };
     for (int b = 0; b < UI_BEREICHE; b++) {
-        const ui_app_t *a = b == UI_UPDATES ? NULL : ui_app(b); /* steht schon bei den Einstellungen */
+        const ui_app_t *a = ui_app(b);
         const char *auch = "";
         for (size_t i = 0; i < sizeof AUCH / sizeof *AUCH; i++) if (AUCH[i].app == b) auch = AUCH[i].auch;
         if (a) dazu(A_APP, b, a->name, "App", auch);

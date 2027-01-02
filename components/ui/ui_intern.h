@@ -124,7 +124,7 @@ void ui_liste_zeigen(lv_obj_t *liste, int nr);     /* hinrollen */
 
 typedef enum {
     UI_START, UI_APPS, UI_MITTEILUNGEN, UI_UHR, UI_TOOLS, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF, UI_LEISTE, /* Knöpfe der Leiste */
-    UI_KALENDER = UI_LEISTE, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_UPDATES, UI_TERMINAL, UI_SUCHE,
+    UI_KALENDER = UI_LEISTE, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_TERMINAL, UI_SUCHE,
     UI_RUHEMODUS, UI_SPERRE, UI_BEREICHE
 } ui_bereich_t;
 
@@ -157,12 +157,14 @@ lv_obj_t *ui_rechner(void);
 lv_obj_t *ui_musik(void);
 lv_obj_t *ui_rekorder(void);
 lv_obj_t *ui_dateien(void);
-lv_obj_t *ui_updates(void);
 lv_obj_t *ui_terminal(void);
 lv_obj_t *ui_suche(void);
 lv_obj_t *ui_ruhemodus(void);
 void ui_flackertest(void); /* nur mit CONFIG_SATINOS_ENTWICKLUNG */
 void ui_einstellungen_bereich(const char *name); /* welcher Bereich beim Öffnen gewählt ist */
+/* Version und Fortschritt ab y, liefert das Ende. Der Takt meldet, wenn alles neu gebaut werden muss. */
+int ui_updates_oben(lv_obj_t *feld, int y);
+bool ui_updates_takt(void);
 void ui_einrichten(bool an);   /* Ersteinrichtung, Schritt für Schritt auf der Seite der Einstellungen */
 
 /* ---- Licht, Ruhemodus, Sperre (ui_ruhemodus.c, ui_sperre.c) ---- */

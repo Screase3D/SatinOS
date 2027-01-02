@@ -29,7 +29,7 @@ static lv_obj_t *s_karte, *s_feld, *s_nav[BEREICHE], *s_hinweis, *s_lebt[2];
 static sys_wlan_stand_t s_wlan;
 static char s_netz[33];      /* Netz, für das gerade ein Passwort eingegeben wird */
 static uint32_t s_suche_nr;
-static int s_zeilen;
+static int s_zeilen, s_oben;  /* Zahl der Zeilen, y der ersten */
 static const char *s_sprung;  /* Zeile, die die Suche gefunden hat */
 static lv_obj_t *s_ziel;
 static int s_schritt = -1;    /* der Ersteinrichtung, -1 sonst */
@@ -52,7 +52,7 @@ static lv_obj_t *s_grund; /* Fläche der letzten Zeile */
 
 static int zeile(const char *name, const char *hinweis, lv_obj_t **hinweis_label)
 {
-    const int y = 88 + s_zeilen * ZEILE, mitte = y + ZEILE / 2;
+    const int y = s_oben + s_zeilen * ZEILE, mitte = y + ZEILE / 2;
     s_grund = ui_flaeche(s_feld, 428, y + 3, 566, ZEILE - 5, 0xFFFFFF, LV_OPA_TRANSP, 18);
     if (s_sprung && !strcmp(s_sprung, name)) {
         s_ziel = s_grund;
@@ -555,7 +555,7 @@ static void sicherheit_zeilen(void)
         ui_schritte(s_feld, RECHTS, zeile("Sperren", "gerechnet ab Beginn des Ruhemodus", NULL), 250, sys_wert("sperr_nach", 0), 0, 30, 5, false, sperr_text, zahl_neu, (void *)&nach);
         aktion(zeile("PIN entfernen", NULL, NULL), "Entfernen", pin_weg);
     }
-    lv_obj_t *l = ui_text(s_feld, 441, 88 + s_zeilen * ZEILE + 30, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE,
+    lv_obj_t *l = ui_text(s_feld, 441, s_oben + s_zeilen * ZEILE + 30, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE,
                           "Die PIN hält neugierige Blicke ab. Die Daten selbst sind nicht verschlüsselt. Wer das Gerät öffnet und den "
                           "Speicher ausliest, kommt an sie heran.");
     lv_obj_set_width(l, 540);
@@ -606,6 +606,40 @@ static void speicher_zeilen(void)
     aktion(zeile("Auswerfen", "vor dem Herausziehen", NULL), "Auswerfen", auswerfen);
     aktion(zeile("Sicherung", "Notizen, Termine, Aufgaben und Wecker", NULL), "Erstellen", sichern);
     if (sys_sicherung_da()) aktion(zeile("Wiederherstellen", "aus der Sicherung auf der SD-Karte", NULL), "Zurückholen", zurueck);
+}
+
+/* ---- Updates ---- */
+
+static void kanal(lv_event_t *e)
+{
+    sys_update_stand_t u;
+    sys_wert_setzen("beta", (intptr_t)lv_event_get_param(e));
+    sys_update_stand(&u);
+    if (u.zustand != SYS_UPDATE_LAEDT && u.zustand != SYS_UPDATE_PRUEFT && u.zustand != SYS_UPDATE_BEREIT) sys_update_suchen();
+}
+static void alte_version(void) { sys_update_zurueck(); }
+static void alte_version_fragen(lv_event_t *e)
+{
+    ui_frage("Zur vorherigen Version?", "Das Display startet neu. Notizen und Einstellungen bleiben.", "Zurückkehren", alte_version);
+}
+
+static void update_zeilen(void)
+{
+    static const ziel_t taeglich = { "taeglich", NULL }, nachts = { "nachts", NULL };
+    static const char *const kanaele[] = { "Stabil", "Beta" };
+    char v[40], z[120];
+    s_oben = ui_updates_oben(s_feld, 88);
+    ui_auswahl_rechts(s_feld, RECHTS, zeile("Kanal", "Beta bekommt Neues früher", NULL), kanaele, 2, sys_wert("beta", 0), kanal);
+    schalter("Täglich suchen", "meldet sich, wenn es etwas Neues gibt", 1, &taeglich);
+    schalter("Nachts installieren", "gegen 3 Uhr, startet dabei neu", 0, &nachts);
+    const bool vorherige = sys_update_vorherige(v, sizeof v);
+    if (vorherige) {
+        snprintf(z, sizeof z, "%s liegt noch bereit", v);
+        aktion(zeile("Vorherige Version", z, NULL), "Zurückkehren", alte_version_fragen);
+    }
+    if (sys_update_gescheitert(v, sizeof v)) snprintf(z, sizeof z, "Version %s ist nicht gestartet, deshalb läuft wieder diese.", v);
+    else snprintf(z, sizeof z, "Startet eine neue Version nicht, kehrt das Display von selbst zur alten zurück.");
+    lv_obj_set_width(ui_text(s_feld, 441, s_oben + s_zeilen * ZEILE + 30, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, z), 540);
 }
 
 /* ---- System ---- */
@@ -767,7 +801,8 @@ static const ui_einstellung_t EINSTELLUNG[] = {
     { "Automatisch groß", "Bedienung", "großbuchstaben tastatur" }, { "Tastentöne", "Bedienung", "klicken ton" },
     { "Automatisch", "Datum und Zeit", "uhrzeit datum internet ntp uhr stellen" }, { "Zeitzone", "Datum und Zeit", "sommerzeit uhrzeit land" },
     { "PIN", "Sicherheit", "sperre code passwort schutz" }, { "Interner Speicher", "Speicher", "platz frei belegt" },
-    { "SD-Karte", "Speicher", "auswerfen sicherung wiederherstellen backup karte" }, { "Updates", "Updates", "version aktualisieren beta" },
+    { "SD-Karte", "Speicher", "auswerfen sicherung wiederherstellen backup karte" }, { "Kanal", "Updates", "updates version aktualisieren beta stabil" }, { "Täglich suchen", "Updates", "updates automatisch" },
+    { "Nachts installieren", "Updates", "updates automatisch" },
     { "Gerätename", "System", "hostname netzwerk name" }, { "Läuft seit", "System", "laufzeit neustart uptime" },
     { "Ersteinrichtung", "System", "assistent willkommen" }, { "Neu starten", "System", "reboot neustart" },
     { "Werkseinstellungen", "System", "zurücksetzen löschen reset" },
@@ -779,7 +814,7 @@ void ui_einstellung_oeffnen(int i)
     ui_einrichten(false);
     ui_einstellungen_bereich(EINSTELLUNG[i].bereich);
     s_sprung = EINSTELLUNG[i].name;
-    ui_oeffnen(s_bereich == B_UPDATES ? UI_UPDATES : UI_EINSTELLUNGEN);
+    ui_oeffnen(UI_EINSTELLUNGEN);
     s_sprung = NULL;
 }
 
@@ -788,10 +823,11 @@ void ui_einstellung_oeffnen(int i)
 static void karte_fuellen(void)
 {
     static void (*const fuellen[BEREICHE])(void) = { wlan_zeilen, anzeige_zeilen, ruhe_zeilen, design_zeilen, ton_zeilen, wecker_zeilen, meldungen_zeilen,
-                                                     bedienung_zeilen, zeit_zeilen, sicherheit_zeilen, speicher_zeilen, NULL, system_zeilen };
+                                                     bedienung_zeilen, zeit_zeilen, sicherheit_zeilen, speicher_zeilen, update_zeilen, system_zeilen };
     lv_obj_clean(s_karte);
     s_hinweis = s_lebt[0] = s_lebt[1] = NULL;
     s_zeilen = 0;
+    s_oben = 88;
     sys_wlan_stand(&s_wlan);
     s_suche_nr = s_wlan.suche_nr;
     for (int i = 0; i < (s_schritt < 0 ? BEREICHE : SCHRITTE); i++) {
@@ -821,6 +857,7 @@ static void karte_fuellen(void)
 static void nachsehen(lv_timer_t *t)
 {
     sys_wlan_stand_t n;
+    if (s_bereich == B_UPDATES && s_schritt < 0 && ui_updates_takt()) karte_fuellen();
     if (s_bereich != B_WLAN) return;
     sys_wlan_stand(&n);
     const bool anders = n.zustand != s_wlan.zustand || n.fehler != s_wlan.fehler || strcmp(n.name, s_wlan.name) ||
@@ -841,10 +878,6 @@ static void bereich_getippt(lv_event_t *e)
     if (s_schritt >= 0) {
         schritt_gehen(b);
         ui_neu_zeichnen();
-        return;
-    }
-    if (b == B_UPDATES) {
-        ui_oeffnen(UI_UPDATES);
         return;
     }
     s_bereich = b;
@@ -872,7 +905,10 @@ lv_obj_t *ui_einstellungen(void)
     ui_seite_fertig(s);
     karte_fuellen();
     lv_obj_update_layout(nav);
-    lv_obj_scroll_to_view(s_nav[einrichtung ? s_schritt : s_bereich], LV_ANIM_OFF);
+    /* Der Nachbar soll auch zu sehen sein, damit klar ist, dass es weitergeht */
+    const int hier = einrichtung ? s_schritt : s_bereich, letzter = (einrichtung ? SCHRITTE : BEREICHE) - 1;
+    lv_obj_scroll_to_view(s_nav[LV_MIN(hier + 1, letzter)], LV_ANIM_OFF);
+    lv_obj_scroll_to_view(s_nav[hier], LV_ANIM_OFF);
     ui_seite_takt(s, nachsehen, 300);
     return s;
 }

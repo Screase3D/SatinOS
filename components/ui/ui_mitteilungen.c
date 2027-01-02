@@ -46,7 +46,10 @@ static void getippt(int nr, ui_teil_t teil)
         return;
     }
     switch (s_m[nr].art) {
-    case SYS_MELDUNG_UPDATE: ui_oeffnen(UI_UPDATES); break;
+    case SYS_MELDUNG_UPDATE:
+        ui_einstellungen_bereich("Updates");
+        ui_oeffnen(UI_EINSTELLUNGEN);
+        break;
     case SYS_MELDUNG_UHR: ui_oeffnen(UI_UHR); break;
     case SYS_MELDUNG_KALENDER: ui_oeffnen(UI_KALENDER); break;
     case SYS_MELDUNG_SPEICHER: ui_oeffnen(UI_DATEIEN); break;

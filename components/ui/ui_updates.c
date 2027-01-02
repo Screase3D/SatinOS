@@ -1,13 +1,15 @@
-/* Updates nach design/prototype/Updates.html */
+/* Der obere Teil von Einstellungen > Updates: Version, Neuigkeiten, Fortschritt. Die Zeilen darunter stehen bei den
+ * übrigen in ui_einstellungen.c. */
 #include <stdio.h>
 #include <string.h>
 
 #include "esp_system.h"
 #include "sys_update.h"
-#include "sys_werte.h"
 #include "ui_intern.h"
 
-static lv_obj_t *s_karte, *s_zeile, *s_version, *s_rechts, *s_notizen, *s_balken, *s_knopf;
+#define X 441
+#define B 540
+static lv_obj_t *s_balken, *s_knopf;
 static sys_update_stand_t s_u;
 
 static void tun(lv_event_t *e)
@@ -20,125 +22,67 @@ static void tun(lv_event_t *e)
     }
 }
 
-static void kanal(lv_event_t *e)
+static void prozent(void)
 {
-    sys_wert_setzen("beta", (intptr_t)lv_event_get_param(e));
-    if (s_u.zustand != SYS_UPDATE_LAEDT && s_u.zustand != SYS_UPDATE_PRUEFT && s_u.zustand != SYS_UPDATE_BEREIT) sys_update_suchen();
+    char p[8];
+    snprintf(p, sizeof p, "%d %%", s_u.prozent);
+    ui_knopf_text(s_knopf, p);
+    lv_obj_set_width(s_balken, B * s_u.prozent / 100);
 }
 
-static void merken(lv_event_t *e)
+int ui_updates_oben(lv_obj_t *f, int y)
 {
-    sys_wert_setzen(lv_event_get_user_data(e), ui_schalter_an(e));
-}
-
-static void zurueck(lv_event_t *e) { sys_update_zurueck(); }
-
-static void anzeigen(void)
-{
+    sys_update_stand(&s_u);
     const bool neu = s_u.zustand == SYS_UPDATE_VERFUEGBAR || s_u.zustand == SYS_UPDATE_LAEDT ||
                      s_u.zustand == SYS_UPDATE_PRUEFT || s_u.zustand == SYS_UPDATE_BEREIT;
     static const char *const zeilen[] = { "Installiert", "Sucht auf GitHub", "Auf dem neuesten Stand", "Update verfügbar",
                                           "Wird geladen", "Wird geprüft", "Bereit zum Neustart" };
     static const char *const knoepfe[] = { "Nach Updates suchen", "Sucht", "Erneut suchen", "Installieren", "",
                                            "Wird geprüft", "Neu starten", "Erneut versuchen" };
-    lv_label_set_text(s_zeile, s_u.zustand == SYS_UPDATE_FEHLER ? s_u.fehler : zeilen[s_u.zustand]);
+    ui_text_breite(f, X, 320, y + 28, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, s_u.zustand == SYS_UPDATE_FEHLER ? s_u.fehler : zeilen[s_u.zustand],
+                   LV_TEXT_ALIGN_LEFT);
 
     /* Groß nur die drei Zahlen, der Zusatz einer Vorabversion steht rechts */
     const char *v = neu ? s_u.version : sys_update_version();
     int a, b, c, n = 0;
-    char gross[24] = "–";
+    char gross[24] = "–", z[64] = "";
     if (sscanf(v, "%d.%d.%d%n", &a, &b, &c, &n) == 3) snprintf(gross, sizeof gross, "%d.%d.%d", a, b, c);
-    lv_label_set_text(s_version, gross);
+    lv_obj_set_style_text_letter_space(ui_text(f, X, y + 88, &ui_sora_200_92, UI_FARBE_TEXT, gross), -6, 0);
+    ui_text_rechts(f, 761, 220, y + 28, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, !n ? "Testversion" : v[n] ? v : neu ? "GitHub-Release" : "");
     if (neu) {
-        lv_label_set_text_fmt(s_rechts, "%s\n%d,%d MB, signiert", s_u.vorab ? v : "GitHub-Release",
-                              (int)(s_u.groesse / 1000000), (int)(s_u.groesse / 100000 % 10));
-    } else {
-        lv_label_set_text(s_rechts, n && !v[n] ? "" : n ? v : "Testversion");
+        snprintf(z, sizeof z, "%d,%d MB, signiert", (int)(s_u.groesse / 1000000), (int)(s_u.groesse / 100000 % 10));
+        ui_text_rechts(f, 761, 220, y + 54, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, z);
     }
 
-    lv_obj_clean(s_notizen);
-    for (int i = 0, y = 275; neu && i < 4 && s_u.notizen[i][0]; i++) {
-        ui_icon(s_notizen, 152, y + 11, &ui_icon_haken, UI_AKZENT_SYSTEM);
-        lv_obj_t *l = ui_text(s_notizen, 177, y + 11, &ui_figtree_400_18, UI_FARBE_TEXT, s_u.notizen[i]);
-        lv_obj_set_width(l, 427);
+    int unten = y + 142;
+    for (int i = 0; neu && i < 4 && s_u.notizen[i][0]; i++) {
+        ui_icon(f, X + 11, unten + 13, &ui_icon_haken, UI_AKZENT_SYSTEM);
+        lv_obj_t *l = ui_text(f, X + 36, unten + 13, &ui_figtree_400_18, UI_FARBE_TEXT, s_u.notizen[i]);
+        lv_obj_set_width(l, B - 36);
         lv_obj_update_layout(l);
-        y += lv_obj_get_height(l) + 12;
+        unten += lv_obj_get_height(l) + 10;
     }
-    lv_obj_set_width(s_balken, 463 * (s_u.zustand == SYS_UPDATE_LAEDT ? s_u.prozent :
-                                      s_u.zustand == SYS_UPDATE_PRUEFT || s_u.zustand == SYS_UPDATE_BEREIT ? 100 : 0) / 100);
-    if (s_u.zustand == SYS_UPDATE_LAEDT) {
-        char p[8];
-        snprintf(p, sizeof p, "%d %%", s_u.prozent);
-        ui_knopf_text(s_knopf, p);
-    } else {
-        ui_knopf_text(s_knopf, knoepfe[s_u.zustand]);
+    if (neu) unten += 8;
+    s_balken = NULL;
+    if (neu && s_u.zustand != SYS_UPDATE_VERFUEGBAR) {
+        ui_flaeche(f, X, unten, B, 10, 0xFFFFFF, 46, 5);
+        s_balken = ui_flaeche(f, X, unten, B, 10, UI_AKZENT_SYSTEM, LV_OPA_COVER, 5);
+        unten += 22;
     }
+    s_knopf = ui_knopf(f, X, unten, B, 60, UI_AKZENT_SYSTEM, &ui_figtree_700_20, knoepfe[s_u.zustand], tun, NULL);
+    if (s_u.zustand == SYS_UPDATE_LAEDT) prozent();
+    return unten + 72;
 }
 
-static void nachsehen(lv_timer_t *t)
+bool ui_updates_takt(void)
 {
     sys_update_stand_t n;
     sys_update_stand(&n);
     /* Wer beim Laden zusieht, soll nicht im Ruhemodus landen */
     if (n.zustand == SYS_UPDATE_LAEDT || n.zustand == SYS_UPDATE_PRUEFT) lv_display_trigger_activity(NULL);
-    if (!memcmp(&n, &s_u, sizeof n)) return;
+    if (!memcmp(&n, &s_u, sizeof n)) return false;
     const bool nur_prozent = n.zustand == SYS_UPDATE_LAEDT && s_u.zustand == SYS_UPDATE_LAEDT;
     s_u = n;
-    if (nur_prozent) {
-        char p[8];
-        snprintf(p, sizeof p, "%d %%", n.prozent);
-        ui_knopf_text(s_knopf, p);
-        lv_obj_set_width(s_balken, 463 * n.prozent / 100);
-    } else {
-        anzeigen();
-    }
-}
-
-lv_obj_t *ui_updates(void)
-{
-    static const char *const kanaele[] = { "Stabil", "Beta" };
-    lv_obj_t *s = ui_seite_beginnen();
-    ui_leiste(s, UI_EINSTELLUNGEN);
-    ui_kopf(s, "Updates");
-
-    s_karte = ui_glas(s, 112, 84, 521, 500, 30);
-    s_zeile = ui_text(s_karte, 141, 119, &ui_figtree_400_17, UI_FARBE_TEXT_LEISE, "");
-    s_version = ui_text(s_karte, 141, 178, &ui_sora_200_96, UI_FARBE_TEXT, "");
-    lv_obj_set_style_text_letter_space(s_version, -6, 0);
-    s_rechts = ui_text(s_karte, 404, 121, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, "");
-    lv_obj_set_width(s_rechts, 200);
-    lv_obj_set_style_text_align(s_rechts, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_line_space(s_rechts, 4, 0);
-    s_notizen = ui_flaeche(s_karte, 141, 260, 463, 200, 0, LV_OPA_TRANSP, 0);
-    ui_flaeche(s_karte, 141, 473, 463, 12, 0xFFFFFF, 46, 6);
-    s_balken = ui_flaeche(s_karte, 141, 473, 0, 12, UI_AKZENT_SYSTEM, LV_OPA_COVER, 6);
-    s_knopf = ui_knopf(s_karte, 141, 499, 463, 60, UI_AKZENT_SYSTEM, &ui_figtree_700_20, "", tun, NULL);
-
-    lv_obj_t *o = ui_glas(s, 649, 84, 359, 274, 30);
-    ui_text(o, 674, 111, &ui_figtree_600_18, UI_FARBE_TEXT, "Kanal");
-    ui_auswahl(o, 674, 132, 309, kanaele, 2, sys_wert("beta", 0), kanal);
-    ui_flaeche(o, 674, 191, 309, 1, 0xFFFFFF, 26, 0);
-    ui_schalterzeile(o, 674, 309, 231, "Täglich suchen", sys_wert("taeglich", 1), merken, "taeglich");
-    ui_flaeche(o, 674, 270, 309, 1, 0xFFFFFF, 26, 0);
-    ui_schalterzeile(o, 674, 309, 310, "Nachts installieren", sys_wert("nachts", 0), merken, "nachts");
-
-    lv_obj_t *u = ui_glas(s, 649, 374, 359, 210, 30);
-    char v[32], z[160];
-    ui_text(u, 674, 410, &ui_figtree_600_18, UI_FARBE_TEXT, "Installiert");
-    ui_text_rechts(u, 783, 200, 408, &ui_sora_400_22, UI_FARBE_TEXT, sys_update_version());
-    const bool vorherige = sys_update_vorherige(v, sizeof v);
-    if (sys_update_gescheitert(v, sizeof v)) snprintf(z, sizeof z, "Version %s ist nicht gestartet, deshalb läuft wieder diese.", v);
-    else if (vorherige) snprintf(z, sizeof z, "Davor lief %s. Startet eine neue Version nicht, kehrt das Display von selbst zurück.", v);
-    else snprintf(z, sizeof z, "Bleibt beim nächsten Update als Sicherung erhalten. Startet die neue Version nicht, läuft wieder diese.");
-    lv_obj_t *l = ui_text(u, 674, 447, &ui_figtree_400_16, UI_FARBE_TEXT_LEISE, z);
-    lv_obj_set_width(l, 309);
-    lv_obj_set_style_text_line_space(l, 2, 0);
-    lv_obj_t *k = ui_knopf(u, 674, 515, 309, 48, 0, &ui_figtree_600_17, "Zur vorherigen Version", zurueck, NULL);
-    lv_obj_set_state(k, LV_STATE_DISABLED, !vorherige);
-
-    ui_seite_fertig(s);
-    sys_update_stand(&s_u);
-    anzeigen();
-    ui_seite_takt(s, nachsehen, 200);
-    return s;
+    if (nur_prozent) prozent();
+    return !nur_prozent;
 }

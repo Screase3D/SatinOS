@@ -1,4 +1,5 @@
 #include "board.h"
+#include "board_bild.h"
 #include "board_pins.h"
 #include "board_touch.h"
 
@@ -165,6 +166,9 @@ static esp_err_t lvgl_init(void)
     const lvgl_port_display_dsi_cfg_t dsi_cfg = { .flags.avoid_tearing = true };
     s_display = lvgl_port_add_disp_dsi(&disp_cfg, &dsi_cfg);
     ESP_RETURN_ON_FALSE(s_display, ESP_FAIL, TAG, "LVGL-Display");
+    void *a = NULL, *b = NULL;
+    ESP_RETURN_ON_ERROR(esp_lcd_dpi_panel_get_frame_buffer(s_panel, 2, &a, &b), TAG, "Bildpuffer");
+    board_bild_start(s_display, a, b);
     return ESP_OK;
 }
 
@@ -187,17 +191,9 @@ bool board_touch_ok(void) { return s_touch != NULL; }
 bool board_lvgl_lock(int timeout_ms) { return lvgl_port_lock(timeout_ms < 0 ? 0 : timeout_ms); }
 void board_lvgl_unlock(void) { lvgl_port_unlock(); }
 
-const void *board_framebuffer(void)
-{
-    void *a = NULL, *b = NULL;
-    esp_lcd_dpi_panel_get_frame_buffer(s_panel, 2, &a, &b);
-    /* LVGL zeichnet als Nächstes in den aktiven Puffer, der andere ist zu sehen */
-    return lv_display_get_buf_active(s_display)->data == a ? b : a;
-}
-
 esp_err_t board_drehen(bool kopfueber)
 {
-    ESP_RETURN_ON_ERROR(esp_lcd_panel_mirror(s_panel, kopfueber, kopfueber), TAG, "Drehen");
+    ESP_RETURN_ON_ERROR(board_bild_drehen(kopfueber), TAG, "Drehen");
     board_touch_drehen(kopfueber);
     return ESP_OK;
 }

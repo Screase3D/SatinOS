@@ -1,0 +1,42 @@
+# Nur auf dem Arbeitszweig: aktualisiert sich eine ältere SatinOS.exe auf einem echten Windows selbst?
+name: Updateprobe
+on:
+  push:
+    branches: ["claude/modest-ritchie-lrkba3"]
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y --no-install-recommends g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 > /dev/null
+          make -C windows -j4 VERSION=0.6.9-beta.1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: probe, path: windows/bau/SatinOS.exe, retention-days: 1 }
+  probe:
+    needs: bauen
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: probe }
+      - shell: pwsh
+        run: |
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string a, string b); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);[DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
+          function wer { $h = [W.U]::FindWindowW('SatinOS-Fenster', $null); $p = [uint32]0; [void][W.U]::GetWindowThreadProcessId($h, [ref]$p); "$h Prozess $p" }
+          (Get-Item SatinOS.exe).VersionInfo.ProductVersion
+          Start-Process .\SatinOS.exe
+          Start-Sleep 15
+          wer; Get-ChildItem SatinOS*
+          $h = [W.U]::FindWindowW('SatinOS-Fenster', $null); $k = [W.U]::GetDpiForWindow($h) / 96
+          $l = [IntPtr]([int](450 * $k) * 65536 + [int](610 * $k))
+          [void][W.U]::PostMessageW($h, 0x201, [IntPtr]1, $l); Start-Sleep -Milliseconds 300; [void][W.U]::PostMessageW($h, 0x202, [IntPtr]0, $l)
+          Start-Sleep 25
+          wer; Get-ChildItem SatinOS*; Get-Process SatinOS | Format-Table Id, Path
+          $v = (Get-Item SatinOS.exe).VersionInfo.ProductVersion; $v
+          if ($v -ne '0.7.0-beta.1' -or @(Get-Process SatinOS).Count -ne 1 -or (Test-Path SatinOS.exe.alt)) { exit 1 }
+          (Get-FileHash SatinOS.exe).Hash

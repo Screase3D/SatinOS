@@ -3,6 +3,18 @@
 Für jede Version ein Abschnitt. Die Aufzählung erscheint im GitHub-Release und auf dem Display, dort nur die ersten vier
 Punkte. Also kurz und aus Sicht des Nutzers schreiben. Ohne Abschnitt bricht die Veröffentlichung ab.
 
+## 0.5.0-beta.1
+
+- Neue App Fotos: Alben, Vollbild mit Wischen, Vergrößern, Diashow, jedes Foto als Hintergrund
+- Dateien: mehrere auswählen, kopieren, verschieben, neue Ordner, Vorschau, Texte bearbeiten, Fortschritt mit Abbrechen
+- Nach deinem Geschmack: Karten der Startseite, Leiste links, Reihenfolge der Apps, freie Akzentfarbe, vier Ruhemodus-Uhren
+- Behoben: „Bild drehen“ dreht jetzt auch das Bild. Updates stehen direkt in den Einstellungen
+- Ruhemodus als Große Uhr, Kleine Uhr, Zeigeruhr oder Bilderrahmen mit deinen Fotos, auf Wunsch auf Schwarz
+- Design: Farbe aus dem Hintergrund übernehmen, Glasflächen klar bis dicht, eigenes Foto abdunkeln
+- Bildschirmfoto im Schnellzugriff, WLAN als QR-Code teilen, Browserzugriff direkt schaltbar
+- Die Suche öffnet Bilder gleich in Fotos
+- Ein schneller Wisch direkt neben einem Knopf rollt die Seite, statt verloren zu gehen
+
 ## 0.4.0-beta.1
 
 - Neue App Terminal: per SSH auf Server, dazu serielle Konsole an den Buchsen J2 und J10

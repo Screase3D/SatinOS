@@ -10,6 +10,10 @@ make -j8 bilder               # dazu jede Seite als PNG nach aus/
 python3 png.py bogen.png start uhr musik tools
 ```
 
+`make bilddatei` liest 99 erzeugte Bilder mit dem Dekoder aus `sys_bild.c`, vergleicht sie mit Pillow, füttert ihn mit
+beschädigten Dateien und prüft Kopieren, Verschieben und Löschen aus `sys_datei.c`. Die Ordner dafür liegen in `bau/datei.*` und
+`/dev/shm/satinos.*` und bleiben liegen.
+
 `make web && bau/web` startet den Browserzugriff aus `sys_web.c` auf http://127.0.0.1:8088 (Code 123456, Dateien in `fs/`).
 Nach einer Änderung der LVGL-Schalter im Makefile einmal `rm -rf bau`.
 

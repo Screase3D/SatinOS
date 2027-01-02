@@ -71,13 +71,28 @@ Stolpersteine:
 - Texte nur über `ui_text_setzen` ändern. Es zeichnet nur, wenn sich wirklich etwas geändert hat. Im Leerlauf soll eine
   Seite nichts zeichnen, der Simulator gibt die Bildpunkte je Sekunde aus.
 - Der JPEG-Decoder des P4 erwartet den eingeschränkten Helligkeitsumfang (Y 16 bis 235). Normale JPEGs kommen zu dunkel
-  heraus. `tools/assets/erzeugen.py` gleicht das aus. Für Fotos und die Bildübertragung vom PC ist das noch zu lösen.
+  heraus. `tools/assets/erzeugen.py` gleicht das aus. Für Fotos gilt der eigene Dekoder (nächster Abschnitt), für die
+  Bildübertragung vom PC ist das noch zu lösen.
+- „Bild drehen“: Das Panel kann es nicht. LVGL zeichnet dann aufrecht in einen eigenen Puffer (1,2 MB), die PPA kopiert das
+  geänderte Band verdreht in das unsichtbare Bild (`board_bild.c`). Ungedreht kostet es nichts.
+- Eigenes Foto als Hintergrund: einmal auf 1024 × 600 zugeschnitten als `/daten/hintergrund.jpg`. Die weiche Fassung wird
+  beim Laden gerechnet, danach ist es ein Hintergrund wie jeder andere.
 - Dreh- und Kopierarbeit an die Grafikeinheit (PPA) und DMA2D geben, JPEG mit dem Hardware-Decoder öffnen.
 - Ziel: 30 Bilder pro Sekunde bei Übergängen, Reaktion auf Tippen unter 100 ms. Messen, nicht schätzen.
 - Schriften vorgerendert, große Ziffern nur mit den nötigen Zeichen. Schriften, Icons und Hintergründe erzeugt
   `tools/assets/erzeugen.py`, die Ergebnisse liegen eingecheckt in `components/ui/assets`.
 - Bild vom Gerät holen: Mit `CONFIG_SATINOS_ENTWICKLUNG` schickt das Display auf das Zeichen `F` über J1 ein JPEG des
   sichtbaren Bilds. So lässt es sich direkt neben `design/screens` halten. In Releases ausschalten.
+
+## Bilder und lange Arbeit
+
+- `sys_bild.c` liest JPEG (normal und progressiv, mit EXIF-Lage), PNG und BMP zeilenweise und verkleinert dabei. Ein Foto
+  mit 12 Megapixeln liegt so nie ganz im Speicher (Ausnahme: progressive JPEGs, die brauchen ihre Koeffizienten). Der
+  Dekoder in Hardware kann weder progressiv noch große Bilder in Streifen, und seine Farben stimmen nicht.
+- `sys_lader.c` rechnet in einem eigenen Task mit niedriger Priorität auf Kern 0. Die Oberfläche bestellt über `ui_bild.c`
+  und bekommt das Ergebnis im LVGL-Task. Wer weiterblättert, bricht den alten Auftrag ab.
+- Kopieren, Verschieben, Löschen: `sys_speicher_arbeit()`, ebenfalls ein eigener Task. Gleicher Name am Ziel ergibt
+  „Name (2)“, überschrieben wird nie. `make bilddatei` im Simulator prüft beides, auch mit beschädigten Dateien.
 
 ## Touch
 

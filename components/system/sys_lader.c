@@ -24,8 +24,8 @@ static bool weiter(void *daten)
 static void lader(void *arg)
 {
     s_fehler = sys_lader_arbeit(&s_a, &s_bild);
+    s_da = true; /* zuerst, sonst könnte der andere Kern dazwischen schon den nächsten Auftrag starten */
     s_laeuft = false;
-    s_da = true;
     vTaskDelete(NULL);
 }
 

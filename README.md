@@ -7,7 +7,7 @@ apps and settings, and a companion for the PC over USB and Wi-Fi (second screen,
 
 > [!NOTE]
 > **Status: early development, beta releases only.** The standalone part is taking shape: clock, calendar, tasks, notes,
-> music, recorder, files, an SSH and serial terminal, search, network and hardware tools, settings and access from a browser. The PC companion comes later. The pictures are rendered from the
+> music, photos, recorder, a file manager, an SSH and serial terminal, search, network and hardware tools, settings and access from a browser. The PC companion comes later. The pictures are rendered from the
 > real interface code on a PC, with example values.
 
 ![Home screen](docs/bilder/start.jpg)
@@ -15,6 +15,8 @@ apps and settings, and a companion for the PC over USB and Wi-Fi (second screen,
 | Apps | Look |
 |---|---|
 | ![Apps](docs/bilder/apps.jpg) | ![Look](docs/bilder/design.jpg) |
+| **Photos** | **Files** |
+| ![Photos](docs/bilder/fotos.jpg) | ![Files](docs/bilder/dateien.jpg) |
 | **Music** | **Calendar** |
 | ![Music](docs/bilder/musik.jpg) | ![Calendar](docs/bilder/kalender.jpg) |
 | **Network tools** | **Quick settings** |

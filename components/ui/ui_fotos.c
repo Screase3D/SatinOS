@@ -285,7 +285,7 @@ static void umdrehen(lv_event_t *e)
 
 static void leer_stellen(void)
 {
-    ui_text_setzen(s_leer, s_s.anzahl ? "" : s_gesucht ? "Keine Bilder gefunden. Lege sie auf die SD-Karte oder schicke sie\nvom PC oder Handy über Tools > Browserzugriff." : "Bilder werden gesucht");
+    ui_text_setzen(s_leer, s_s.anzahl ? "" : s_gesucht ? "Keine Bilder gefunden. Lege sie auf die SD-Karte oder schicke sie\nvom PC oder Handy über Tools > Im Browser." : "Bilder werden gesucht");
 }
 
 static void suchen(lv_timer_t *t)

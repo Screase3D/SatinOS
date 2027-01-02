@@ -57,14 +57,19 @@ Am Gerät zuerst prüfen, weil im Simulator nicht zu sehen:
 
 ## 3. Rund ums System
 
-Mit v0.3.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
+v0.4.0-beta.1 (enthält 0.3) läuft am Gerät. Rückmeldung des Nutzers: „läuft schon sehr gut“, Touch besser, Zugriff aus dem
+Browser funktioniert, die SD-Karte wird erkannt. Gemeldeter Fehler: Bei „Bild drehen“ drehte sich nur der Touch (behoben in
+0.5, siehe `docs/HARDWARE.md`). Ohne Haken steht, was nicht ausdrücklich rückgemeldet ist.
 
-- [ ] Touch: eigene Abfrage, Werkskorrektur, Kalibrierung, Fangbereich (`docs/ARCHITEKTUR.md`, Abschnitt Touch)
+Aus v0.3.0-beta.1:
+
+- [x] Touch: eigene Abfrage, Werkskorrektur, Kalibrierung, Fangbereich (`docs/ARCHITEKTUR.md`, Abschnitt Touch)
 - [ ] Gerätetest, Protokoll, Absturzbericht, Stiftleiste J7 schalten und messen
-- [ ] Zugriff aus dem Browser: Dateien, Notizen, Bildschirm, Bericht
+- [x] Zugriff aus dem Browser: Bildschirm ansehen und bedienen
+- [ ] Zugriff aus dem Browser: Dateien, Notizen, Bericht
 - [ ] Abenddimmung, Wecker mit eigener Lautstärke, gespeicherte und verborgene Netze
 
-Mit v0.4.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
+Aus v0.4.0-beta.1:
 
 - [ ] Terminal: SSH (am PC gegen OpenSSH und dropbear geprüft), Anmeldung mit Passwort und Schlüssel, Kurzbefehle
 - [ ] Serielle Konsole an J2 und J10
@@ -73,9 +78,20 @@ Mit v0.4.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
 Am Gerät zuerst prüfen: Dauer der Anmeldung per SSH, Tempo bei viel Ausgabe (`journalctl`), freier schneller Speicher
 während einer Sitzung, WLAN-Abriss mitten in der Sitzung, serielle Konsole an einem zweiten ESP32.
 
+Mit v0.5.0-beta.1 gebaut und am PC geprüft, **am Gerät noch nicht gelaufen**:
+
+- [ ] Bild drehen per PPA
+- [ ] Fotos: Alben, Vollbild, Vergrößern, Diashow
+- [ ] Dateien: mehrere auf einmal, Verschieben, Ordner, Fortschritt, Texte bearbeiten
+- [ ] Eigener Hintergrund, freie Akzentfarbe, Startseite, Leiste, Reihenfolge der Apps, Ruhemodus-Stile
+- [ ] Bildschirmfoto, WLAN als QR-Code, Updates in den Einstellungen
+
+Am Gerät zuerst prüfen: Bild und Touch gedreht, auch bei Animationen. Dauer, bis ein großes Handyfoto (12 Megapixel) steht,
+und ob die Oberfläche dabei flüssig bleibt. Kopieren vieler Dateien und Karte ziehen mittendrin. Speicher nach einer langen
+Diashow (Tools > System).
+
 Noch nicht gebaut:
 
-- [ ] Startseite nach Wunsch, eigener Hintergrund
 - [ ] Akkustand, sobald das Protokoll des Ladecontrollers geklärt ist
 
 ## 4. Messung Bildübertragung

@@ -124,6 +124,9 @@ Die SDIO-Datenleitungen sind gegenüber V1.0 gespiegelt. Mit der alten Reihenfol
 
 ## Display
 
+**Drehen im Panel geht nicht:** Das MADCTL-Register (`esp_lcd_panel_mirror`) nimmt der EK79007 an, das Bild bleibt aber, wie
+es ist (am Gerät gesehen mit v0.4). Gedreht wird deshalb mit der PPA.
+
 Panel EK79007, 1024 × 600, RGB565, MIPI-DSI mit 2 Lanes zu 900 Mbit/s. Die DSI-Einheit braucht LDO-Kanal 3 mit 2,5 V.
 
 | | Back Porch | Sync | Front Porch |

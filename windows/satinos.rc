@@ -1,0 +1,25 @@
+#include <windows.h>
+#include "version.h"
+#pragma code_page(65001)
+1 ICON "satinos.ico"
+1 RT_MANIFEST "satinos.manifest"
+VS_VERSION_INFO VERSIONINFO
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040704B0"
+        BEGIN
+            VALUE "FileDescription", "SatinOS für Windows"
+            VALUE "ProductName", "SatinOS"
+            VALUE "ProductVersion", VERSION
+            VALUE "FileVersion", VERSION
+            VALUE "OriginalFilename", "SatinOS.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x407, 1200
+    END
+END

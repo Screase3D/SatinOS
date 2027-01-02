@@ -39,6 +39,7 @@ static volatile bool s_an, s_laeuft;
 static int s_fd = -1;
 static char s_zahl[8], s_zahl_name[33];
 static volatile int s_antwort; /* 1 ja, 2 nein */
+static int64_t s_ruhe_bis;     /* nach einem Nein fragt eine Weile niemand mehr */
 
 /* ---- Gekoppelte PCs ---- */
 
@@ -195,6 +196,7 @@ static bool koppeln(int fd, koppeln_t *k, const uint8_t nonce[32], const char *n
         weg = recv(fd, &x, 1, MSG_DONTWAIT | MSG_PEEK) == 0; /* am PC abgebrochen */
     }
     const bool ja = s_antwort == 1 && !weg;
+    if (s_antwort == 2) s_ruhe_bis = esp_timer_get_time() + 15000000;
     xSemaphoreTake(s_m, portMAX_DELAY);
     s_zahl[0] = 0;
     xSemaphoreGive(s_m);
@@ -231,7 +233,7 @@ static bool anmelden(int fd, uint8_t nonce[32], uint8_t schluessel[32])
         mbedtls_platform_zeroize(p, sizeof p);
         return raus(fd, &ja, 1) && ja;
     }
-    if (pc.art != 2) return false;
+    if (pc.art != 2 || esp_timer_get_time() < s_ruhe_bis) return false;
     koppeln_t *k = calloc(1, sizeof *k);
     partner_t neu = { 0 };
     if (!k) return false;

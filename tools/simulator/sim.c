@@ -79,8 +79,8 @@ int main(int argc, char **argv)
     tipp("Weiter"); laufen(300, 50); tipp("Weiter"); laufen(300, 50); bild("ein_6"); tipp("Los geht's"); laufen(300, 50); PRUEFE("fertig", sys_wert("eingerichtet", 0) == 1 && ui_offen() == UI_START);
     s_jetzt = um(2027, 1, 1, 13, 52, 0); laufen(2000, 50);
     PRUEFE("Uhr gestellt", da("13:52") && da("Freitag, 1. Januar"));
-    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "fotos_leer", "server_leer" };
-    for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
+    static const char *const n[] = { "start", "apps", "mitteilungen", "uhr", "tools", "einstellungen", "schnell", "kalender", "aufgaben", "notizen", "rechner", "musik", "rekorder", "dateien", "fotos_leer", "server_leer", "pc_offen" };
+    for (int i = 0; i < 17; i++) { ui_oeffnen(i); laufen(1200, 50); bild(n[i]); }
 
     /* Suche */
     if (system("mkdir -p fs/daten/notizen fs/sd/Fotos && printf 'Einkauf\nMilch und Brötchen' > fs/daten/notizen/00007.txt && touch 'fs/sd/Fotos/Übersicht Küche.jpg'")) return 1;
@@ -247,9 +247,19 @@ ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(4
     ui_einstellungen_bereich("Design"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tippen(711, 200); laufen(200, 20); tippen(549, 512); laufen(200, 20); bild("design"); PRUEFE("Akzent", ui_akzent() == UI_AKZENTE[1]);
     ui_oeffnen(UI_START); laufen(1100, 50); bild("start_blau"); sys_wert_setzen("hintergrund", 4); ui_hintergrund_stellen(); ui_neu_zeichnen(); laufen(100, 20); bild("start_schlicht"); sys_wert_setzen("hintergrund", 0); ui_hintergrund_stellen();
 
+    /* PC */
+    ui_oeffnen(UI_APPS); laufen(50, 10); tipp("PC"); laufen(400, 20); bild("pc_ohne"); PRUEFE("Anleitung", ui_offen() == UI_PC && da("Programm laden")); tipp("Über WLAN"); laufen(50, 10); PRUEFE("WLAN an", s_pc.wlan_an); s_pc.usb_da = true; laufen(400, 20); bild("pc_erkannt"); PRUEFE("Kabel erkannt", da("Das Kabel steckt."));
+    ui_oeffnen(UI_NOTIZEN); laufen(50, 10); strcpy(s_pc.zahl, "048213"); strcpy(s_pc.zahl_name, "Werkstatt-PC"); laufen(1200, 20); bild("pc_frage"); PRUEFE("Frage auf jeder Seite", enth(lv_layer_top(), "048 213") && enth(lv_layer_top(), "Werkstatt-PC")); tipp("Ablehnen"); laufen(1200, 20); PRUEFE("abgelehnt", s_pc_antwort == 0 && !enth(lv_layer_top(), "048 213"));
+    strcpy(s_pc.zahl, "048213"); laufen(1200, 20); s_pc.zahl[0] = 0; laufen(1200, 20); PRUEFE("Frage geht mit dem PC", !enth(lv_layer_top(), "Erlauben")); strcpy(s_pc.zahl, "048213"); ui_schlafen(); laufen(3200, 20); PRUEFE("Frage weckt", enth(lv_layer_top(), "048 213") && ui_offen() == UI_NOTIZEN); tipp("Erlauben"); laufen(50, 10); PRUEFE("erlaubt", s_pc_antwort == 1);
+    ui_oeffnen(UI_PC); laufen(50, 10); s_pc.verbunden = true; s_pc.ueber_usb = true; s_pc.monitore = 2; strcpy(s_pc.name, "Werkstatt-PC"); strcpy(s_pc.monitor[0], "Dell U2723QE, 3840 x 2160"); strcpy(s_pc.monitor[1], "Monitor 2, 1920 x 1080"); laufen(400, 20); PRUEFE("wartet", da("Wartet auf die ersten Messwerte")); pc_werte(false); laufen(400, 20); bild("pc_wenig"); PRUEFE("fehlende Werte als Strich", da("–") && da("von 32 GB")); pc_werte(true); laufen(400, 20); bild("pc"); PRUEFE("Messwerte", da("4,72 GHz") && da("64 °C") && da("7,2 GB") && da("3,4 MB/s") && da("47,1 MB/s") && da("Über USB verbunden, läuft seit 3 Tg 3 Std"));
+    tipp("Bildschirm zeigen"); laufen(300, 10); bild("pc_wartet"); PRUEFE("bestellt", s_pc_wunsch.bild && s_pc_wunsch.bilder == 30 && da("Wartet auf das Bild")); s_pc.bilder = 29; s_pc.kbyte = 3140; s_pc.dekodieren_ms = 14; for (int i = 0; i < 30; i++) { pc_bild(); laufen(33, 5); } bild("pc_bild"); PRUEFE("Messung", da("29 Bilder/s, 3,1 MB/s, 14 ms") && da("Dell U2723QE, 3840 x 2160")); tipp("Füllen"); laufen(50, 10); tipp("Nächster Monitor"); laufen(50, 10); PRUEFE("Wünsche", s_pc_wunsch.lage == 1 && s_pc_wunsch.monitor == 1 && da("Monitor 2, 1920 x 1080"));
+    for (int i = 0; i < 200; i++) { pc_bild(); laufen(33, 5); } bild("pc_bild_ohne"); PRUEFE("Leisten von selbst weg", !da("Füllen")); tippen(500, 300); laufen(50, 10); PRUEFE("und wieder da", da("Füllen")); laufen(400000, 200); PRUEFE("schläft beim Zuschauen nicht ein", ui_offen() == UI_PC); ui_schlafen(); laufen(100, 10); PRUEFE("im Schlaf kein Bild", !s_pc_wunsch.bild && s_pc_frei); ui_wecken(); laufen(100, 10); PRUEFE("danach geht es weiter", s_pc_wunsch.bild && ui_offen() == UI_PC); pc_bild(); laufen(50, 10); s_pc.verbunden = false; laufen(400, 10); bild("pc_weg"); PRUEFE("Verbindung weg", da("Der PC ist nicht mehr verbunden")); tippen(52, 46); laufen(100, 10); PRUEFE("zurück", da("Programm laden") && !s_pc_wunsch.bild && s_pc_frei);
+    s_pc_gekoppelt = 2; ui_einstellungen_bereich("PC"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); bild("e_pc"); tipp("60"); PRUEFE("Bildrate", sys_wert("pc_bilder", 30) == 60); tipp("USB-Kabel"); PRUEFE("USB aus", !s_pc.usb_an); tipp("USB-Kabel"); tipp("Vergessen"); laufen(50, 10); tipp("Vergessen"); laufen(100, 20); PRUEFE("vergessen", !s_pc_gekoppelt && da("keine"));
+    s_pc.verbunden = true; /* für Leerlauf und Speicher unten */
+
     /* PIN */
     ui_einstellungen_bereich("Sicherheit"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(100, 50); tipp("Einrichten"); laufen(50, 10); tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("wiederholen", da("PIN wiederholen")); tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("gesetzt", ui_offen() == UI_EINSTELLUNGEN && da("PIN entfernen"));
-    ui_schlafen(); laufen(100, 50); tippen(500, 300); laufen(100, 20); PRUEFE("gesperrt", ui_offen() == UI_SPERRE); bild("sperre"); ui_oeffnen(UI_NOTIZEN); laufen(50, 10); PRUEFE("kein Weg vorbei", ui_offen() == UI_SPERRE);
+    ui_schlafen(); laufen(100, 50); tippen(500, 300); laufen(100, 20); PRUEFE("gesperrt", ui_offen() == UI_SPERRE); bild("sperre"); strcpy(s_pc.zahl, "048213"); laufen(1200, 20); PRUEFE("keine Frage über der Sperre", !enth(lv_layer_top(), "048 213")); s_pc.zahl[0] = 0; ui_oeffnen(UI_NOTIZEN); laufen(50, 10); PRUEFE("kein Weg vorbei", ui_offen() == UI_SPERRE);
     for (int i = 0; i < 20; i++) { tipp("9"); } tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("nach 5 Fehlern gesperrt", ui_offen() == UI_SPERRE && da("Sekunden warten")); laufen(31000, 100); tipp("1"); tipp("2"); tipp("3"); tipp("4"); PRUEFE("entsperrt, alte Seite", ui_offen() == UI_EINSTELLUNGEN);
     ui_einstellungen_bereich("WLAN"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10); tipp("Zeigen"); laufen(50, 10); PRUEFE("erst die PIN", da("PIN eingeben") && !da("WLAN teilen")); tipp("9"); tipp("9"); tipp("9"); tipp("9"); PRUEFE("falsche PIN zeigt nichts", da("PIN stimmt nicht")); tipp("1"); tipp("2"); tipp("3"); tipp("4"); laufen(50, 10); PRUEFE("mit PIN", da("WLAN teilen")); ui_einstellungen_bereich("Sicherheit"); ui_oeffnen(UI_EINSTELLUNGEN); laufen(50, 10);
     tipp("Entfernen"); laufen(50, 10); { lv_obj_t *k = find(lv_layer_top(), "Entfernen"); PRUEFE("Frage", k); } tipp("Entfernen"); laufen(100, 20); PRUEFE("PIN weg", !da("PIN entfernen"));
@@ -261,10 +271,10 @@ ui_oeffnen(UI_TOOLS); laufen(6000, 100); bild("tools"); tipp("System"); laufen(4
 
     char um_[120]; for (int i = 0; i < 119; i++) um_[i] = i % 2 ? 0xA4 : 0xC3; um_[118] = 0; sys_meldung_t mt; sys_melden(SYS_MELDUNG_SYSTEM, um_, um_); sys_meldungen(&mt, 1); PRUEFE("Umlaut bleibt ganz", strlen(mt.titel) % 2 == 0 && strlen(mt.titel) > 30);
     /* Leerlauf: wie viel wird gezeichnet? */
-    for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(2000, 10); s_gezeichnet = 0; laufen(10000, 10); printf("        %-14s %6ld Bildpunkte je Sekunde im Leerlauf\n", n[i], s_gezeichnet / 10); }
+    for (int i = 0; i < 17; i++) { ui_oeffnen(i); laufen(2000, 10); s_gezeichnet = 0; laufen(10000, 10); printf("        %-14s %6ld Bildpunkte je Sekunde im Leerlauf\n", n[i], s_gezeichnet / 10); }
     /* Speicher */
     sys_wert_setzen("ruhe_nach", 0); ui_licht_werte();
-    size_t vorher = 0; for (int k = 0; k < 25; k++) { if (k == 5) vorher = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 16; i++) { ui_oeffnen(i); laufen(60, 20); } ui_schlafen(); laufen(40, 20); ui_wecken(); laufen(40, 20); }
+    size_t vorher = 0; for (int k = 0; k < 25; k++) { if (k == 5) vorher = __sanitizer_get_current_allocated_bytes(); for (int i = 0; i < 17; i++) { ui_oeffnen(i); laufen(60, 20); } ui_schlafen(); laufen(40, 20); ui_wecken(); laufen(40, 20); }
     size_t nach = __sanitizer_get_current_allocated_bytes(); int t = 0; for (lv_timer_t *l = lv_timer_get_next(NULL); l; l = lv_timer_get_next(l)) t++;
     printf("        Speicher %zu, nach 20 Runden mehr %zu, Timer %d\n", vorher, nach, t); PRUEFE("kein Leck", nach <= vorher + 200);
     (void)texte; printf("%d Fehler\n", s_fehler); return s_fehler;

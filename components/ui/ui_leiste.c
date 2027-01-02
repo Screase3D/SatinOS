@@ -11,7 +11,7 @@ static lv_obj_t *(*const SEITEN[UI_BEREICHE])(void) = {
     [UI_EINSTELLUNGEN] = ui_einstellungen, [UI_SCHNELLZUGRIFF] = ui_schnellzugriff, [UI_KALENDER] = ui_kalender,
     [UI_AUFGABEN] = ui_aufgaben, [UI_NOTIZEN] = ui_notizen, [UI_RECHNER] = ui_rechner, [UI_MUSIK] = ui_musik,
     [UI_REKORDER] = ui_rekorder, [UI_DATEIEN] = ui_dateien, [UI_FOTOS] = ui_fotos, [UI_RUHEMODUS] = ui_ruhemodus,
-    [UI_SPERRE] = ui_sperre, [UI_TERMINAL] = ui_terminal, [UI_SUCHE] = ui_suche,
+    [UI_SPERRE] = ui_sperre, [UI_TERMINAL] = ui_terminal, [UI_PC] = ui_pc, [UI_SUCHE] = ui_suche,
 };
 static ui_bereich_t s_offen = UI_BEREICHE;
 static lv_obj_t *s_punkt, *s_uhr, *s_wlan; /* der sichtbaren Seite */

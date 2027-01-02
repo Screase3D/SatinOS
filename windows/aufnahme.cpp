@@ -50,6 +50,8 @@ struct Aufnahme::D3D {
     ID3D11Buffer *zahlen = nullptr;
     DXGI_MODE_ROTATION drehung = DXGI_MODE_ROTATION_IDENTITY;
     bool voll = false; // kopie hat schon ein Bild
+    bool einrichten(UINT breit, UINT hoch, DXGI_FORMAT art);
+    bool verkleinern(const RECT &z, uint8_t *punkte);
     ~D3D()
     {
         weg(zahlen), weg(abtaster), weg(ps), weg(vs), weg(flaeche), weg(sicht), weg(lesbar), weg(klein), weg(kopie), weg(dup), weg(c), weg(geraet);
@@ -71,6 +73,70 @@ float4 punkt(V v) : SV_Target
     return float4(f / 16, 1);
 }
 )";
+
+// breit und hoch wie die Textur, also ungedreht
+bool Aufnahme::D3D::einrichten(UINT breit, UINT hoch, DXGI_FORMAT art)
+{
+    D3D11_TEXTURE2D_DESC t = {};
+    t.Width = breit;
+    t.Height = hoch;
+    t.MipLevels = t.ArraySize = t.SampleDesc.Count = 1;
+    t.Format = art;
+    t.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    if (FAILED(geraet->CreateTexture2D(&t, nullptr, &kopie)) || FAILED(geraet->CreateShaderResourceView(kopie, nullptr, &sicht))) return false;
+    t.Width = BREIT;
+    t.Height = HOCH;
+    t.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    t.BindFlags = D3D11_BIND_RENDER_TARGET;
+    if (FAILED(geraet->CreateTexture2D(&t, nullptr, &klein)) || FAILED(geraet->CreateRenderTargetView(klein, nullptr, &flaeche))) return false;
+    t.BindFlags = 0;
+    t.Usage = D3D11_USAGE_STAGING;
+    t.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    if (FAILED(geraet->CreateTexture2D(&t, nullptr, &lesbar))) return false;
+
+    const HMODULE lib = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32); // gehört seit Windows 8.1 zum System
+    const auto uebersetzen = lib ? reinterpret_cast<pD3DCompile>(reinterpret_cast<void *>(GetProcAddress(lib, "D3DCompile"))) : nullptr;
+    ID3DBlob *v = nullptr, *p = nullptr;
+    const bool ok = uebersetzen && SUCCEEDED(uebersetzen(SHADER, sizeof SHADER - 1, nullptr, nullptr, nullptr, "ecke", "vs_4_0", 0, 0, &v, nullptr)) &&
+                    SUCCEEDED(uebersetzen(SHADER, sizeof SHADER - 1, nullptr, nullptr, nullptr, "punkt", "ps_4_0", 0, 0, &p, nullptr)) &&
+                    SUCCEEDED(geraet->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &vs)) &&
+                    SUCCEEDED(geraet->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &ps));
+    weg(v);
+    weg(p);
+    if (lib) FreeLibrary(lib);
+    D3D11_SAMPLER_DESC s = {};
+    s.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+    s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    D3D11_BUFFER_DESC z = {};
+    z.ByteWidth = 16;
+    z.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    return ok && SUCCEEDED(geraet->CreateSamplerState(&s, &abtaster)) && SUCCEEDED(geraet->CreateBuffer(&z, nullptr, &zahlen));
+}
+
+// kopie verkleinert nach punkte, z ist die Lage des ganzen Monitors im Bild
+bool Aufnahme::D3D::verkleinern(const RECT &z, uint8_t *punkte)
+{
+    const float schwarz[4] = { 0, 0, 0, 1 };
+    const struct { float x, y; int drehung, egal; } w = { 1.0f / float(z.right - z.left), 1.0f / float(z.bottom - z.top), int(drehung), 0 };
+    const D3D11_VIEWPORT v = { float(z.left), float(z.top), float(z.right - z.left), float(z.bottom - z.top), 0, 1 };
+    c->UpdateSubresource(zahlen, 0, nullptr, &w, 0, 0);
+    c->ClearRenderTargetView(flaeche, schwarz);
+    c->OMSetRenderTargets(1, &flaeche, nullptr);
+    c->RSSetViewports(1, &v);
+    c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    c->VSSetShader(vs, nullptr, 0);
+    c->PSSetShader(ps, nullptr, 0);
+    c->PSSetShaderResources(0, 1, &sicht);
+    c->PSSetSamplers(0, 1, &abtaster);
+    c->PSSetConstantBuffers(0, 1, &zahlen);
+    c->Draw(3, 0);
+    c->CopyResource(lesbar, klein);
+    D3D11_MAPPED_SUBRESOURCE k;
+    if (FAILED(c->Map(lesbar, 0, D3D11_MAP_READ, 0, &k))) return false;
+    for (int y = 0; y < HOCH; y++) memcpy(punkte + y * BREIT * 4, static_cast<uint8_t *>(k.pData) + y * k.RowPitch, BREIT * 4);
+    c->Unmap(lesbar, 0);
+    return true;
+}
 
 bool Aufnahme::d3d_start()
 {
@@ -94,50 +160,13 @@ bool Aufnahme::d3d_start()
     weg(a1);
     weg(ausgang);
     weg(karte);
-    DXGI_OUTDUPL_DESC b = {};
     if (ok) {
+        DXGI_OUTDUPL_DESC b = {};
         n->dup->GetDesc(&b);
         n->drehung = b.Rotation;
-        D3D11_TEXTURE2D_DESC t = {};
-        t.Width = b.ModeDesc.Width;
-        t.Height = b.ModeDesc.Height;
-        t.MipLevels = t.ArraySize = t.SampleDesc.Count = 1;
-        t.Format = b.ModeDesc.Format;
-        t.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        // Die Größe der Textur steht immer ungedreht, die des Modus gedreht
-        if (b.Rotation == DXGI_MODE_ROTATION_ROTATE90 || b.Rotation == DXGI_MODE_ROTATION_ROTATE270) {
-            if (t.Width < t.Height) std::swap(t.Width, t.Height);
-        }
-        ok = SUCCEEDED(n->geraet->CreateTexture2D(&t, nullptr, &n->kopie)) && SUCCEEDED(n->geraet->CreateShaderResourceView(n->kopie, nullptr, &n->sicht));
-        t.Width = BREIT;
-        t.Height = HOCH;
-        t.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        t.BindFlags = D3D11_BIND_RENDER_TARGET;
-        ok = ok && SUCCEEDED(n->geraet->CreateTexture2D(&t, nullptr, &n->klein)) && SUCCEEDED(n->geraet->CreateRenderTargetView(n->klein, nullptr, &n->flaeche));
-        t.BindFlags = 0;
-        t.Usage = D3D11_USAGE_STAGING;
-        t.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        ok = ok && SUCCEEDED(n->geraet->CreateTexture2D(&t, nullptr, &n->lesbar));
-    }
-    if (ok) {
-        // Die Bibliothek gehört seit Windows 8.1 zum System
-        const HMODULE lib = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        const auto uebersetzen = lib ? reinterpret_cast<pD3DCompile>(reinterpret_cast<void *>(GetProcAddress(lib, "D3DCompile"))) : nullptr;
-        ID3DBlob *v = nullptr, *p = nullptr;
-        ok = uebersetzen && SUCCEEDED(uebersetzen(SHADER, sizeof SHADER - 1, nullptr, nullptr, nullptr, "ecke", "vs_4_0", 0, 0, &v, nullptr)) &&
-             SUCCEEDED(uebersetzen(SHADER, sizeof SHADER - 1, nullptr, nullptr, nullptr, "punkt", "ps_4_0", 0, 0, &p, nullptr)) &&
-             SUCCEEDED(n->geraet->CreateVertexShader(v->GetBufferPointer(), v->GetBufferSize(), nullptr, &n->vs)) &&
-             SUCCEEDED(n->geraet->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &n->ps));
-        weg(v);
-        weg(p);
-        if (lib) FreeLibrary(lib);
-        D3D11_SAMPLER_DESC s = {};
-        s.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
-        s.AddressU = s.AddressV = s.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-        D3D11_BUFFER_DESC z = {};
-        z.ByteWidth = 16;
-        z.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-        ok = ok && SUCCEEDED(n->geraet->CreateSamplerState(&s, &n->abtaster)) && SUCCEEDED(n->geraet->CreateBuffer(&z, nullptr, &n->zahlen));
+        const bool quer = b.Rotation == DXGI_MODE_ROTATION_ROTATE90 || b.Rotation == DXGI_MODE_ROTATION_ROTATE270;
+        const UINT w = UINT(m.r.right - m.r.left), h = UINT(m.r.bottom - m.r.top); // gedreht, wie man es sieht. Die Textur ist es nicht.
+        ok = n->einrichten(quer ? h : w, quer ? w : h, b.ModeDesc.Format);
     }
     if (!ok) {
         delete n;
@@ -222,8 +251,13 @@ Aufnahme::Ergebnis Aufnahme::d3d_holen(Lage lage, int warten_ms)
         if (i.LastPresentTime.QuadPart || !d->voll) {
             ID3D11Texture2D *t = nullptr;
             if (r && SUCCEEDED(r->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void **>(&t)))) {
-                d->c->CopyResource(d->kopie, t);
-                d->voll = true;
+                D3D11_TEXTURE2D_DESC da, soll;
+                t->GetDesc(&da);
+                d->kopie->GetDesc(&soll);
+                if (da.Width == soll.Width && da.Height == soll.Height && da.Format == soll.Format) {
+                    d->c->CopyResource(d->kopie, t);
+                    d->voll = true;
+                }
             }
             weg(t);
         }
@@ -234,26 +268,7 @@ Aufnahme::Ergebnis Aufnahme::d3d_holen(Lage lage, int warten_ms)
     }
     if (!d->voll) return NICHTS;
 
-    const RECT z = ziel(lage);
-    const float schwarz[4] = { 0, 0, 0, 1 };
-    const struct { float x, y; int drehung, egal; } zahlen = { 1.0f / float(z.right - z.left), 1.0f / float(z.bottom - z.top), int(d->drehung), 0 };
-    const D3D11_VIEWPORT v = { float(z.left), float(z.top), float(z.right - z.left), float(z.bottom - z.top), 0, 1 };
-    d->c->UpdateSubresource(d->zahlen, 0, nullptr, &zahlen, 0, 0);
-    d->c->ClearRenderTargetView(d->flaeche, schwarz);
-    d->c->OMSetRenderTargets(1, &d->flaeche, nullptr);
-    d->c->RSSetViewports(1, &v);
-    d->c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    d->c->VSSetShader(d->vs, nullptr, 0);
-    d->c->PSSetShader(d->ps, nullptr, 0);
-    d->c->PSSetShaderResources(0, 1, &d->sicht);
-    d->c->PSSetSamplers(0, 1, &d->abtaster);
-    d->c->PSSetConstantBuffers(0, 1, &d->zahlen);
-    d->c->Draw(3, 0);
-    d->c->CopyResource(d->lesbar, d->klein);
-    D3D11_MAPPED_SUBRESOURCE k;
-    if (FAILED(d->c->Map(d->lesbar, 0, D3D11_MAP_READ, 0, &k))) return FEHLER;
-    for (int y = 0; y < HOCH; y++) memcpy(punkte + y * BREIT * 4, static_cast<uint8_t *>(k.pData) + y * k.RowPitch, BREIT * 4);
-    d->c->Unmap(d->lesbar, 0);
+    if (!d->verkleinern(ziel(lage), punkte)) return FEHLER;
     zeiger(lage);
     return NEU;
 }
@@ -284,4 +299,39 @@ Aufnahme::Ergebnis Aufnahme::holen(Lage lage, int warten_ms)
     const Ergebnis e = d ? d3d_holen(lage, warten_ms) : gdi_holen(lage, warten_ms);
     if (e == NEU) erstes = false;
     return e;
+}
+
+// Ein gemaltes Bild durch denselben Weg schicken, auf dem Rechenwerk von Windows statt einer Grafikkarte
+bool Aufnahme::selbsttest(std::string &bericht)
+{
+    bool alles = true;
+    for (int dreh = 1; dreh <= 4; dreh++) {
+        Aufnahme a;
+        D3D *n = a.d = new D3D;
+        const bool quer = dreh == 2 || dreh == 4;
+        const int w = quer ? 1200 : 2048, h = quer ? 2048 : 1200; // so sieht man es, die Textur ist immer 2048 x 1200 oder umgekehrt
+        const int tw = quer ? h : w, th = quer ? w : h;
+        a.m.r = { 0, 0, w, h };
+        n->drehung = DXGI_MODE_ROTATION(dreh);
+        bool ok = SUCCEEDED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &n->geraet, nullptr, &n->c)) &&
+                  n->einrichten(UINT(tw), UINT(th), DXGI_FORMAT_B8G8R8A8_UNORM);
+        if (ok) {
+            // Zu sehen sein soll: links oben rot, rechts oben grün, links unten blau, rechts unten weiß
+            std::vector<uint32_t> t(size_t(tw) * th);
+            for (int y = 0; y < th; y++) for (int x = 0; x < tw; x++) {
+                // Windows dreht die Textur im Uhrzeigersinn auf den Schirm
+                const int sx = dreh == 1 ? x : dreh == 2 ? w - 1 - y : dreh == 3 ? w - 1 - x : y, sy = dreh == 1 ? y : dreh == 2 ? x : dreh == 3 ? h - 1 - y : h - 1 - x;
+                t[size_t(y) * tw + x] = sy < h / 2 ? (sx < w / 2 ? 0xFFFF0000 : 0xFF00FF00) : (sx < w / 2 ? 0xFF0000FF : 0xFFFFFFFF);
+            }
+            n->c->UpdateSubresource(n->kopie, 0, nullptr, t.data(), UINT(tw) * 4, 0);
+            const RECT z = a.ziel(EINPASSEN);
+            ok = n->verkleinern(z, a.punkte);
+            const auto punkt = [&](int x, int y) { return reinterpret_cast<const uint32_t *>(a.punkte)[y * BREIT + x] & 0xFFFFFF; };
+            const int l = z.left + (z.right - z.left) / 4, r = z.left + (z.right - z.left) * 3 / 4, o = z.top + (z.bottom - z.top) / 4, u = z.top + (z.bottom - z.top) * 3 / 4;
+            ok = ok && punkt(l, o) == 0xFF0000 && punkt(r, o) == 0x00FF00 && punkt(l, u) == 0x0000FF && punkt(r, u) == 0xFFFFFF && (!quer || !punkt(5, 300));
+        }
+        bericht += "verkleinern, Drehung " + std::to_string((dreh - 1) * 90) + ": " + (ok ? "ok" : "FEHLER") + "\n";
+        alles = alles && ok;
+    }
+    return alles;
 }

@@ -97,10 +97,10 @@ ICONS = [(n, 24, 1.9) for n in ("home", "tools", "gear", "quick", "timer", "chip
                                 "mic", "file", "sd", "power", "photo", "net", "remote", "book", "speed", "sonne", "mond", "ton", "stumm",
                                 "stift", "muell", "schloss", "design", "neu", "zufall", "stopp", "fahne", "welt", "lupe",
                                 "wecker", "sanduhr", "wlan", "links", "rechts", "hoch", "runter", "minus", "plus", "nxt", "prv",
-                                "terminal", "serial", "keys", "pins", "test", "qr", "tausch")] + [
+                                "terminal", "serial", "keys", "pins", "test", "qr", "tausch", "pc")] + [
     ("apps", 24, 3.4), ("play", 24, 2.2), ("pause", 24, 2.6), ("x", 22, 2.2), ("haken", 22, 2.4)] + [
     (n + "_g", 38, 1.7) for n in ("gear", "bell", "timer", "tools", "cal", "todo", "note", "calc", "music", "mic", "stopp", "file", "neu",
-                                      "terminal", "serial", "pins", "test", "qr", "chip", "net", "wlan", "lupe", "welt", "photo", "tausch")]
+                                      "terminal", "serial", "pins", "test", "qr", "chip", "net", "wlan", "lupe", "welt", "photo", "tausch", "pc")]
 
 HINTERGRUENDE = ["start", "bild", "gaming", "tools"]
 

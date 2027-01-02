@@ -122,3 +122,30 @@ bool sys_term_maus(int k, int x, int y, bool d) { char z[32]; const int n = vt_m
 void sys_term_groesse(int x, int y) { s_tsp = x; s_tze = y; if (s_vt) vt_groesse(s_vt, x, y); }
 const vt_t *sys_term_sperren(void) { return s_vt; } void sys_term_freigeben(void) {}
 bool sys_wlan_hat_bekannte(void) { return false; }
+
+/* PC: das Protokoll prüft pc/test.py, hier geht es um die Oberfläche */
+sys_pc_stand_t s_pc = { .usb_an = true }; sys_pc_wunsch_t s_pc_wunsch; int s_pc_antwort = -1, s_pc_gekoppelt; bool s_pc_frei = true;
+static sys_pc_werte_t s_pcw; static uint16_t *s_pcb[2]; static int s_pc_neu = -1, s_pc_i;
+void sys_pc_schalten(bool usb, bool an) { *(usb ? &s_pc.usb_an : &s_pc.wlan_an) = an; }
+void sys_pc_stand(sys_pc_stand_t *z) { *z = s_pc; }
+void sys_pc_wuenschen(const sys_pc_wunsch_t *w) { s_pc_wunsch = *w; }
+const void *sys_pc_bild(void) { const int i = s_pc_neu; s_pc_neu = -1; return i < 0 ? NULL : s_pcb[i]; }
+void sys_pc_bild_weg(void) { s_pc_frei = true; s_pc_neu = -1; }
+void sys_pc_erlauben(bool ja) { s_pc_antwort = ja; s_pc.zahl[0] = 0; }
+int sys_pc_gekoppelte(char n[SYS_PC_GEKOPPELTE][33]) { for (int i = 0; i < s_pc_gekoppelt; i++) snprintf(n[i], 33, "%s", i ? "Notebook" : "Werkstatt-PC"); return s_pc_gekoppelt; }
+void sys_pc_vergessen(void) { s_pc_gekoppelt = 0; }
+bool sys_pc_werte(sys_pc_werte_t *z) { if (!s_pc.verbunden || !s_pcw.nr) return false; *z = s_pcw; return true; }
+void pc_werte(bool alle)
+{
+    const float W[SYS_PC_WERTE] = { 37.4f, 4720, 12083, 32690, 82.6f, 64.3f, 2610, 187.2f, 1240, 7340, 16384, 3482, 212, 0, 48230, 4512 };
+    for (int i = 0; i < SYS_PC_WERTE; i++) s_pcw.wert[i] = alle || i == SYS_PC_CPU || i == SYS_PC_RAM || i == SYS_PC_RAM_GESAMT ? W[i] : NAN;
+    strcpy(s_pcw.cpu, "Ryzen 7 7800X3D 8-Core"); strcpy(s_pcw.gpu, alle ? "GeForce RTX 4070 Ti SUPER" : "");
+    for (int i = 0; i < SYS_PC_VERLAUF; i++) { s_pcw.cpu_verlauf[i] = i < 20 ? 255 : 30 + 25 * sin(i / 9.0) + i * 7 % 11; s_pcw.gpu_verlauf[i] = alle ? i < 60 ? 4 + i % 3 : 82 + i * 5 % 13 : 255; }
+    s_pcw.nr++;
+}
+void pc_bild(void)
+{
+    s_pc_i ^= 1; if (!s_pcb[s_pc_i]) s_pcb[s_pc_i] = malloc(1024 * 600 * 2);
+    for (int y = 0; y < 600; y++) for (int x = 0; x < 1024; x++) s_pcb[s_pc_i][y * 1024 + x] = y > 560 ? 0x2104 : (x - 200) / 500 == 0 && x > 200 && y > 90 && y < 420 ? y < 120 ? 0x4208 : 0xFFFF : (x >> 6) << 11 | (y >> 4) << 5 | 20;
+    s_pc_neu = s_pc_i; s_pc_frei = false;
+}

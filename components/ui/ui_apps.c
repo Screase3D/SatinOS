@@ -17,15 +17,16 @@ static const ui_app_t APPS[UI_BEREICHE] = {
     [UI_TOOLS] = { "Tools", &ui_icon_tools, &ui_icon_tools_g, 0xFF9B7A },
     [UI_MITTEILUNGEN] = { "Mitteilungen", &ui_icon_bell, &ui_icon_bell_g, 0xB79BFF },
     [UI_TERMINAL] = { "Terminal", &ui_icon_terminal, &ui_icon_terminal_g, 0xB4C2CC },
+    [UI_PC] = { "PC", &ui_icon_pc, &ui_icon_pc_g, UI_AKZENT_BILDSCHIRM },
     [UI_EINSTELLUNGEN] = { "Einstellungen", &ui_icon_gear, &ui_icon_gear_g, 0xB4C2CC },
 };
 /* So stehen sie ab Werk. Die eigene Reihenfolge steht als ein Buchstabe je App in den Einstellungen. */
 static const uint8_t AB_WERK[] = { UI_UHR, UI_KALENDER, UI_AUFGABEN, UI_NOTIZEN, UI_FOTOS, UI_MUSIK, UI_DATEIEN, UI_RECHNER,
-                                   UI_REKORDER, UI_TERMINAL, UI_TOOLS, UI_MITTEILUNGEN, UI_EINSTELLUNGEN };
+                                   UI_REKORDER, UI_PC, UI_TERMINAL, UI_TOOLS, UI_MITTEILUNGEN, UI_EINSTELLUNGEN };
 #define APPS_ANZAHL (int)sizeof AB_WERK
 /* Feste Kennung, die Nummern in ui_bereich_t verschieben sich mit neuen Apps */
 static const char KENNUNG[UI_BEREICHE] = { [UI_UHR] = 'u', [UI_KALENDER] = 'k', [UI_AUFGABEN] = 'a', [UI_NOTIZEN] = 'n', [UI_FOTOS] = 'f', [UI_MUSIK] = 'm',
-                                           [UI_DATEIEN] = 'd', [UI_RECHNER] = 'r', [UI_REKORDER] = 's', [UI_TERMINAL] = 't', [UI_TOOLS] = 'w',
+                                           [UI_DATEIEN] = 'd', [UI_RECHNER] = 'r', [UI_REKORDER] = 's', [UI_TERMINAL] = 't', [UI_PC] = 'p', [UI_TOOLS] = 'w',
                                            [UI_MITTEILUNGEN] = 'b', [UI_EINSTELLUNGEN] = 'e' };
 static uint8_t s_folge[UI_BEREICHE];
 static bool s_ordnen;

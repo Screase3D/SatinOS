@@ -29,9 +29,9 @@ static const char *TAG = "pc";
 static SemaphoreHandle_t s_m, s_sendet, s_lesen, s_arbeit; /* s_lesen: der Empfang, wird immer zuerst genommen */
 static sys_pc_stand_t s_stand;
 static sys_pc_wunsch_t s_wunsch = { .bilder = 30 };
-static volatile pc_weg_t s_weg;
+static _Atomic pc_weg_t s_weg;
 static bool (*s_senden)(const uint8_t *, size_t);
-static volatile int64_t s_zuletzt;
+static _Atomic int64_t s_zuletzt;
 
 static void sperren(void) { xSemaphoreTake(s_m, portMAX_DELAY); }
 static void freigeben(void) { xSemaphoreGive(s_m); }
@@ -70,10 +70,10 @@ static void quittieren(uint32_t nr, int ms)
 /* ---- Puffer für die Bilder ---- */
 
 enum { FREI, FUELLT, VOLL, OFFEN }; /* OFFEN: der Decoder liest */
-static struct { uint8_t *d; size_t n; uint32_t nr; volatile uint8_t stand; } s_ein[2];
+static struct { uint8_t *d; size_t n; uint32_t nr; _Atomic uint8_t stand; } s_ein[2];
 static uint8_t *s_aus[2];
 static int s_fertig = -1, s_gezeigt = -1; /* unter s_m */
-static volatile bool s_bereit;
+static _Atomic bool s_bereit;
 static int s_zahl, s_bytes, s_ms;         /* dieser Sekunde, unter s_m */
 
 static int leerer(void)

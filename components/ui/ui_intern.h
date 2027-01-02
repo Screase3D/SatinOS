@@ -141,7 +141,7 @@ void ui_liste_zeigen(lv_obj_t *liste, int nr);     /* hinrollen */
 /* ---- Bereiche und Apps (ui_leiste.c, ui_apps.c) ---- */
 
 typedef enum {
-    UI_START, UI_APPS, UI_MITTEILUNGEN, UI_UHR, UI_TOOLS, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF, UI_KALENDER, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_FOTOS, UI_TERMINAL, UI_SUCHE,
+    UI_START, UI_APPS, UI_MITTEILUNGEN, UI_UHR, UI_TOOLS, UI_EINSTELLUNGEN, UI_SCHNELLZUGRIFF, UI_KALENDER, UI_AUFGABEN, UI_NOTIZEN, UI_RECHNER, UI_MUSIK, UI_REKORDER, UI_DATEIEN, UI_FOTOS, UI_TERMINAL, UI_PC, UI_SUCHE,
     UI_RUHEMODUS, UI_SPERRE, UI_BEREICHE
 } ui_bereich_t;
 
@@ -183,6 +183,8 @@ lv_obj_t *ui_rekorder(void);
 lv_obj_t *ui_dateien(void);
 lv_obj_t *ui_fotos(void);
 lv_obj_t *ui_terminal(void);
+lv_obj_t *ui_pc(void);
+void ui_pc_frage(void);     /* jede Sekunde: möchte ein neuer PC herein? */
 lv_obj_t *ui_suche(void);
 lv_obj_t *ui_ruhemodus(void);
 void ui_flackertest(void); /* nur mit CONFIG_SATINOS_ENTWICKLUNG */

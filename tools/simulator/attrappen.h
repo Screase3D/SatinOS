@@ -10,3 +10,5 @@ extern sys_wlan_stand_t s_wl; extern sys_update_stand_t s_up; extern sys_musik_s
 #include "sys_terminal.h"
 extern sys_term_stand_t s_term; extern char s_gesendet[4000]; void term_zeigt(const char *t); void term_server(const sys_server_t *s);
 void web_text(const char *t); extern int s_weck_laut, s_daneben_x, s_daneben_y; bool finger_wartet(void); void finger_roh(int x, int y, bool liegt);
+#include "sys_pc.h"
+extern sys_pc_stand_t s_pc; extern sys_pc_wunsch_t s_pc_wunsch; extern int s_pc_antwort, s_pc_gekoppelt; extern bool s_pc_frei; void pc_werte(bool alle); void pc_bild(void);

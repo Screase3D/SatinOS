@@ -118,6 +118,7 @@ static void takt(lv_timer_t *t)
     ui_kalender_takt();
     ui_licht_takt();
     ui_kopf_takt();
+    ui_pc_frage();
     const uint32_t nr = sys_meldung_letzte();
     if (nr == s_gezeigt) return;
     s_gezeigt = nr;

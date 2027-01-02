@@ -8,6 +8,7 @@
 #include "esp_system.h"
 #include "sdkconfig.h"
 #include "sys_info.h"
+#include "sys_pc.h"
 #include "sys_pin.h"
 #include "sys_speicher.h"
 #include "sys_ton.h"
@@ -17,9 +18,9 @@
 #include "sys_zeit.h"
 #include "ui_intern.h"
 
-enum { B_WLAN, B_ANZEIGE, B_RUHE, B_DESIGN, B_START, B_TON, B_WECKER, B_MELDUNGEN, B_BEDIENUNG, B_ZEIT, B_SICHERHEIT, B_SPEICHER, B_UPDATES, B_SYSTEM, BEREICHE };
+enum { B_WLAN, B_PC, B_ANZEIGE, B_RUHE, B_DESIGN, B_START, B_TON, B_WECKER, B_MELDUNGEN, B_BEDIENUNG, B_ZEIT, B_SICHERHEIT, B_SPEICHER, B_UPDATES, B_SYSTEM, BEREICHE };
 static const struct { const char *name; const lv_image_dsc_t *icon; } BEREICH[BEREICHE] = {
-    { "WLAN", &ui_icon_wlan }, { "Anzeige", &ui_icon_sonne }, { "Ruhemodus", &ui_icon_mond }, { "Design", &ui_icon_design }, { "Startseite", &ui_icon_home },
+    { "WLAN", &ui_icon_wlan }, { "PC", &ui_icon_pc }, { "Anzeige", &ui_icon_sonne }, { "Ruhemodus", &ui_icon_mond }, { "Design", &ui_icon_design }, { "Startseite", &ui_icon_home },
     { "Ton", &ui_icon_ton }, { "Wecker", &ui_icon_wecker }, { "Mitteilungen", &ui_icon_bell }, { "Bedienung", &ui_icon_keys }, { "Datum und Zeit", &ui_icon_timer }, { "Sicherheit", &ui_icon_schloss },
     { "Speicher", &ui_icon_sd }, { "Updates", &ui_icon_neu }, { "System", &ui_icon_chip },
 };
@@ -316,6 +317,39 @@ static void wlan_zeilen(void)
     aktion(m, "Zeigen", teilen);
     m = zeile("Netz vergessen", "löscht das gespeicherte Passwort", NULL);
     aktion(m, "Vergessen", vergessen);
+}
+
+/* ---- PC ---- */
+
+static void pc_usb(lv_event_t *e) { sys_pc_schalten(true, ui_schalter_an(e)); }
+static void pc_netz(lv_event_t *e) { sys_pc_schalten(false, ui_schalter_an(e)); }
+static void pc_bilder(lv_event_t *e)
+{
+    static const uint8_t ZAHL[] = { 15, 30, 60 };
+    sys_wert_setzen("pc_bilder", ZAHL[(intptr_t)lv_event_get_param(e)]); /* gilt ab der nächsten Übertragung */
+}
+static void pcs_weg(void)
+{
+    sys_pc_vergessen();
+    ui_neu_zeichnen();
+}
+static void pcs_vergessen(lv_event_t *e) { ui_frage("PCs vergessen?", "Sie müssen für WLAN neu gekoppelt werden. Über USB ändert sich nichts.", "Vergessen", pcs_weg); }
+
+static void pc_zeilen(void)
+{
+    static const char *const zahlen[] = { "15", "30", "60" };
+    char namen[SYS_PC_GEKOPPELTE][33], z[160] = "keine";
+    sys_pc_stand_t p;
+    sys_pc_stand(&p);
+    ganze_zeile(ui_schalter(s_feld, RECHTS - 70, zeile("USB-Kabel", "Buchse „USB2.0“, ohne Kopplung", NULL), p.usb_an, pc_usb, NULL));
+    ganze_zeile(ui_schalter(s_feld, RECHTS - 70, zeile("Über WLAN", "verschlüsselt, jeder PC fragt einmal", NULL), p.wlan_an, pc_netz, NULL));
+    const int b = sys_wert("pc_bilder", 30);
+    ui_auswahl_rechts(s_feld, RECHTS, zeile("Bilder je Sekunde", "höchstens, weniger schont das WLAN", NULL), zahlen, 3, b < 30 ? 0 : b < 60 ? 1 : 2, pc_bilder);
+    const int n = sys_pc_gekoppelte(namen);
+    for (int i = 0, l = 0; i < n; i++) l += snprintf(z + l, sizeof z - l, i ? ", %s" : "%s", namen[i]);
+    const int m = zeile("Gekoppelte PCs", z, NULL);
+    if (n) aktion(m, "Vergessen", pcs_vergessen);
+    zeile("Programm für Windows", "github.com/Screase3D/SatinOS/releases", NULL);
 }
 
 /* ---- Anzeige ---- */
@@ -1011,7 +1045,8 @@ static const ui_einstellung_t EINSTELLUNG[] = {
     { "Nachts installieren", "Updates", "updates automatisch" },
     { "Gerätename", "System", "hostname netzwerk name" }, { "Läuft seit", "System", "laufzeit neustart uptime" },
     { "Ersteinrichtung", "System", "assistent willkommen" }, { "Neu starten", "System", "reboot neustart" },
-    { "Werkseinstellungen", "System", "zurücksetzen löschen reset" },
+    { "Werkseinstellungen", "System", "zurücksetzen löschen reset" }, { "USB-Kabel", "PC", "windows computer verbinden" },
+    { "Über WLAN", "PC", "windows computer koppeln funk" }, { "Bilder je Sekunde", "PC", "windows bildschirm übertragen fps flüssig" }, { "Gekoppelte PCs", "PC", "windows vergessen trennen" },
 };
 const ui_einstellung_t *ui_einstellung(int i) { return i < (int)(sizeof EINSTELLUNG / sizeof *EINSTELLUNG) ? &EINSTELLUNG[i] : NULL; }
 
@@ -1028,7 +1063,7 @@ void ui_einstellung_oeffnen(int i)
 
 static void karte_fuellen(void)
 {
-    static void (*const fuellen[BEREICHE])(void) = { wlan_zeilen, anzeige_zeilen, ruhe_zeilen, design_zeilen, start_zeilen, ton_zeilen, wecker_zeilen, meldungen_zeilen,
+    static void (*const fuellen[BEREICHE])(void) = { wlan_zeilen, pc_zeilen, anzeige_zeilen, ruhe_zeilen, design_zeilen, start_zeilen, ton_zeilen, wecker_zeilen, meldungen_zeilen,
                                                      bedienung_zeilen, zeit_zeilen, sicherheit_zeilen, speicher_zeilen, update_zeilen, system_zeilen };
     lv_obj_clean(s_karte);
     s_hinweis = s_lebt[0] = s_lebt[1] = NULL;

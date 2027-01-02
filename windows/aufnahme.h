@@ -20,6 +20,7 @@ public:
     Ergebnis holen(Lage lage, int warten_ms); // NICHTS: seit dem letzten Mal hat sich nichts geändert
     const uint8_t *bild() const { return punkte; }
     bool schnell() const { return d != nullptr; }
+    static bool selbsttest(std::string &bericht);
 private:
     struct D3D;
     D3D *d = nullptr;

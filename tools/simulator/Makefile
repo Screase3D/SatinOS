@@ -92,4 +92,12 @@ bau/lv/%.o: $(LVGL)/%.c
 	@gcc -O2 -g $(L) -I$(LVGL) -w -c $< -o $@
 
 -include $(wildcard bau/o/*.d)
-.PHONY: pruefen streng oberflaeche ton bilddatei web ssh bilder
+# PC-Verbindung: die Display-Seite gegen das echte Windows-Programm unter Wine, siehe pc/test.py
+pc: bau/pc
+	bau/pc zufall
+	$(PYTHON) pc/test.py bau/pc $(EXE)
+bau/pc: pc/pc.c $(wildcard pc/inc/*.h pc/inc/*/*.h) $(addprefix $(R)/components/system/,sys_pc.c sys_pc_netz.c sys_pc_intern.h include/sys_pc.h)
+	@mkdir -p bau
+	gcc $(S) $(W) -Ipc/inc -Iinc -I$(R)/components/system/include -I$(MBEDTLS)/include \
+	    pc/pc.c $(addprefix $(R)/components/system/,sys_pc.c sys_pc_netz.c) -o $@ $(MBEDTLS_LIB)/libmbedcrypto.a -lpthread -lm
+.PHONY: pc pruefen streng oberflaeche ton bilddatei web ssh bilder

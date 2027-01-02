@@ -96,7 +96,7 @@ static void festes(void)
     static const struct { uint8_t app; const char *auch; } AUCH[] = {
         { UI_UHR, "wecker alarm timer stoppuhr weltuhr" }, { UI_KALENDER, "termine datum" }, { UI_AUFGABEN, "todo liste erledigen" }, { UI_NOTIZEN, "text schreiben" },
         { UI_MUSIK, "mp3 lieder abspielen" }, { UI_REKORDER, "aufnahme mikrofon" }, { UI_DATEIEN, "ordner sd-karte" },
-        { UI_TERMINAL, "ssh seriell uart konsole server" }, { UI_TOOLS, "werkzeuge" }, { UI_MITTEILUNGEN, "nachrichten hinweise" },
+        { UI_PC, "windows computer bildschirm monitor cpu gpu auslastung usb" }, { UI_TERMINAL, "ssh seriell uart konsole server" }, { UI_TOOLS, "werkzeuge" }, { UI_MITTEILUNGEN, "nachrichten hinweise" },
     };
     for (int b = 0; b < UI_BEREICHE; b++) {
         const ui_app_t *a = ui_app(b);
